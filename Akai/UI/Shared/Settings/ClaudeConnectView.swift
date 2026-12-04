@@ -18,6 +18,9 @@ struct ClaudeConnectView: View {
         .task(id: attempt) {
             await start()
         }
+        .task(id: reconnect?.proxy?.expiresAt) {
+            await watchExpiry()
+        }
 #if os(iOS)
         .interactiveDismissDisabled(submitting)
 #endif
@@ -240,6 +243,24 @@ struct ClaudeConnectView: View {
             }
         }
         loading = false
+    }
+
+    private func watchExpiry() async {
+        guard let expires = reconnect?.proxy?.expiresAt else { return }
+        let delay = expires.timeIntervalSinceNow
+        if delay > 0 {
+            do {
+                try await Task.sleep(for: .seconds(delay))
+            } catch {
+                return
+            }
+        }
+        guard !submitting else { return }
+        withAnimation {
+            reconnect = nil
+            loading = false
+            failure = String(localized: "This sign-in has expired. Start it again.")
+        }
     }
 
     private func pasteEmailLink() {
