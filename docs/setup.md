@@ -13,7 +13,8 @@ Akai ships through TestFlight only. GitHub Actions builds it on a macOS runner a
 ## Builds
 
 - **Build check** (`.github/workflows/build.yml`): every push to `main` and every pull request compiles the iPhone, iPad and Apple Watch apps and the Mac app without signing. One run at a time per branch; a newer push cancels the older run.
-- **TestFlight** (`.github/workflows/testflight.yml`): started by hand (Actions → TestFlight → Run workflow, or `gh workflow run TestFlight -f platforms=both`). It archives the iOS app (with the watch app inside) and the Mac app, signs them automatically with the App Store Connect API key and uploads both to TestFlight for internal testing. The build number is `<run number>.<attempt>`; the version is 1.0. The signing team is `KMW2MBWU83`, one project-wide build setting that both targets inherit.
+- **TestFlight** (`.github/workflows/testflight.yml`): started by hand (Actions → TestFlight → Run workflow, or `gh workflow run TestFlight -f platforms=both`). It archives the iOS app (with the watch app inside) and the Mac app, signs them automatically with the App Store Connect API key and uploads both to TestFlight for internal testing. Both workflows run on the `macos-26` runner with its default Xcode (26.x): App Store Connect accepts iOS apps only when they are built with the iOS 26 SDK or later. The build number is `<run number>.<attempt>`; the version is 1.0.
+- **TestFlight status** (`.github/workflows/testflight-status.yml`, Linux runner): makes sure the internal group “Me” exists with access to all builds and that the account holder is in it, waits for the latest iOS and Mac builds to finish processing and prints their state. The signing team is `KMW2MBWU83`, one project-wide build setting that both targets inherit.
 
 ## One-time setup (no Mac needed)
 
