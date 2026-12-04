@@ -10,6 +10,12 @@ auth=(
   -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 )
 
+if [ "$platform" = iOS ]; then
+  signing=(CODE_SIGNING_ALLOWED=NO)
+else
+  signing=(CODE_SIGN_STYLE=Manual "CODE_SIGN_IDENTITY=-" DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=)
+fi
+
 xcodebuild archive \
   -project Akai.xcodeproj \
   -scheme Akai \
@@ -17,7 +23,7 @@ xcodebuild archive \
   -destination "generic/platform=$platform" \
   -archivePath "$archive" \
   -clonedSourcePackagesDirPath .spm \
-  "${auth[@]}" \
+  "${signing[@]}" \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   | xcbeautify --renderer github-actions
 

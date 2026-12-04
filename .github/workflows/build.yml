@@ -3,7 +3,17 @@ name: Build
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - docs/**
+      - .github/scripts/**
+      - .github/workflows/testflight.yml
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - docs/**
+      - .github/scripts/**
+      - .github/workflows/testflight.yml
 
 concurrency:
   group: build-${{ github.ref }}
