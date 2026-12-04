@@ -15,7 +15,7 @@ Akai ships through TestFlight only. Xcode Cloud builds it from `main` of `akiree
 You need the paid Apple Developer membership and Xcode 16 or newer.
 
 1. **Open the project.** Xcode → Settings → Accounts: add the Apple ID of the developer team and the GitHub account `akireev13`. Then File → Clone… → `https://github.com/akireev13/akai` → open `Akai.xcodeproj`.
-2. **Signing**, only if the project does not have the team yet. The team is one build setting of the whole project, and both targets inherit it: select the project **Akai** (the project, not a target) → Build Settings → All → search “Development Team” → pick your team. Signing stays automatic, and Xcode registers both bundle ids by itself. Commit and push this change (Integrate → Commit…, tick “Push to remote”).
+2. **Signing.** The project already has the team `KMW2MBWU83` as one project-wide build setting (Development Team), which both targets inherit. Signing is automatic: on the first build Xcode registers both bundle ids by itself. Nothing to do here unless Xcode asks to sign in to the team.
 3. **App record.** In [App Store Connect](https://appstoreconnect.apple.com) → Apps → “+” → New App:
    - Platforms: **iOS** and **macOS**;
    - Name: `Akai` (the name has to be unique in the store; if it is taken, use `Akai Chat` — the name under the icon stays “Akai”);
@@ -41,7 +41,7 @@ Every push to `main` builds and uploads a new TestFlight build; Xcode Cloud numb
 
 ## Google sign-in
 
-The app signs in with Google through the system browser sheet (no Google SDK). It needs two public client ids from Google Cloud, as described in the server's `docs/google-signin.md`: the iOS client (bundle id `dev.kireyeu.akai`; the native Mac app has the same bundle id, so no separate Mac client) and the web client. Put them into the target's build settings `AKAI_GOOGLE_CLIENT_ID` and `AKAI_GOOGLE_SERVER_CLIENT_ID` (Akai target → Build Settings → User-Defined). While they are empty the Google button is hidden.
+The app signs in with Google through the system browser sheet (no Google SDK), with PKCE. It uses the iOS OAuth client `542683373907-7krb7tp4i74hiftf4eda5be1cjv05sc1.apps.googleusercontent.com` (build setting `AKAI_GOOGLE_CLIENT_ID` of the Akai target); the native Mac app has the same bundle id and uses the same client. The id token's audience is that client id, which the server accepts, so no web client is needed: `AKAI_GOOGLE_SERVER_CLIENT_ID` stays empty. If it is ever set, the app asks Google for a token for that audience instead. While `AKAI_GOOGLE_CLIENT_ID` is empty the Google button is hidden.
 
 ## Package versions
 
