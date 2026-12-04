@@ -9,6 +9,9 @@ struct ClaudeConnectView: View {
     @State private var manualCode = ""
     @State private var attempt = 0
     @State private var controller = ClaudeLoginController()
+    @State private var pageError: String?
+    @State private var relay: ClaudeLoginRelay?
+    @State private var webProxy: ClaudeLoginProxy?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,6 +23,10 @@ struct ClaudeConnectView: View {
         }
         .task(id: reconnect?.proxy?.expiresAt) {
             await watchExpiry()
+        }
+        .onDisappear {
+            relay?.stop()
+            relay = nil
         }
 #if os(iOS)
         .interactiveDismissDisabled(submitting)
@@ -57,19 +64,24 @@ struct ClaudeConnectView: View {
     private var content: some View {
         if let reconnect {
             VStack(spacing: 0) {
-                if let steps = reconnect.steps, !steps.isEmpty {
-                    Text(steps)
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color(.systemGray))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal)
-                        .padding(.bottom, 12)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Sign in to Claude below and press “Authorize”. Akai connects by itself.")
+                    Text("If Claude emails you a sign-in link, copy the link and press “Paste the link from the email”.")
                 }
+                .font(.system(size: 14))
+                .foregroundStyle(Color(.systemGray))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal)
+                .padding(.bottom, 12)
 
                 Divider()
 
-                ClaudeLoginWebView(url: reconnect.url, proxy: Self.loginProxy(reconnect.proxy), controller: controller, onCode: { code in
+                ClaudeLoginWebView(url: reconnect.url, proxy: webProxy, controller: controller, onLoadError: { error in
+                    withAnimation {
+                        pageError = error.map { describe($0, proxy: reconnect.proxy) }
+                    }
+                }, onCode: { code in
                     submit(code)
                 })
                 .id(attempt)
@@ -77,6 +89,10 @@ struct ClaudeConnectView: View {
                 .overlay {
                     if submitting {
                         connectingOverlay
+                    } else if let pageError {
+                        failureBanner(pageError)
+                            .frame(maxWidth: 520)
+                            .transition(.opacity)
                     }
                 }
 
@@ -224,12 +240,23 @@ struct ClaudeConnectView: View {
         }
         loading = true
         reconnect = nil
+        pageError = nil
+        relay?.stop()
+        relay = nil
+        webProxy = nil
         manualCode = ""
         withAnimation {
             failure = nil
         }
         do {
             let result = try await client.claudeReconnect()
+            let prepared = try await prepareProxy(result.proxy)
+            if Task.isCancelled {
+                prepared.relay?.stop()
+                return
+            }
+            relay = prepared.relay
+            webProxy = prepared.proxy
             withAnimation {
                 reconnect = result
             }
@@ -256,6 +283,8 @@ struct ClaudeConnectView: View {
             }
         }
         guard !submitting else { return }
+        relay?.stop()
+        relay = nil
         withAnimation {
             reconnect = nil
             loading = false
@@ -323,9 +352,49 @@ struct ClaudeConnectView: View {
         }
     }
 
-    private static func loginProxy(_ proxy: HubLoginProxy?) -> ClaudeLoginProxy? {
-        guard let proxy else { return nil }
-        return ClaudeLoginProxy(host: proxy.host, port: proxy.port, username: proxy.username, password: proxy.password, certSHA256: proxy.certSHA256, usesTLS: proxy.usesTLS)
+    private struct ProxyFailure: LocalizedError {
+        var errorDescription: String? {
+            String(localized: "The server sent a sign-in proxy Akai cannot use.")
+        }
+    }
+
+    private func prepareProxy(_ proxy: HubLoginProxy?) async throws -> (proxy: ClaudeLoginProxy?, relay: ClaudeLoginRelay?) {
+        guard let proxy else { return (nil, nil) }
+        let host = Self.proxyHost(proxy.host)
+        guard proxy.usesTLS else {
+            return (ClaudeLoginProxy(host: host, port: proxy.port, username: proxy.username, password: proxy.password), nil)
+        }
+        guard let relay = ClaudeLoginRelay(host: host, port: proxy.port, pin: proxy.certSHA256) else {
+            throw ProxyFailure()
+        }
+        let port = try await relay.start()
+        return (ClaudeLoginProxy(host: "127.0.0.1", port: Int(port), username: proxy.username, password: proxy.password), relay)
+    }
+
+    private static func isLoopback(_ host: String) -> Bool {
+        let value = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        return value == "localhost" || value == "::1" || value == "0.0.0.0" || value.hasPrefix("127.")
+    }
+
+    private static func proxyHost(_ host: String) -> String {
+        guard isLoopback(host), let server = AccountStore.shared.credentials?.baseURL.host, !server.isEmpty, !isLoopback(server) else {
+            return host
+        }
+        return server
+    }
+
+    private func describe(_ error: Error, proxy: HubLoginProxy?) -> String {
+        let nsError = error as NSError
+        var lines = [String(localized: "The Claude sign-in page did not open: \(nsError.localizedDescription)")]
+        var details = "\(nsError.domain) \(nsError.code)"
+        if let proxy {
+            details += " · " + String(localized: "proxy \(Self.proxyHost(proxy.host)):\(String(proxy.port))")
+        }
+        lines.append(details)
+        if let upstream = relay?.lastFailure {
+            lines.append(String(localized: "Server proxy: \(upstream)"))
+        }
+        return lines.joined(separator: "\n")
     }
 
     private static func message(for reason: String?) -> String {

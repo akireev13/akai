@@ -143,6 +143,16 @@
         }
       }
     },
+    "Akai needs your Claude subscription to answer. You do this once.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы отвечать, нужна ваша подписка Claude. Это делается один раз."
+          }
+        }
+      }
+    },
     "Akai will not answer until you connect Claude again.": {
       "localizations": {
         "ru": {
@@ -343,6 +353,26 @@
         }
       }
     },
+    "Claude sign-in ends soon": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход в Claude скоро закончится"
+          }
+        }
+      }
+    },
+    "Claude signed you out": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude отключил вход"
+          }
+        }
+      }
+    },
     "Claude took too long to answer. Start the sign-in again.": {
       "localizations": {
         "ru": {
@@ -389,6 +419,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Подключить Claude"
+          }
+        }
+      }
+    },
+    "Connect your Claude": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключите Claude"
           }
         }
       }
@@ -843,6 +883,26 @@
         }
       }
     },
+    "If Claude emails you a sign-in link, copy the link and press “Paste the link from the email”.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если Claude пришлёт ссылку для входа на почту, скопируйте её и нажмите «Вставить ссылку из письма»."
+          }
+        }
+      }
+    },
+    "It happens sometimes. Connect your subscription again; your chats and files are still here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Так иногда бывает. Подключите подписку заново, чаты и файлы на месте."
+          }
+        }
+      }
+    },
     "It will be deleted on all your devices.": {
       "localizations": {
         "ru": {
@@ -1203,6 +1263,16 @@
         }
       }
     },
+    "Reconnect in advance, it takes a minute.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключите заново заранее, это минута."
+          }
+        }
+      }
+    },
     "Reconnecting to the server": {
       "localizations": {
         "ru": {
@@ -1343,6 +1413,16 @@
         }
       }
     },
+    "Server proxy: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прокси сервера: %@"
+          }
+        }
+      }
+    },
     "Server: %@": {
       "localizations": {
         "ru": {
@@ -1389,6 +1469,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выйти"
+          }
+        }
+      }
+    },
+    "Sign in to Claude below and press “Authorize”. Akai connects by itself.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Войдите в Claude ниже и нажмите «Authorize». Akai подключится сам."
           }
         }
       }
@@ -1503,6 +1593,16 @@
         }
       }
     },
+    "The Claude sign-in page did not open: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Страница входа в Claude не открылась: %@"
+          }
+        }
+      }
+    },
     "The answer failed. Try again.": {
       "localizations": {
         "ru": {
@@ -1569,6 +1669,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Файл слишком большой (не больше 100 МБ)."
+          }
+        }
+      }
+    },
+    "The server sent a sign-in proxy Akai cannot use.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер прислал прокси для входа, которым Akai не может воспользоваться."
+          }
+        }
+      }
+    },
+    "The sign-in is valid until %@. Reconnect in advance, it takes a minute.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход действует до %@. Подключите заново заранее, это минута."
           }
         }
       }
@@ -1929,6 +2049,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ваши устройства"
+          }
+        }
+      }
+    },
+    "proxy %@:%@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "прокси %@:%@"
           }
         }
       }

@@ -178,8 +178,8 @@ struct SettingsView: View {
                                 .foregroundStyle(Color(.systemGray))
                         }
 
-                        if let banner = claude.banner, !banner.title.isEmpty {
-                            Text(banner.title)
+                        if let banner = claude.banner, case let title = ClaudeBannerText(banner, expiresAt: claude.expiresAt).title, !title.isEmpty {
+                            Text(title)
                                 .font(.system(size: 13))
                                 .foregroundStyle(Color(.systemRed))
                         }
@@ -197,7 +197,7 @@ struct SettingsView: View {
                         Text(Self.bannerTitle(claude))
                             .foregroundStyle(Color(.label))
 
-                        if let text = claude.banner?.text, !text.isEmpty {
+                        if let text = Self.bannerText(claude), !text.isEmpty {
                             Text(text)
                                 .font(.system(size: 13))
                                 .foregroundStyle(Color(.systemGray))
@@ -397,10 +397,14 @@ struct SettingsView: View {
     }
 
     private static func bannerTitle(_ claude: HubClaudeStatus) -> String {
-        if let title = claude.banner?.title, !title.isEmpty {
+        if let banner = claude.banner, case let title = ClaudeBannerText(banner, expiresAt: claude.expiresAt).title, !title.isEmpty {
             return title
         }
         return String(localized: "Claude is not connected")
+    }
+
+    private static func bannerText(_ claude: HubClaudeStatus) -> String? {
+        claude.banner.map { ClaudeBannerText($0, expiresAt: claude.expiresAt).text }
     }
 }
 

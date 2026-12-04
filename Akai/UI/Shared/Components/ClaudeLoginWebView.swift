@@ -2,8 +2,6 @@ import SwiftUI
 import WebKit
 import Network
 import Combine
-import CryptoKit
-import Security
 #if os(iOS)
 import UIKit
 #endif
@@ -13,8 +11,6 @@ struct ClaudeLoginProxy: Equatable {
     var port: Int
     var username: String?
     var password: String?
-    var certSHA256: String?
-    var usesTLS: Bool = true
 }
 
 @MainActor
@@ -34,6 +30,7 @@ struct ClaudeLoginWebView: View {
     let url: URL
     var proxy: ClaudeLoginProxy?
     var controller: ClaudeLoginController? = nil
+    var onLoadError: (Error?) -> Void = { _ in }
     var onCode: (String) -> Void
 
     @State private var progress: Double = 0
@@ -44,6 +41,7 @@ struct ClaudeLoginWebView: View {
             url: url,
             proxy: proxy,
             controller: controller,
+            onLoadError: { error in onLoadError(error) },
             onCode: { code in onCode(code) },
             progress: $progress,
             isLoading: $isLoading
@@ -64,7 +62,7 @@ struct ClaudeLoginWebView: View {
 
     private var identity: String {
         guard let proxy else { return url.absoluteString }
-        return [url.absoluteString, proxy.host, String(proxy.port), proxy.username ?? "", proxy.password ?? "", proxy.certSHA256 ?? ""]
+        return [url.absoluteString, proxy.host, String(proxy.port), proxy.username ?? "", proxy.password ?? ""]
             .joined(separator: "\n")
     }
 }
@@ -73,6 +71,7 @@ private struct ClaudeLoginWebContainer {
     let url: URL
     let proxy: ClaudeLoginProxy?
     let controller: ClaudeLoginController?
+    let onLoadError: (Error?) -> Void
     let onCode: (String) -> Void
     @Binding var progress: Double
     @Binding var isLoading: Bool
@@ -81,7 +80,7 @@ private struct ClaudeLoginWebContainer {
 #if os(iOS)
 extension ClaudeLoginWebContainer: UIViewRepresentable {
     func makeCoordinator() -> ClaudeLoginWebCoordinator {
-        ClaudeLoginWebCoordinator(onCode: onCode, progress: $progress, isLoading: $isLoading)
+        ClaudeLoginWebCoordinator(onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -91,7 +90,7 @@ extension ClaudeLoginWebContainer: UIViewRepresentable {
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
-        context.coordinator.update(onCode: onCode, progress: $progress, isLoading: $isLoading)
+        context.coordinator.update(onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading)
     }
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: ClaudeLoginWebCoordinator) {
@@ -101,7 +100,7 @@ extension ClaudeLoginWebContainer: UIViewRepresentable {
 #elseif os(macOS)
 extension ClaudeLoginWebContainer: NSViewRepresentable {
     func makeCoordinator() -> ClaudeLoginWebCoordinator {
-        ClaudeLoginWebCoordinator(onCode: onCode, progress: $progress, isLoading: $isLoading)
+        ClaudeLoginWebCoordinator(onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading)
     }
 
     func makeNSView(context: Context) -> WKWebView {
@@ -111,7 +110,7 @@ extension ClaudeLoginWebContainer: NSViewRepresentable {
     }
 
     func updateNSView(_ webView: WKWebView, context: Context) {
-        context.coordinator.update(onCode: onCode, progress: $progress, isLoading: $isLoading)
+        context.coordinator.update(onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading)
     }
 
     static func dismantleNSView(_ webView: WKWebView, coordinator: ClaudeLoginWebCoordinator) {
@@ -123,20 +122,23 @@ extension ClaudeLoginWebContainer: NSViewRepresentable {
 @MainActor
 private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var onCode: (String) -> Void
+    private var onLoadError: (Error?) -> Void
     private var progress: Binding<Double>
     private var isLoading: Binding<Bool>
     private var hasDeliveredCode = false
     private var subscriptions = Set<AnyCancellable>()
 
-    init(onCode: @escaping (String) -> Void, progress: Binding<Double>, isLoading: Binding<Bool>) {
+    init(onCode: @escaping (String) -> Void, onLoadError: @escaping (Error?) -> Void, progress: Binding<Double>, isLoading: Binding<Bool>) {
         self.onCode = onCode
+        self.onLoadError = onLoadError
         self.progress = progress
         self.isLoading = isLoading
         super.init()
     }
 
-    func update(onCode: @escaping (String) -> Void, progress: Binding<Double>, isLoading: Binding<Bool>) {
+    func update(onCode: @escaping (String) -> Void, onLoadError: @escaping (Error?) -> Void, progress: Binding<Double>, isLoading: Binding<Bool>) {
         self.onCode = onCode
+        self.onLoadError = onLoadError
         self.progress = progress
         self.isLoading = isLoading
     }
@@ -170,7 +172,7 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
             return dataStore
         }
         let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(proxy.host), port: port)
-        let configuration = ProxyConfiguration(httpCONNECTProxy: endpoint, tlsOptions: proxy.usesTLS ? tlsOptions(pin: proxy.certSHA256) : nil)
+        let configuration = ProxyConfiguration(httpCONNECTProxy: endpoint, tlsOptions: nil)
         if let username = proxy.username, !username.isEmpty {
             configuration.applyCredential(username: username, password: proxy.password ?? "")
         }
@@ -211,21 +213,6 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
 #else
         return systemMajor
 #endif
-    }
-
-    private nonisolated static func tlsOptions(pin: String?) -> NWProtocolTLS.Options {
-        let options = NWProtocolTLS.Options()
-        guard let pin = pin?.lowercased(), !pin.isEmpty else { return options }
-        sec_protocol_options_set_verify_block(options.securityProtocolOptions, { _, trust, complete in
-            let secTrust = sec_trust_copy_ref(trust).takeRetainedValue()
-            guard let chain = SecTrustCopyCertificateChain(secTrust) as? [SecCertificate], let leaf = chain.first else {
-                complete(false)
-                return
-            }
-            let digest = SHA256.hash(data: SecCertificateCopyData(leaf) as Data)
-            complete(digest.map { String(format: "%02x", $0) }.joined() == pin)
-        }, DispatchQueue.global(qos: .userInitiated))
-        return options
     }
 
     private func observe(_ webView: WKWebView) {
@@ -290,6 +277,31 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         inspect(webView.url)
+        onLoadError(nil)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        report(error)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        report(error)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webView.reload()
+    }
+
+    private func report(_ error: Error) {
+        let nsError = error as NSError
+        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
+            return
+        }
+        if nsError.domain == "WebKitErrorDomain" && nsError.code == 102 {
+            return
+        }
+        guard !hasDeliveredCode else { return }
+        onLoadError(error)
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {

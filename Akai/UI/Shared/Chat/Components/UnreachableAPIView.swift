@@ -48,8 +48,8 @@ struct ClaudeBannerView: View {
                     .foregroundStyle(Color(.label))
                     .fixedSize(horizontal: false, vertical: true)
 
-                if !banner.text.isEmpty {
-                    Text(banner.text)
+                if !content.text.isEmpty {
+                    Text(content.text)
                         .font(.system(size: 13))
                         .foregroundStyle(Color(.systemGray))
                         .fixedSize(horizontal: false, vertical: true)
@@ -88,12 +88,16 @@ struct ClaudeBannerView: View {
         }
     }
 
+    private var content: ClaudeBannerText {
+        ClaudeBannerText(banner, expiresAt: AccountStore.shared.claude?.expiresAt)
+    }
+
     private var title: String {
-        banner.title.isEmpty ? String(localized: "Claude is not connected") : banner.title
+        content.title.isEmpty ? String(localized: "Claude is not connected") : content.title
     }
 
     private var actionTitle: String {
-        banner.action.isEmpty ? String(localized: "Connect Claude") : banner.action
+        content.action
     }
 }
 
