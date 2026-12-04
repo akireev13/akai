@@ -170,7 +170,7 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
             return dataStore
         }
         let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(proxy.host), port: port)
-        var configuration = ProxyConfiguration(httpCONNECTProxy: endpoint, tlsOptions: proxy.usesTLS ? tlsOptions(pin: proxy.certSHA256) : nil)
+        let configuration = ProxyConfiguration(httpCONNECTProxy: endpoint, tlsOptions: proxy.usesTLS ? tlsOptions(pin: proxy.certSHA256) : nil)
         if let username = proxy.username, !username.isEmpty {
             configuration.applyCredential(username: username, password: proxy.password ?? "")
         }
