@@ -15,7 +15,6 @@ final class AccountStore {
     var levels: [HubLevel] = HubLevel.defaults
     var level: String = UserDefaults.standard.string(forKey: "level") ?? "opus"
     var fableBlockedUntil: Date?
-    var features: [String: Bool] = [:]
 
     init() {
         credentials = CredentialStore.load()
@@ -110,7 +109,6 @@ final class AccountStore {
             credentials = nil
             me = nil
             claude = nil
-            features = [:]
         }
         ConversationStore.shared.reset()
         WatchLink.shared.signedOut()
@@ -124,15 +122,8 @@ final class AccountStore {
         }
     }
 
-    var canForkAtTurn: Bool {
-        features["hub_fork_turns"] == true
-    }
-
     func refresh() async {
         guard let client else { return }
-        if let capabilities = try? await client.capabilities() {
-            features = capabilities.features
-        }
         do {
             let me = try await client.me()
             self.me = me

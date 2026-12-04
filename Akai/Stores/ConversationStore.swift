@@ -129,7 +129,7 @@ final class ConversationStore {
             switch row.role {
             case "user":
                 var attachments = row.attachments.map { ChatAttachment($0) }
-                for url in row.images where !attachments.contains(where: { $0.url == url }) {
+                for url in row.images where row.attachments.isEmpty {
                     let name = url.lastPathComponent.isEmpty ? "image" : url.lastPathComponent
                     attachments.append(ChatAttachment(id: url.absoluteString, name: name, mime: "image/*", url: url))
                 }
@@ -294,23 +294,28 @@ final class ConversationStore {
 
     private func branch(at index: Int, text: String, attachments: [ChatAttachment]) {
         let before = Array(messages[..<index])
+        let target = messages[index]
+        let turn = before.filter(\.isUser).count
         let history = before
             .filter { !$0.visibleContent.isEmpty }
             .map { ["role": $0.isUser ? "user" : "assistant", "content": $0.visibleContent] }
         let previous = selectedConversation
-        let turns = before.filter(\.isUser).count
-        let fork = account.canForkAtTurn && previous != nil
         guard let client else { return }
         messages = before
         conversationState = .loading
         Task {
             do {
-                let id: String
-                if fork, let previous {
-                    id = try await client.forkSession(previous.id, turns: turns)
-                    if !previous.title.isEmpty {
-                        try? await client.updateSession(id, fields: ["title": previous.title])
+                var forked: String?
+                if let previous {
+                    forked = try? await fork(previous.id, before: target, turn: turn, client: client)
+                    if let forked, !previous.title.isEmpty {
+                        try? await client.updateSession(forked, fields: ["title": previous.title])
                     }
+                }
+                let isFork = forked != nil
+                let id: String
+                if let forked {
+                    id = forked
                 } else {
                     id = try await client.createSession(title: previous?.title)
                 }
@@ -327,12 +332,24 @@ final class ConversationStore {
                     try? await client.updateSession(previous.id, fields: ["hidden": true])
                 }
                 conversationState = .completed
-                start(text: text, attachments: attachments, history: fork ? nil : history, sessionID: id)
+                start(text: text, attachments: attachments, history: isFork ? nil : history, sessionID: id)
             } catch {
                 account.handle(error)
                 fail(error.localizedDescription)
             }
         }
+    }
+
+    private func fork(_ sessionID: String, before message: ChatMessage, turn: Int, client: HubClient) async throws -> String {
+        var messageID = message.id
+        if messageID.hasPrefix("local-") {
+            let questions = try await client.messages(sessionID).filter { row in
+                row.role == "user" && (!row.text.isEmpty || !row.attachments.isEmpty || !row.images.isEmpty)
+            }
+            guard turn < questions.count else { throw HubError.invalidResponse }
+            messageID = questions[turn].id
+        }
+        return try await client.forkSession(sessionID, beforeMessageID: messageID)
     }
 
     private func start(text: String, attachments: [ChatAttachment], history: [[String: String]]?, sessionID: String?) {
@@ -495,6 +512,16 @@ final class ConversationStore {
                 withAnimation {
                     messages[index].prompts[promptIndex].state = .expired
                 }
+            }
+        case "login.required":
+            let account = self.account
+            Task {
+                await account.refreshClaude(fresh: true)
+            }
+        case "model.fallback":
+            let account = self.account
+            Task {
+                await account.refresh()
             }
         case "run.created":
             if let session = event.sessionID, activeRun?.sessionID == nil {

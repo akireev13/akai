@@ -154,8 +154,8 @@ final class HubClient: @unchecked Sendable {
         try await perform("PATCH", "/api/sessions/\(id)", json: fields)
     }
 
-    func forkSession(_ id: String, turns: Int) async throws -> String {
-        let created: HubSessionCreated = try await send("POST", "/api/sessions/\(id)/fork", json: ["turns": turns])
+    func forkSession(_ id: String, beforeMessageID: String) async throws -> String {
+        let created: HubSessionCreated = try await send("POST", "/api/sessions/\(id)/fork", json: ["before_message_id": beforeMessageID])
         return created.id
     }
 
