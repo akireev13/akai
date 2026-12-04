@@ -82,10 +82,10 @@ struct ChatView: View {
                 Label("Try Again", systemImage: "arrow.clockwise")
             }
         }
-        TextFieldLink(prompt: Text("Reply"), onSubmit: { text in
-            chat.send(text)
-        }, label: {
+        TextFieldLink(prompt: Text("Reply"), label: {
             ReplyButtonLabel()
+        }, onSubmit: { text in
+            chat.send(text)
         })
         .buttonStyle(.plain)
         .padding(.top, 2)

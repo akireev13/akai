@@ -70,10 +70,10 @@ struct HomeHeader: View {
             Text("Akai")
                 .font(.system(.title, design: .default, weight: .thin))
                 .akaiGradient()
-            TextFieldLink(prompt: Text("Ask Akai"), onSubmit: { text in
-                store.startNewChat(text)
-            }, label: {
+            TextFieldLink(prompt: Text("Ask Akai"), label: {
                 AskButtonLabel()
+            }, onSubmit: { text in
+                store.startNewChat(text)
             })
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Ask"))

@@ -74,11 +74,11 @@ struct PromptCard: View {
                     .tint(AkaiPalette.violet)
                 }
             } else if prompt.prompt.choices.isEmpty {
-                TextFieldLink(prompt: Text(message), onSubmit: { text in
-                    answer(text)
-                }, label: {
+                TextFieldLink(prompt: Text(message), label: {
                     Label("Answer", systemImage: "mic.fill")
                         .frame(maxWidth: .infinity)
+                }, onSubmit: { text in
+                    answer(text)
                 })
             } else {
                 ForEach(prompt.prompt.choices, id: \.self) { choice in
