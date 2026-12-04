@@ -126,22 +126,22 @@ struct FileChip: View {
                             .controlSize(.small)
                     } else {
                         Image(systemName: systemImage)
-                            .font(.system(size: 18))
+                            .appFont(size: 18)
                             .foregroundStyle(Color(.systemGray))
                     }
                 }
-                .frame(width: 24, height: 24)
+                .scaledFrame(width: 24, height: 24)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: name)
-                        .font(.system(size: 14))
+                        .appFont(size: 14)
                         .foregroundStyle(Color.labelCustom)
                         .lineLimit(1)
                         .truncationMode(.middle)
 
                     if let detail, !detail.isEmpty {
                         Text(verbatim: detail)
-                            .font(.system(size: 12))
+                            .appFont(size: 12)
                             .foregroundStyle(Color(.systemGray))
                             .lineLimit(1)
                     }

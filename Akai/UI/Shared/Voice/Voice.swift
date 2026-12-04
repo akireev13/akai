@@ -21,15 +21,15 @@ struct Voice: View {
             Spacer()
 
             Image(systemName: "waveform")
-                .font(.system(size: 56, weight: .thin))
+                .appFont(size: 56, weight: .thin)
                 .enchantifyMoving()
 
             Text("Voice mode")
-                .font(Font.system(size: 46, weight: .thin))
+                .appFont(size: 46, weight: .thin)
                 .enchantify()
 
             Text("Talk to Claude hands-free. Coming in the next version.")
-                .font(.system(size: 15))
+                .appFont(size: 15)
                 .foregroundStyle(Color(.systemGray))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)

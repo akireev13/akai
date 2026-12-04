@@ -57,7 +57,7 @@ struct MessageAttachmentsView: View {
 
             if let errorText {
                 Text(errorText)
-                    .font(.system(size: 12))
+                    .appFont(size: 12)
                     .foregroundStyle(Color(.systemRed))
             }
         }
@@ -90,7 +90,7 @@ struct MessageAttachmentsView: View {
                     .scaledToFill()
             case .failure:
                 Image(systemName: "photo")
-                    .font(.system(size: 22))
+                    .appFont(size: 22)
                     .foregroundStyle(Color(.systemGray))
             default:
                 ProgressView()

@@ -20,6 +20,7 @@ struct AkaiApp: App {
     var body: some Scene {
         WindowGroup {
             ApplicationEntry()
+                .appTextScale()
 #if os(macOS)
                 .onAppear {
                     NSWindow.allowsAutomaticWindowTabbing = false

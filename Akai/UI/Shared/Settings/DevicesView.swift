@@ -33,11 +33,11 @@ struct DevicesView: View {
 
                     if let failure {
                         Text(failure)
-                            .font(.system(size: 14))
+                            .appFont(size: 14)
                             .foregroundStyle(Color(.systemRed))
                     }
                 } header: {
-                    Text("Your devices").font(.headline)
+                    Text("Your devices").appFont(.headline)
                 } footer: {
                     Text("Every device signed in to your account. Remove the ones you no longer use.")
                 }
@@ -95,7 +95,7 @@ struct DevicesView: View {
                         Image(systemName: "chevron.left")
                         Text("Settings")
                     }
-                    .font(.system(size: 16))
+                    .appFont(size: 16)
                     .foregroundStyle(Color(.label))
                 }
 
@@ -105,7 +105,7 @@ struct DevicesView: View {
             HStack {
                 Spacer()
                 Text("Devices")
-                    .font(.system(size: 16))
+                    .appFont(size: 16)
                     .fontWeight(.medium)
                     .foregroundStyle(Color(.label))
                 Spacer()
@@ -118,7 +118,7 @@ struct DevicesView: View {
     private func row(_ device: HubDevice) -> some View {
         HStack(spacing: 12) {
             Image(systemName: Self.icon(for: device.name))
-                .font(.system(size: 20))
+                .appFont(size: 20)
                 .foregroundStyle(Color(.label))
                 .frame(width: 30)
                 .accessibilityHidden(true)
@@ -126,13 +126,13 @@ struct DevicesView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(device.name)
-                        .font(.system(size: 15, weight: .medium))
+                        .appFont(size: 15, weight: .medium)
                         .foregroundStyle(Color(.label))
                         .lineLimit(1)
 
                     if device.current {
                         Text("This device")
-                            .font(.system(size: 11, weight: .semibold))
+                            .appFont(size: 11, weight: .semibold)
                             .foregroundStyle(Color.accentColor)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
@@ -142,7 +142,7 @@ struct DevicesView: View {
 
                 if let details = Self.details(for: device) {
                     Text(details)
-                        .font(.system(size: 13))
+                        .appFont(size: 13)
                         .foregroundStyle(Color(.systemGray))
                         .lineLimit(2)
                 }
@@ -340,7 +340,7 @@ struct AddDeviceView: View {
                     if let failure {
                         VStack(spacing: 12) {
                             Text(failure)
-                                .font(.system(size: 14))
+                                .appFont(size: 14)
                                 .foregroundStyle(Color(.systemRed))
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -375,7 +375,7 @@ struct AddDeviceView: View {
 
                 Button(action: { dismiss() }) {
                     Text("Done")
-                        .font(.system(size: 16))
+                        .appFont(size: 16)
                         .foregroundStyle(Color(.label))
                 }
             }
@@ -383,7 +383,7 @@ struct AddDeviceView: View {
             HStack {
                 Spacer()
                 Text("Add a device")
-                    .font(.system(size: 16))
+                    .appFont(size: 16)
                     .fontWeight(.medium)
                     .foregroundStyle(Color(.label))
                 Spacer()
@@ -395,7 +395,7 @@ struct AddDeviceView: View {
     private func details(_ pairing: HubPairCode) -> some View {
         VStack(spacing: 20) {
             Text("On the new device open Akai and scan this code, or enter the code")
-                .font(.system(size: 14))
+                .appFont(size: 14)
                 .foregroundStyle(Color(.systemGray))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -408,7 +408,7 @@ struct AddDeviceView: View {
 
             VStack(spacing: 12) {
                 Text(verbatim: pairing.code)
-                    .font(.system(size: 34, weight: .medium, design: .monospaced))
+                    .appFont(size: 34, weight: .medium, design: .monospaced)
                     .foregroundStyle(expired ? Color(.systemGray) : Color(.label))
                     .textSelection(.enabled)
                     .lineLimit(1)
@@ -422,7 +422,7 @@ struct AddDeviceView: View {
                             Label("Copy", systemImage: "doc.on.doc")
                         }
                     }
-                    .font(.system(size: 14, weight: .semibold))
+                    .appFont(size: 14, weight: .semibold)
                     .foregroundStyle(Color.labelCustom)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
@@ -442,7 +442,7 @@ struct AddDeviceView: View {
             if expired {
                 VStack(spacing: 12) {
                     Text("This code has expired.")
-                        .font(.system(size: 14))
+                        .appFont(size: 14)
                         .foregroundStyle(Color(.systemGray))
 
                     capsuleButton(title: Text("New code"), busy: loading, action: newCode)
@@ -451,7 +451,7 @@ struct AddDeviceView: View {
             } else if let expires = pairing.expiresAt {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     Text("Valid until \(expires.formatted(date: .omitted, time: .shortened)) · \(Self.countdown(expires.timeIntervalSince(context.date)))")
-                        .font(.system(size: 14))
+                        .appFont(size: 14)
                         .foregroundStyle(Color(.systemGray))
                         .monospacedDigit()
                 }
@@ -470,7 +470,7 @@ struct AddDeviceView: View {
                     title
                 }
             }
-            .font(.system(size: 14, weight: .semibold))
+            .appFont(size: 14, weight: .semibold)
             .foregroundStyle(Color.white)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)

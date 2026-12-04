@@ -17,9 +17,9 @@ struct DragAndDrop: View {
             
             HStack(spacing: 8) {
                 Image(systemName: "doc.badge.plus")
-                    .font(.system(size: 25))
+                    .appFont(size: 25)
                 Text("Drop files here")
-                    .font(.title2)
+                    .appFont(.title2)
             }
             .foregroundColor(.label)
         }

@@ -59,7 +59,7 @@ struct ConversationHistoryList: View {
         VStack(alignment: .leading, spacing: 17) {
             if conversations.isEmpty {
                 Text(isSearching ? String(localized: "Nothing found") : String(localized: "No chats yet"))
-                    .font(.system(size: 14))
+                    .appFont(size: 14)
                     .foregroundColor(Color(.systemGray))
                     .padding(.top, 8)
             }
@@ -68,12 +68,12 @@ struct ConversationHistoryList: View {
                 HStack {
                     if conversationGroup.pinned {
                         Label("Pinned", systemImage: "pin.fill")
-                            .font(.system(size: 14))
+                            .appFont(size: 14)
                             .fontWeight(.semibold)
                             .foregroundColor(Color(.systemGray))
                     } else {
                         Text(conversationGroup.date.daysAgoString())
-                            .font(.system(size: 14))
+                            .appFont(size: 14)
                             .fontWeight(.semibold)
                             .foregroundColor(Color(.systemGray))
                     }
@@ -91,7 +91,7 @@ struct ConversationHistoryList: View {
 
                             Text(dailyConversation.name)
                                 .lineLimit(1)
-                                .font(.system(size: 16))
+                                .appFont(size: 16)
                                 .foregroundColor(Color(.label))
                                 .transition(.opacity)
 

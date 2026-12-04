@@ -16,14 +16,14 @@ struct UnreachableAPIView: View {
                 Text("No connection to the server. Reconnecting…")
                     .lineLimit(nil)
                     .fontWeight(.medium)
-                    .font(.system(size: 14))
+                    .appFont(size: 14)
                     .foregroundStyle(Color(.label))
             }
 
             Spacer()
 
             ActivityIndicatorView(isVisible: .constant(true), type: .growingCircle)
-                .frame(width: 21, height: 21)
+                .scaledFrame(width: 21, height: 21)
                 .accessibilityLabel(Text("Reconnecting to the server"))
         }
         .padding()
@@ -44,13 +44,13 @@ struct ClaudeBannerView: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.system(size: 14, weight: .medium))
+                    .appFont(size: 14, weight: .medium)
                     .foregroundStyle(Color(.label))
                     .fixedSize(horizontal: false, vertical: true)
 
                 if !content.text.isEmpty {
                     Text(content.text)
-                        .font(.system(size: 13))
+                        .appFont(size: 13)
                         .foregroundStyle(Color(.systemGray))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -63,7 +63,7 @@ struct ClaudeBannerView: View {
                 showConnect = true
             }) {
                 Text(actionTitle)
-                    .font(.system(size: 14, weight: .semibold))
+                    .appFont(size: 14, weight: .semibold)
                     .foregroundStyle(Color.white)
                     .lineLimit(1)
             }

@@ -24,6 +24,7 @@ struct SettingsView: View {
     @State private var disconnecting = false
     @State private var signingOut = false
     @State private var claudeError: String?
+    @AppStorage(TextScale.storageKey) private var textScale: Double = TextScale.platformDefault
 
     private var account: AccountStore {
         AccountStore.shared
@@ -76,7 +77,7 @@ struct SettingsView: View {
 
                 Button(action: done) {
                     Text("Done")
-                        .font(.system(size: 16))
+                        .appFont(size: 16)
                         .foregroundStyle(Color(.label))
                 }
             }
@@ -84,7 +85,7 @@ struct SettingsView: View {
             HStack {
                 Spacer()
                 Text("Settings")
-                    .font(.system(size: 16))
+                    .appFont(size: 16)
                     .fontWeight(.medium)
                     .foregroundStyle(Color(.label))
                 Spacer()
@@ -94,21 +95,21 @@ struct SettingsView: View {
     }
 
     private var accountSection: some View {
-        Section(header: Text("Account").font(.headline)) {
+        Section(header: Text("Account").appFont(.headline)) {
             HStack(spacing: 12) {
                 Image(systemName: "person.crop.circle.fill")
-                    .font(.system(size: 34))
+                    .appFont(size: 34)
                     .foregroundStyle(Color(.systemGray))
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(account.displayName.isEmpty ? String(localized: "Akai account") : account.displayName)
-                        .font(.headline)
+                        .appFont(.headline)
                         .foregroundStyle(Color(.label))
 
                     if let email = account.email, !email.isEmpty {
                         Text(email)
-                            .font(.subheadline)
+                            .appFont(.subheadline)
                             .foregroundStyle(Color(.systemGray))
                     }
                 }
@@ -118,7 +119,7 @@ struct SettingsView: View {
     }
 
     private var claudeSection: some View {
-        Section(header: Text("Claude").font(.headline)) {
+        Section(header: Text("Claude").appFont(.headline)) {
             claudeStatus
 
             if let claude = account.claude {
@@ -147,7 +148,7 @@ struct SettingsView: View {
 
             if let claudeError {
                 Text(claudeError)
-                    .font(.system(size: 14))
+                    .appFont(size: 14)
                     .foregroundStyle(Color(.systemRed))
             }
         }
@@ -159,7 +160,7 @@ struct SettingsView: View {
             if claude.connected {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 20))
+                        .appFont(size: 20)
                         .foregroundStyle(Color.accentColor)
                         .accessibilityHidden(true)
 
@@ -174,13 +175,13 @@ struct SettingsView: View {
 
                         if let plan = claude.plan, !plan.isEmpty {
                             Text(Self.planTitle(plan))
-                                .font(.system(size: 13))
+                                .appFont(size: 13)
                                 .foregroundStyle(Color(.systemGray))
                         }
 
                         if let banner = claude.banner, case let title = ClaudeBannerText(banner, expiresAt: claude.expiresAt).title, !title.isEmpty {
                             Text(title)
-                                .font(.system(size: 13))
+                                .appFont(size: 13)
                                 .foregroundStyle(Color(.systemRed))
                         }
                     }
@@ -189,7 +190,7 @@ struct SettingsView: View {
             } else {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 18))
+                        .appFont(size: 18)
                         .foregroundStyle(Color(.systemRed))
                         .accessibilityHidden(true)
 
@@ -199,7 +200,7 @@ struct SettingsView: View {
 
                         if let text = Self.bannerText(claude), !text.isEmpty {
                             Text(text)
-                                .font(.system(size: 13))
+                                .appFont(size: 13)
                                 .foregroundStyle(Color(.systemGray))
                         }
                     }
@@ -227,23 +228,32 @@ struct SettingsView: View {
                     .foregroundStyle(Color(.label))
             }
         } header: {
-            Text("Answers").font(.headline)
+            Text("Answers").appFont(.headline)
         } footer: {
             if let until = blockedUntil {
                 Text("Fable is unavailable until \(until.formatted(date: .omitted, time: .shortened)) — answers come from Opus")
-                    .font(.footnote)
+                    .appFont(.footnote)
             }
         }
     }
 
     private var appSection: some View {
-        Section(header: Text("App").font(.headline)) {
+        Section(header: Text("App").appFont(.headline)) {
             Picker(selection: $colorScheme) {
                 ForEach(AppColorScheme.allCases) { scheme in
                     Self.schemeTitle(scheme).tag(scheme)
                 }
             } label: {
                 Label("Appearance", systemImage: "sun.max")
+                    .foregroundStyle(Color(.label))
+            }
+
+            Picker(selection: $textScale) {
+                ForEach(TextScale.steps, id: \.self) { step in
+                    Text(step.formatted(.percent.precision(.fractionLength(0)))).tag(step)
+                }
+            } label: {
+                Label("Interface size", systemImage: "textformat.size")
                     .foregroundStyle(Color(.label))
             }
 
@@ -271,13 +281,13 @@ struct SettingsView: View {
                     Text("Download voices by going to Settings > Accessibility > Spoken Content > Voices.")
 #endif
                 }
-                .font(.system(size: 13))
+                .appFont(size: 13)
                 .foregroundStyle(Color(.systemGray))
                 .fixedSize(horizontal: false, vertical: true)
 
                 Button(action: openVoiceSettings) {
                     Text("Open Settings")
-                        .font(.system(size: 13))
+                        .appFont(size: 13)
                         .foregroundStyle(Color.accentColor)
                 }
                 .buttonStyle(PlainButtonStyle())

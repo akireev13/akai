@@ -18,7 +18,7 @@ struct SimpleFloatingButton: View {
                 .resizable()
                 .scaledToFit()
                 .foregroundColor(Color.label)
-                .frame(height: 18)
+                .scaledFrame(height: 18)
         }
         .buttonStyle(GrowingButton())
         .contentShape(Rectangle())

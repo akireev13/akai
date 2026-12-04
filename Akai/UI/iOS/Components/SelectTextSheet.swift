@@ -19,7 +19,7 @@ struct SelectTextSheet: View {
         VStack {
             ZStack {
                 Text("Select Text")
-                    .font(.system(size: 16))
+                    .appFont(size: 16)
                     .fontWeight(.bold)
                 
                 HStack {

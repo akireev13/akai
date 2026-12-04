@@ -45,14 +45,14 @@ struct ModelSelectorView: View {
                 HStack(alignment: .bottom, spacing: 5) {
 #if os(macOS) || os(visionOS)
                     Text(accountStore.levelTitle)
-                        .font(.body)
+                        .appFont(.body)
 #elseif os(iOS)
                     Text("Claude")
-                        .font(.body)
+                        .appFont(.body)
                         .foregroundColor(Color.labelCustom)
 
                     Text(accountStore.levelTitle)
-                        .font(.subheadline)
+                        .appFont(.subheadline)
                         .foregroundColor(Color.gray3Custom)
 #endif
                 }

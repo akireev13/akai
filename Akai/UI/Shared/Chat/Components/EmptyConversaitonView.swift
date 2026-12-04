@@ -30,7 +30,7 @@ struct EmptyConversaitonView: View, KeyboardReadable {
             VStack(spacing: 25) {
                 VStack(alignment: .center) {
                     Text("Akai")
-                        .font(Font.system(size: 46, weight: .thin))
+                        .appFont(size: 46, weight: .thin)
                         .multilineTextAlignment(.center)
                         .foregroundStyle(
                             LinearGradient(
@@ -90,7 +90,7 @@ struct EmptyConversaitonView: View, KeyboardReadable {
         }) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(prompt.prompt)
-                    .font(.system(size: 15))
+                    .appFont(size: 15)
                     .foregroundStyle(Color.labelCustom)
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)

@@ -34,7 +34,7 @@ struct SidebarView: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(Color(.systemGray))
                 TextField("Search", text: $searchText)
-                    .font(.system(size: 14))
+                    .appFont(size: 14)
                     .textFieldStyle(.plain)
                     .autocorrectionDisabled()
                 Button(action: { searchText = "" }) {
@@ -45,7 +45,7 @@ struct SidebarView: View {
                 .showIf(!searchText.isEmpty)
             }
             .padding(.horizontal, 12)
-            .frame(height: 36)
+            .scaledFrame(height: 36)
             .background(Color.gray5Custom, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .padding(.bottom, 8)
 #endif

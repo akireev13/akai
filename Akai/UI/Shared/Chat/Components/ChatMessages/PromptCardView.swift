@@ -54,13 +54,13 @@ struct PromptCardView: View {
                 Image(systemName: prompt.kind == .approval ? "hand.raised.fill" : "questionmark.bubble.fill")
                     .foregroundStyle(Color.accentColor)
                 Text(prompt.kind == .approval ? String(localized: "Claude asks for permission") : String(localized: "Claude asks"))
-                    .font(.system(size: 14, weight: .semibold))
+                    .appFont(size: 14, weight: .semibold)
                     .foregroundStyle(Color.labelCustom)
                 Spacer()
             }
 
             Text(prompt.text)
-                .font(.system(size: 14, design: prompt.kind == .approval ? .monospaced : .default))
+                .appFont(size: 14, design: prompt.kind == .approval ? .monospaced : .default)
                 .foregroundStyle(Color.labelCustom)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
@@ -72,7 +72,7 @@ struct PromptCardView: View {
                     Text(answeredText)
                         .lineLimit(2)
                 }
-                .font(.system(size: 13, weight: .medium))
+                .appFont(size: 13, weight: .medium)
                 .foregroundStyle(Color(.systemGray))
             } else if prompt.state == .sending {
                 ProgressView()
@@ -127,7 +127,7 @@ struct PromptCardView: View {
                             Image(systemName: selected.contains(choice) ? "checkmark.square.fill" : "square")
                                 .foregroundStyle(selected.contains(choice) ? Color.accentColor : Color(.systemGray))
                             Text(clean(choice))
-                                .font(.system(size: 14))
+                                .appFont(size: 14)
                                 .foregroundStyle(Color.labelCustom)
                                 .multilineTextAlignment(.leading)
                             Spacer()
@@ -145,7 +145,7 @@ struct PromptCardView: View {
             HStack(spacing: 8) {
                 TextField(String(localized: "Your answer"), text: $freeText, axis: .vertical)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 14))
+                    .appFont(size: 14)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .overlay(
@@ -183,7 +183,7 @@ struct PromptCardView: View {
             action()
         }) {
             Text(title)
-                .font(.system(size: 14, weight: .semibold))
+                .appFont(size: 14, weight: .semibold)
                 .foregroundStyle(primary ? Color.white : (destructive ? Color(.systemRed) : Color.labelCustom))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)

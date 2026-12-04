@@ -43,15 +43,15 @@ struct RecordingView: View {
                         .resizable()
                         .scaledToFit()
                         .foregroundColor(.white)
-                        .frame(width: 8)
+                        .scaledFrame(width: 8)
                 }
                 .clipShape(Circle())
-                .frame(width: 20, height: 20)
+                .scaledFrame(width: 20, height: 20)
             } else {
                 Image(systemName: "waveform")
                     .resizable()
                     .scaledToFit()
-                    .frame(height: 20)
+                    .scaledFrame(height: 20)
                     .foregroundStyle(Color(.systemGray))
             }
         }

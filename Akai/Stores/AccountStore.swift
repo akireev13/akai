@@ -55,9 +55,12 @@ final class AccountStore {
 
     static var deviceName: String {
 #if os(iOS)
+        if ProcessInfo.processInfo.isiOSAppOnMac {
+            return MacModel.name
+        }
         return UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
 #elseif os(macOS)
-        return Host.current().localizedName ?? "Mac"
+        return MacModel.name
 #else
         return "Device"
 #endif

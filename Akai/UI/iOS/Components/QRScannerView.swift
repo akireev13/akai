@@ -22,7 +22,7 @@ struct QRScannerView: View {
         .overlay(alignment: .topTrailing) {
             Button(action: { dismiss() }) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 16, weight: .semibold))
+                    .appFont(size: 16, weight: .semibold)
                     .foregroundStyle(Color.white)
                     .frame(width: 36, height: 36)
                     .background(Color.black.opacity(0.45), in: Circle())
@@ -66,7 +66,7 @@ struct QRScannerView: View {
                         Spacer()
 
                         Text("Point the camera at the QR code on your other device")
-                            .font(.system(size: 15))
+                            .appFont(size: 15)
                             .foregroundStyle(Color.white)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 16)
@@ -93,24 +93,24 @@ struct QRScannerView: View {
     private func message(systemImage: String, title: Text, detail: Text, showsSettings: Bool) -> some View {
         VStack(spacing: 14) {
             Image(systemName: systemImage)
-                .font(.system(size: 36, weight: .light))
+                .appFont(size: 36, weight: .light)
                 .foregroundStyle(Color(.systemGray))
                 .accessibilityHidden(true)
 
             title
-                .font(.system(size: 16, weight: .medium))
+                .appFont(size: 16, weight: .medium)
                 .foregroundStyle(Color.white)
                 .multilineTextAlignment(.center)
 
             detail
-                .font(.system(size: 14))
+                .appFont(size: 14)
                 .foregroundStyle(Color(.systemGray))
                 .multilineTextAlignment(.center)
 
             if showsSettings {
                 Button(action: { openSettings() }) {
                     Label("Open Settings", systemImage: "gearshape")
-                        .font(.system(size: 14, weight: .semibold))
+                        .appFont(size: 14, weight: .semibold)
                         .foregroundStyle(Color.white)
                 }
                 .padding(.horizontal, 14)

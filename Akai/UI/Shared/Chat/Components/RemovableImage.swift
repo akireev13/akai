@@ -23,7 +23,7 @@ struct RemovableImage: View {
                 Image(systemName: "x.circle.fill")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 20, height: 20)
+                    .scaledFrame(width: 20, height: 20)
                     .padding(5)
             }
         }

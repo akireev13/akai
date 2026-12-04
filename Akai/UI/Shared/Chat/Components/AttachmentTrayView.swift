@@ -31,7 +31,7 @@ struct AttachmentTrayView: View {
                             Image(systemName: "xmark.circle.fill")
                                 .resizable()
                                 .scaledToFit()
-                                .frame(width: 18, height: 18)
+                                .scaledFrame(width: 18, height: 18)
                                 .foregroundStyle(Color.white, Color(.systemGray))
                         }
                         .buttonStyle(GrowingButton())

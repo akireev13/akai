@@ -893,6 +893,16 @@
         }
       }
     },
+    "Interface size": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Размер интерфейса"
+          }
+        }
+      }
+    },
     "It happens sometimes. Connect your subscription again; your chats and files are still here.": {
       "localizations": {
         "ru": {

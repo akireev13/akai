@@ -68,12 +68,12 @@ struct SignInView: View {
     private var hero: some View {
         VStack(spacing: 6) {
             Text(verbatim: "Akai")
-                .font(Font.system(size: 46, weight: .thin))
+                .appFont(size: 46, weight: .thin)
                 .multilineTextAlignment(.center)
                 .enchantify()
 
             Text("Your Claude on every device")
-                .font(.system(size: 15))
+                .appFont(size: 15)
                 .foregroundStyle(Color(.systemGray))
                 .multilineTextAlignment(.center)
         }
@@ -109,12 +109,12 @@ struct SignInView: View {
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         title(for: method)
-                            .font(.system(size: 15))
+                            .appFont(size: 15)
                             .foregroundStyle(Color.labelCustom)
                             .multilineTextAlignment(.leading)
 
                         caption(for: method)
-                            .font(.system(size: 13))
+                            .appFont(size: 13)
                             .foregroundStyle(Color(.systemGray))
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -143,7 +143,7 @@ struct SignInView: View {
 
             if let failure, failure.method == method {
                 Text(failure.message)
-                    .font(.system(size: 14))
+                    .appFont(size: 14)
                     .foregroundStyle(Color(.systemRed))
                     .fixedSize(horizontal: false, vertical: true)
                     .transition(.opacity)
@@ -167,7 +167,7 @@ struct SignInView: View {
                 Text("Code")
             }
             .textFieldStyle(.plain)
-            .font(.system(size: 17, weight: .medium, design: .monospaced))
+            .appFont(size: 17, weight: .medium, design: .monospaced)
             .autocorrectionDisabled()
 #if os(iOS)
             .textInputAutocapitalization(.characters)
@@ -186,7 +186,7 @@ struct SignInView: View {
 
             Button(action: submitCode) {
                 Text("Continue")
-                    .font(.system(size: 14, weight: .semibold))
+                    .appFont(size: 14, weight: .semibold)
                     .foregroundStyle(Color.white)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
@@ -217,7 +217,7 @@ struct SignInView: View {
                         .imageScale(.small)
                     Text("Server: \(serverHost)")
                 }
-                .font(.system(size: 13))
+                .appFont(size: 13)
                 .foregroundStyle(Color(.systemGray))
                 .contentShape(Rectangle())
             }
@@ -228,7 +228,7 @@ struct SignInView: View {
                     HStack(spacing: 10) {
                         TextField("Server address", text: $serverText)
                             .textFieldStyle(.plain)
-                            .font(.system(size: 14))
+                            .appFont(size: 14)
                             .autocorrectionDisabled()
 #if os(iOS)
                             .textContentType(.URL)
@@ -248,7 +248,7 @@ struct SignInView: View {
 
                         Button(action: saveServer) {
                             Text("Save")
-                                .font(.system(size: 14, weight: .semibold))
+                                .appFont(size: 14, weight: .semibold)
                                 .foregroundStyle(Color.white)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
@@ -259,7 +259,7 @@ struct SignInView: View {
 
                     if let serverError {
                         Text(serverError)
-                            .font(.system(size: 14))
+                            .appFont(size: 14)
                             .foregroundStyle(Color(.systemRed))
                             .fixedSize(horizontal: false, vertical: true)
                     }

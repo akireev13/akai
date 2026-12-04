@@ -13,6 +13,7 @@ import Splash
 
 struct ChatMessageView: View {
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.textScale) private var textScale
     @StateObject private var speechSynthesizer = SpeechSynthesizer.shared
     var message: ChatMessage
     var showLoader: Bool = false
@@ -50,13 +51,13 @@ struct ChatMessageView: View {
                     } else {
                         if showLoader {
                             ActivityIndicatorView(isVisible: .constant(true), type: .rotatingDots(count: 5))
-                                .frame(width: 24, height: 24)
+                                .scaledFrame(width: 24, height: 24)
                                 .rotationEffect(.degrees(90))
                         } else {
                             Image("akai-mark")
                                 .resizable()
                                 .scaledToFit()
-                                .frame(width: 24, height: 24)
+                                .scaledFrame(width: 24, height: 24)
                         }
                     }
                 }
@@ -67,14 +68,14 @@ struct ChatMessageView: View {
                         HStack(spacing: 10.0, content: {
                             Rectangle()
                                 .fill(Color.gray3Custom)
-                                .frame(width: 3)
+                                .scaledFrame(width: 3)
                             if showThink {
                                 Markdown(message.reasoning)
 #if os(macOS)
                                     .textSelection(.enabled)
 #endif
                                     .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
-                                    .markdownTheme(MarkdownColours.akaiTheme)
+                                    .markdownTheme(MarkdownColours.akaiTheme.text { FontSize((14 * textScale).rounded()) })
                                     .opacity(0.8)
                             } else {
                                 if message.done || !content.isEmpty {
@@ -109,7 +110,7 @@ struct ChatMessageView: View {
                             .textSelection(.enabled)
 #endif
                             .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
-                            .markdownTheme(MarkdownColours.akaiTheme)
+                            .markdownTheme(MarkdownColours.akaiTheme.text { FontSize((14 * textScale).rounded()) })
                             .if(message.isUser, transform: { v in
                                 v.padding()
                                     .background(RoundedRectangle(cornerRadius: 25).fill(.regularMaterial))
@@ -127,11 +128,11 @@ struct ChatMessageView: View {
 
                     if message.error {
                         Label("The answer failed. Try again.", systemImage: "exclamationmark.triangle.fill")
-                            .font(.system(size: 14))
+                            .appFont(size: 14)
                             .foregroundStyle(Color(.systemRed))
                     } else if message.stopped {
                         Label("Stopped", systemImage: "stop.circle")
-                            .font(.system(size: 14))
+                            .appFont(size: 14)
                             .foregroundStyle(Color(.systemGray))
                     }
                 }
@@ -160,7 +161,7 @@ struct ChatMessageView: View {
                     }
                 }) {
                     Image(systemName: "speaker.wave.2.fill")
-                        .frame(width: 10)
+                        .scaledFrame(width: 10)
                         .padding(8)
                 }
                 .buttonStyle(GrowingButton())
@@ -175,7 +176,7 @@ struct ChatMessageView: View {
                     }
                 }) {
                     Image(systemName: "speaker.slash.fill")
-                        .frame(width: 10)
+                        .scaledFrame(width: 10)
                         .padding(8)
                 }
                 .buttonStyle(GrowingButton())

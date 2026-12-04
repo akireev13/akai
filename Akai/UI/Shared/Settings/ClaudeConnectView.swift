@@ -41,7 +41,7 @@ struct ClaudeConnectView: View {
             HStack {
                 Button(action: { dismiss() }) {
                     Text("Cancel")
-                        .font(.system(size: 16))
+                        .appFont(size: 16)
                         .foregroundStyle(Color(.label))
                 }
 
@@ -51,7 +51,7 @@ struct ClaudeConnectView: View {
             HStack {
                 Spacer()
                 Text("Connect Claude")
-                    .font(.system(size: 16))
+                    .appFont(size: 16)
                     .fontWeight(.medium)
                     .foregroundStyle(Color(.label))
                 Spacer()
@@ -68,7 +68,7 @@ struct ClaudeConnectView: View {
                     Text("Sign in to Claude below and press “Authorize”. Akai connects by itself.")
                     Text("If Claude emails you a sign-in link, copy the link and press “Paste the link from the email”.")
                 }
-                .font(.system(size: 14))
+                .appFont(size: 14)
                 .foregroundStyle(Color(.systemGray))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -110,7 +110,7 @@ struct ClaudeConnectView: View {
                 Spacer()
                 ProgressView()
                 Text("Starting Claude sign-in…")
-                    .font(.system(size: 14))
+                    .appFont(size: 14)
                     .foregroundStyle(Color(.systemGray))
                 Spacer()
             }
@@ -130,7 +130,7 @@ struct ClaudeConnectView: View {
         VStack(spacing: 12) {
             ProgressView()
             Text("Connecting Claude…")
-                .font(.system(size: 14))
+                .appFont(size: 14)
                 .foregroundStyle(Color(.label))
         }
         .padding(20)
@@ -146,7 +146,7 @@ struct ClaudeConnectView: View {
         VStack(alignment: .leading, spacing: 10) {
             Button(action: pasteEmailLink) {
                 Label("Paste the link from the email", systemImage: "envelope")
-                    .font(.system(size: 13))
+                    .appFont(size: 13)
                     .foregroundStyle(Color.accentColor)
             }
             .buttonStyle(PlainButtonStyle())
@@ -161,7 +161,7 @@ struct ClaudeConnectView: View {
         HStack(spacing: 10) {
             TextField("Paste the code from the page", text: $manualCode)
                 .textFieldStyle(.plain)
-                .font(.system(size: 14))
+                .appFont(size: 14)
                 .autocorrectionDisabled()
 #if os(iOS)
                 .textInputAutocapitalization(.never)
@@ -185,7 +185,7 @@ struct ClaudeConnectView: View {
                         Text("Connect")
                     }
                 }
-                .font(.system(size: 14, weight: .semibold))
+                .appFont(size: 14, weight: .semibold)
                 .foregroundStyle(Color.white)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
@@ -201,7 +201,7 @@ struct ClaudeConnectView: View {
             Text(message)
                 .lineLimit(nil)
                 .fontWeight(.medium)
-                .font(.system(size: 14))
+                .appFont(size: 14)
                 .foregroundStyle(Color(.label))
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -209,7 +209,7 @@ struct ClaudeConnectView: View {
 
             Button(action: retry) {
                 Label("Try again", systemImage: "arrow.clockwise")
-                    .font(.system(size: 14, weight: .semibold))
+                    .appFont(size: 14, weight: .semibold)
                     .foregroundStyle(Color.white)
             }
             .padding(.horizontal, 10)

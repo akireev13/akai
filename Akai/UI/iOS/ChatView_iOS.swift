@@ -56,7 +56,7 @@ struct ChatView: View {
                     .renderingMode(.template)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 22)
+                    .scaledFrame(width: 22)
                     .foregroundColor(Color(.label))
             }
 
@@ -71,7 +71,7 @@ struct ChatView: View {
                     .renderingMode(.template)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 22)
+                    .scaledFrame(width: 22)
                     .foregroundColor(Color(.label))
             }
         }
@@ -99,7 +99,7 @@ struct ChatView: View {
                 .resizable()
                 .scaledToFit()
                 .foregroundStyle(.foreground)
-                .frame(height: 19)
+                .scaledFrame(height: 19)
                 .padding(.vertical, 10)
                 .contentShape(Rectangle())
         }
@@ -112,8 +112,8 @@ struct ChatView: View {
             HStack {
                 TextField("Message", text: $message, axis: .vertical)
                     .focused($isFocusedInput)
-                    .frame(minHeight: 40)
-                    .font(.system(size: 14))
+                    .scaledFrame(minHeight: 40)
+                    .appFont(size: 14)
 
                 RecordingView(speechRecognizer: speechRecognizer, isRecording: $isRecording.animation()) { transcription in
                     self.message = transcription
@@ -136,7 +136,7 @@ struct ChatView: View {
             switch conversationState {
             case .loading:
                 SimpleFloatingButton(systemImage: "square.fill", onClick: conversationStore.stopGenerate)
-                    .frame(width: 12)
+                    .scaledFrame(width: 12)
             default:
                 if VoiceMode.enabled && message.isEmpty && conversationStore.draft.isEmpty {
                     SimpleFloatingButton(systemImage: "waveform.circle.fill", onClick: {
@@ -144,14 +144,14 @@ struct ChatView: View {
                             appStore.appState = .voice
                         }
                     })
-                    .frame(width: 22)
+                    .scaledFrame(width: 22)
                 } else if conversationStore.draftIsUploading {
                     ProgressView()
                         .controlSize(.small)
-                        .frame(width: 18)
+                        .scaledFrame(width: 18)
                 } else {
                     SimpleFloatingButton(systemImage: "paperplane.fill", onClick: onMessageSubmit)
-                        .frame(width: 18)
+                        .scaledFrame(width: 18)
                         .opacity(canSend ? 1 : 0.4)
                         .disabled(!canSend)
                 }
@@ -204,7 +204,7 @@ struct ChatView: View {
             inputFields
                 .padding(.horizontal)
         }
-        .padding(.bottom, 5)
+        .padding(.bottom, Self.bottomPadding)
         .overlay {
             if fileDropActive {
                 DragAndDrop(cornerRadius: 10)
@@ -251,6 +251,10 @@ struct ChatView: View {
                 isFocusedInput = true
             }
         }
+    }
+
+    private static var bottomPadding: CGFloat {
+        ProcessInfo.processInfo.isiOSAppOnMac || UIDevice.current.userInterfaceIdiom == .pad ? 16 : 5
     }
 }
 #endif

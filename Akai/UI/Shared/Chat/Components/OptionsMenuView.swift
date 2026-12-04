@@ -22,7 +22,7 @@ struct MoreOptionsMenuView: View {
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 20, height: 20)
+                .scaledFrame(width: 20, height: 20)
         }
     }
 }

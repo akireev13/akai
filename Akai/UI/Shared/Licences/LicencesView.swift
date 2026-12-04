@@ -71,18 +71,18 @@ struct LicencesView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(verbatim: component.name)
-                                    .font(.system(size: 15, weight: .medium))
+                                    .appFont(size: 15, weight: .medium)
                                     .foregroundStyle(Color(.label))
 
                                 Spacer(minLength: 8)
 
                                 Text(verbatim: component.kind)
-                                    .font(.system(size: 14))
+                                    .appFont(size: 14)
                                     .foregroundStyle(Color(.systemGray))
                             }
 
                             Text(verbatim: component.copyright)
-                                .font(.system(size: 14))
+                                .appFont(size: 14)
                                 .foregroundStyle(Color(.systemGray))
                         }
                         .padding(.vertical, 4)
@@ -90,7 +90,7 @@ struct LicencesView: View {
                 }
             } footer: {
                 Text("Akai is built with these open-source components.")
-                    .font(.system(size: 14))
+                    .appFont(size: 14)
             }
         }
         .formStyle(.grouped)
@@ -110,17 +110,17 @@ private struct LicenceTextView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if let note = component.note {
                     Text(note)
-                        .font(.system(size: 15))
+                        .appFont(size: 15)
                         .foregroundStyle(Color(.label))
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Text(verbatim: component.copyright)
-                    .font(.system(size: 14))
+                    .appFont(size: 14)
                     .foregroundStyle(Color(.systemGray))
 
                 Text(verbatim: text)
-                    .font(.system(size: 11, design: .monospaced))
+                    .appFont(size: 11, design: .monospaced)
                     .foregroundStyle(Color(.label))
                     .fixedSize(horizontal: false, vertical: true)
             }
