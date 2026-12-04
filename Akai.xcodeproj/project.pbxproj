@@ -1,0 +1,559 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		3197BA326D4BA2D1B9B04973 /* ActivityIndicatorView in Frameworks */ = {isa = PBXBuildFile; productRef = CC722F76504DBD9641561A2D /* ActivityIndicatorView */; };
+		9A1A090ED34F70D00A4EB0FC /* Vortex in Frameworks */ = {isa = PBXBuildFile; productRef = 4490CD33656B0B15D25989F1 /* Vortex */; };
+		927B28D973CD4E48905E5769 /* OllamaKit in Frameworks */ = {isa = PBXBuildFile; productRef = B6A8F87C5B1B0A3D7DA4DD94 /* OllamaKit */; };
+		007B2EDBA1A94685FDBA867E /* AsyncAlgorithms in Frameworks */ = {isa = PBXBuildFile; productRef = BBFBE7435383C2F791970DAA /* AsyncAlgorithms */; };
+		E526A8A894B5C0E7D72766DF /* WrappingHStack in Frameworks */ = {isa = PBXBuildFile; productRef = E7A949E2A0DCF952EC6F7FD2 /* WrappingHStack */; };
+		C16D79C135749C94519DA233 /* KeyboardShortcuts in Frameworks */ = {isa = PBXBuildFile; productRef = F51AD0FBFB0868E61F4132DC /* KeyboardShortcuts */; };
+		DFBDF1B1E0742EECAA441C5E /* Magnet in Frameworks */ = {isa = PBXBuildFile; productRef = E35D76F45786763F91A61931 /* Magnet */; };
+		B965E99174DB7A2279ABB20B /* Splash in Frameworks */ = {isa = PBXBuildFile; productRef = FEAE11A79E009F80127D0200 /* Splash */; };
+		B981489D35112486A19F6317 /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = E45FD40287D2957F8E6A8E59 /* MarkdownUI */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		BFD8D292B2AA1934518EE0F9 /* Akai.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Akai.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		DA8FAC6D72F62F7EDAD14284 /* Exceptions for "Akai" folder in "Akai" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = C9EE1267DD4A6C14F02CBBC7 /* Akai */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		EC602581E240C397E88ECADE /* Akai */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				DA8FAC6D72F62F7EDAD14284 /* Exceptions for "Akai" folder in "Akai" target */,
+			);
+			path = Akai;
+			sourceTree = "<group>";
+		};
+		4EF31D8F52DA028DD28789E3 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		CA855142E880A81260D677A7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3197BA326D4BA2D1B9B04973 /* ActivityIndicatorView in Frameworks */,
+				9A1A090ED34F70D00A4EB0FC /* Vortex in Frameworks */,
+				927B28D973CD4E48905E5769 /* OllamaKit in Frameworks */,
+				007B2EDBA1A94685FDBA867E /* AsyncAlgorithms in Frameworks */,
+				E526A8A894B5C0E7D72766DF /* WrappingHStack in Frameworks */,
+				C16D79C135749C94519DA233 /* KeyboardShortcuts in Frameworks */,
+				DFBDF1B1E0742EECAA441C5E /* Magnet in Frameworks */,
+				B965E99174DB7A2279ABB20B /* Splash in Frameworks */,
+				B981489D35112486A19F6317 /* MarkdownUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		F8EE4F4743439B36FE4CFCD6 = {
+			isa = PBXGroup;
+			children = (
+				EC602581E240C397E88ECADE /* Akai */,
+				4EF31D8F52DA028DD28789E3 /* Shared */,
+				83221DC2DE4CA094B5BE3E73 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		83221DC2DE4CA094B5BE3E73 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BFD8D292B2AA1934518EE0F9 /* Akai.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C9EE1267DD4A6C14F02CBBC7 /* Akai */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6E947360C760C51AD4ACE702 /* Build configuration list for PBXNativeTarget "Akai" */;
+			buildPhases = (
+				F800D97397E9BEA435FE1C21 /* Sources */,
+				CA855142E880A81260D677A7 /* Frameworks */,
+				8A2D192BF9FA58B2377A57F6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				EC602581E240C397E88ECADE /* Akai */,
+				4EF31D8F52DA028DD28789E3 /* Shared */,
+			);
+			name = Akai;
+			packageProductDependencies = (
+				CC722F76504DBD9641561A2D /* ActivityIndicatorView */,
+				4490CD33656B0B15D25989F1 /* Vortex */,
+				B6A8F87C5B1B0A3D7DA4DD94 /* OllamaKit */,
+				BBFBE7435383C2F791970DAA /* AsyncAlgorithms */,
+				E7A949E2A0DCF952EC6F7FD2 /* WrappingHStack */,
+				F51AD0FBFB0868E61F4132DC /* KeyboardShortcuts */,
+				E35D76F45786763F91A61931 /* Magnet */,
+				FEAE11A79E009F80127D0200 /* Splash */,
+				E45FD40287D2957F8E6A8E59 /* MarkdownUI */,
+			);
+			productName = Akai;
+			productReference = BFD8D292B2AA1934518EE0F9 /* Akai.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		BE416DB80B3756E2D996DE97 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					C9EE1267DD4A6C14F02CBBC7 = {
+						CreatedOnToolsVersion = 15.0.1;
+					};
+				};
+			};
+			buildConfigurationList = 212129CA73CA9CE0A27B968E /* Build configuration list for PBXProject "Akai" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+				ru,
+			);
+			mainGroup = F8EE4F4743439B36FE4CFCD6;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AFA59D02314A9E16ED2D789A /* XCRemoteSwiftPackageReference "ActivityIndicatorView" */,
+				F4FA35124C5711D436F0B15F /* XCRemoteSwiftPackageReference "Vortex" */,
+				293E62BDF8A19D6F37656ED2 /* XCRemoteSwiftPackageReference "OllamaKit" */,
+				5412247D9620B587C4105DE7 /* XCRemoteSwiftPackageReference "AsyncAlgorithms" */,
+				36B6A783F73E54A08AB49420 /* XCRemoteSwiftPackageReference "WrappingHStack" */,
+				7241C67CD72DB98CBB3DDA60 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */,
+				4467777C46252F70C4A75149 /* XCRemoteSwiftPackageReference "Magnet" */,
+				A77159E90ADF87A3933F8E8D /* XCRemoteSwiftPackageReference "Splash" */,
+				F45EC488A53C1A37E22DEFC7 /* XCRemoteSwiftPackageReference "MarkdownUI" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 83221DC2DE4CA094B5BE3E73 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C9EE1267DD4A6C14F02CBBC7 /* Akai */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		8A2D192BF9FA58B2377A57F6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F800D97397E9BEA435FE1C21 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		C8E243C0AF755C335990D313 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_CALL = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		442BC9B7C4A9E9CF8D97A808 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_CALL = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		52B7CDEBBFD8ACD8E725CF39 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = Akai/Akai.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Akai/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Akai;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Akai uses the camera to take photos you send in a chat and to scan device pairing codes.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Akai listens to the microphone while you dictate a message.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Akai saves images from chats to your photo library when you ask it to.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Akai turns your speech into text when you dictate a message.";
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphoneos*]" = UIStatusBarStyleDefault;
+				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.kireyeu.akai;
+				PRODUCT_NAME = Akai;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		0FBECAAAFD27D582856E5D4E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = Akai/Akai.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Akai/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Akai;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Akai uses the camera to take photos you send in a chat and to scan device pairing codes.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Akai listens to the microphone while you dictate a message.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Akai saves images from chats to your photo library when you ask it to.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Akai turns your speech into text when you dictate a message.";
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphoneos*]" = UIStatusBarStyleDefault;
+				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.kireyeu.akai;
+				PRODUCT_NAME = Akai;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		212129CA73CA9CE0A27B968E /* Build configuration list for PBXProject "Akai" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C8E243C0AF755C335990D313 /* Debug */,
+				442BC9B7C4A9E9CF8D97A808 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6E947360C760C51AD4ACE702 /* Build configuration list for PBXNativeTarget "Akai" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				52B7CDEBBFD8ACD8E725CF39 /* Debug */,
+				0FBECAAAFD27D582856E5D4E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		AFA59D02314A9E16ED2D789A /* XCRemoteSwiftPackageReference "ActivityIndicatorView" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/exyte/ActivityIndicatorView.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.1.1;
+			};
+		};
+		F4FA35124C5711D436F0B15F /* XCRemoteSwiftPackageReference "Vortex" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/twostraws/Vortex";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.0.0;
+			};
+		};
+		293E62BDF8A19D6F37656ED2 /* XCRemoteSwiftPackageReference "OllamaKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/AugustDev/OllamaKit";
+			requirement = {
+				branch = main;
+				kind = branch;
+			};
+		};
+		5412247D9620B587C4105DE7 /* XCRemoteSwiftPackageReference "AsyncAlgorithms" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/apple/swift-async-algorithms.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.0.0;
+			};
+		};
+		36B6A783F73E54A08AB49420 /* XCRemoteSwiftPackageReference "WrappingHStack" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ksemianov/WrappingHStack";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.2.0;
+			};
+		};
+		7241C67CD72DB98CBB3DDA60 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sindresorhus/KeyboardShortcuts";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.0.0;
+			};
+		};
+		4467777C46252F70C4A75149 /* XCRemoteSwiftPackageReference "Magnet" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/AugustDev/Magnet";
+			requirement = {
+				branch = master;
+				kind = branch;
+			};
+		};
+		A77159E90ADF87A3933F8E8D /* XCRemoteSwiftPackageReference "Splash" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/AugustDev/Splash";
+			requirement = {
+				branch = master;
+				kind = branch;
+			};
+		};
+		F45EC488A53C1A37E22DEFC7 /* XCRemoteSwiftPackageReference "MarkdownUI" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/gonzalezreal/swift-markdown-ui";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.4.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		CC722F76504DBD9641561A2D /* ActivityIndicatorView */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AFA59D02314A9E16ED2D789A /* XCRemoteSwiftPackageReference "ActivityIndicatorView" */;
+			productName = ActivityIndicatorView;
+		};
+		4490CD33656B0B15D25989F1 /* Vortex */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F4FA35124C5711D436F0B15F /* XCRemoteSwiftPackageReference "Vortex" */;
+			productName = Vortex;
+		};
+		B6A8F87C5B1B0A3D7DA4DD94 /* OllamaKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 293E62BDF8A19D6F37656ED2 /* XCRemoteSwiftPackageReference "OllamaKit" */;
+			productName = OllamaKit;
+		};
+		BBFBE7435383C2F791970DAA /* AsyncAlgorithms */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5412247D9620B587C4105DE7 /* XCRemoteSwiftPackageReference "AsyncAlgorithms" */;
+			productName = AsyncAlgorithms;
+		};
+		E7A949E2A0DCF952EC6F7FD2 /* WrappingHStack */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 36B6A783F73E54A08AB49420 /* XCRemoteSwiftPackageReference "WrappingHStack" */;
+			productName = WrappingHStack;
+		};
+		F51AD0FBFB0868E61F4132DC /* KeyboardShortcuts */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7241C67CD72DB98CBB3DDA60 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */;
+			productName = KeyboardShortcuts;
+		};
+		E35D76F45786763F91A61931 /* Magnet */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4467777C46252F70C4A75149 /* XCRemoteSwiftPackageReference "Magnet" */;
+			productName = Magnet;
+		};
+		FEAE11A79E009F80127D0200 /* Splash */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A77159E90ADF87A3933F8E8D /* XCRemoteSwiftPackageReference "Splash" */;
+			productName = Splash;
+		};
+		E45FD40287D2957F8E6A8E59 /* MarkdownUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F45EC488A53C1A37E22DEFC7 /* XCRemoteSwiftPackageReference "MarkdownUI" */;
+			productName = MarkdownUI;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = BE416DB80B3756E2D996DE97 /* Project object */;
+}
