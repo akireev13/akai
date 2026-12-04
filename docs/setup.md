@@ -15,7 +15,7 @@ Akai ships through TestFlight only. Xcode Cloud builds it from `main` of `akiree
 You need the paid Apple Developer membership and Xcode 16 or newer.
 
 1. **Open the project.** Xcode → Settings → Accounts: add the Apple ID of the developer team and the GitHub account `akireev13`. Then File → Clone… → `https://github.com/akireev13/akai` → open `Akai.xcodeproj`.
-2. **Signing**, only if the project does not have the team yet: select the project → target **Akai** → Signing & Capabilities → Team: your team. Do the same for the target **AkaiWatch**. Keep “Automatically manage signing” on. Xcode registers both bundle ids by itself. Commit and push this change (Integrate → Commit…, tick “Push to remote”).
+2. **Signing**, only if the project does not have the team yet. The team is one build setting of the whole project, and both targets inherit it: select the project **Akai** (the project, not a target) → Build Settings → All → search “Development Team” → pick your team. Signing stays automatic, and Xcode registers both bundle ids by itself. Commit and push this change (Integrate → Commit…, tick “Push to remote”).
 3. **App record.** In [App Store Connect](https://appstoreconnect.apple.com) → Apps → “+” → New App:
    - Platforms: **iOS** and **macOS**;
    - Name: `Akai` (the name has to be unique in the store; if it is taken, use `Akai Chat` — the name under the icon stays “Akai”);

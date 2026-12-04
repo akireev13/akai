@@ -298,12 +298,22 @@ final class ConversationStore {
             .filter { !$0.visibleContent.isEmpty }
             .map { ["role": $0.isUser ? "user" : "assistant", "content": $0.visibleContent] }
         let previous = selectedConversation
+        let turns = before.filter(\.isUser).count
+        let fork = account.canForkAtTurn && previous != nil
         guard let client else { return }
         messages = before
         conversationState = .loading
         Task {
             do {
-                let id = try await client.createSession(title: previous?.title)
+                let id: String
+                if fork, let previous {
+                    id = try await client.forkSession(previous.id, turns: turns)
+                    if !previous.title.isEmpty {
+                        try? await client.updateSession(id, fields: ["title": previous.title])
+                    }
+                } else {
+                    id = try await client.createSession(title: previous?.title)
+                }
                 let conversation = Conversation(id: id, title: previous?.title ?? "", preview: text, updatedAt: .now)
                 withAnimation {
                     if let previous {
@@ -317,7 +327,7 @@ final class ConversationStore {
                     try? await client.updateSession(previous.id, fields: ["hidden": true])
                 }
                 conversationState = .completed
-                start(text: text, attachments: attachments, history: history, sessionID: id)
+                start(text: text, attachments: attachments, history: fork ? nil : history, sessionID: id)
             } catch {
                 account.handle(error)
                 fail(error.localizedDescription)
