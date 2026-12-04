@@ -3,233 +3,686 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 10/12/2023.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
 import Foundation
-import SwiftData
-import OllamaKit
-import Combine
 import SwiftUI
 
+@MainActor
 @Observable
-final class ConversationStore: Sendable {
-    static let shared = ConversationStore(swiftDataService: SwiftDataService.shared)
-    
-    private var swiftDataService: SwiftDataService
-    private var generation: AnyCancellable?
-    
-    /// For some reason (SwiftUI bug / too frequent UI updates) updating UI for each stream message sometimes freezes the UI.
-    /// Throttling UI updates seem to fix the issue.
-    private var currentMessageBuffer: String = ""
-#if os(macOS)
+final class ConversationStore {
+    static let shared = ConversationStore()
+
+    var conversations: [Conversation] = []
+    var selectedConversation: Conversation?
+    var messages: [ChatMessage] = []
+    var conversationState: ConversationState = .completed
+    var draft: [PendingAttachment] = []
+    var isLoadingMessages = false
+
+    private var runTask: Task<Void, Never>?
+    private var activeRun: ActiveRun?
+    private var uploads: [UUID: Task<Void, Never>] = [:]
+    private var pendingText = ""
+    private var pendingReasoning = ""
     private let throttler = Throttler(delay: 0.1)
-#else
-    private let throttler = Throttler(delay: 0.1)
-#endif
-    
-    @MainActor var conversationState: ConversationState = .completed
-    @MainActor var conversations: [ConversationSD] = []
-    @MainActor var selectedConversation: ConversationSD?
-    @MainActor var messages: [MessageSD] = []
-    
-    init(swiftDataService: SwiftDataService) {
-        self.swiftDataService = swiftDataService
+
+    private struct ActiveRun {
+        let runID: String
+        let assistantID: String
+        var sessionID: String?
+        var lastSeq: Int?
+        var finished = false
     }
-    
-    func loadConversations() async throws {
-        print("loading conversations")
-        let fetchedConversations = try await swiftDataService.fetchConversations()
-        DispatchQueue.main.async {
-            self.conversations = fetchedConversations
-        }
-        print("loaded conversations")
+
+    init() {
+        conversations = ChatCache.loadConversations()
     }
-    
-    func deleteAllConversations() {
-        Task {
-            DispatchQueue.main.async { [weak self] in
-                self?.messages = []
-                self?.selectedConversation = nil
+
+    private var account: AccountStore {
+        AccountStore.shared
+    }
+
+    private var client: HubClient? {
+        account.client
+    }
+
+    var isRunning: Bool {
+        conversationState == .loading
+    }
+
+    func reset() {
+        runTask?.cancel()
+        runTask = nil
+        activeRun = nil
+        conversations = []
+        messages = []
+        selectedConversation = nil
+        draft = []
+        conversationState = .completed
+        ChatCache.clear()
+    }
+
+    func loadConversations() async {
+        guard let client else { return }
+        do {
+            let list = try await client.sessions().filter { !$0.archived && !$0.hidden }
+            var sorted = list.sorted { $0.updatedAt > $1.updatedAt }
+            if let selected = selectedConversation, !sorted.contains(where: { $0.id == selected.id }), isRunning {
+                sorted.insert(selected, at: 0)
             }
-            try? await swiftDataService.deleteConversations()
-            try? await swiftDataService.deleteMessages()
-            try? await loadConversations()
-        }
-    }
-    
-    func deleteDailyConversations(_ date: Date) {
-        Task {
-            DispatchQueue.main.async { [self] in
-                selectedConversation = nil
-                messages = []
+            withAnimation {
+                conversations = sorted
             }
-            try? await swiftDataService.deleteConversations()
-            try? await loadConversations()
-        }
-    }
-    
-    
-    func create(_ conversation: ConversationSD) async throws {
-        try await swiftDataService.createConversation(conversation)
-    }
-    
-    func reloadConversation(_ conversation: ConversationSD) async throws {
-        let (messages, selectedConversation) = try await (
-            swiftDataService.fetchMessages(conversation.id),
-            swiftDataService.getConversation(conversation.id)
-        )
-        
-        DispatchQueue.main.async {
-                self.messages = messages
-                self.selectedConversation = selectedConversation
-        }
-    }
-    
-    func selectConversation(_ conversation: ConversationSD) async throws {
-        try await reloadConversation(conversation)
-    }
-    
-    func delete(_ conversation: ConversationSD) async throws {
-        try await swiftDataService.deleteConversation(conversation)
-        let fetchedConversations = try await swiftDataService.fetchConversations()
-        DispatchQueue.main.async {
-            self.selectedConversation = nil
-            self.conversations = fetchedConversations
-        }
-    }
-    
-    @MainActor func stopGenerate() {
-        generation?.cancel()
-        handleComplete()
-        withAnimation {
-            conversationState = .completed
-        }
-    }
-    
-    @MainActor
-    func sendPrompt(userPrompt: String, model: LanguageModelSD, image: Image? = nil, systemPrompt: String = "", trimmingMessageId: String? = nil) {
-        guard userPrompt.trimmingCharacters(in: .whitespacesAndNewlines).count > 0 else { return }
-        
-        let conversation = selectedConversation ?? ConversationSD(name: userPrompt)
-        conversation.updatedAt = Date.now
-        conversation.model = model
-        
-        print("model", model.name)
-        print("conversation", conversation.name)
-        
-        /// trim conversation if on edit mode
-        if let trimmingMessageId = trimmingMessageId {
-            conversation.messages = conversation.messages
-                .sorted{$0.createdAt < $1.createdAt}
-                .prefix(while: {$0.id.uuidString != trimmingMessageId})
-        }
-        
-        /// add system prompt to very first message in the conversation
-        if !systemPrompt.isEmpty && conversation.messages.isEmpty {
-            let systemMessage = MessageSD(content: systemPrompt, role: "system")
-            systemMessage.conversation = conversation
-        }
-        
-        /// construct new message
-        let userMessage = MessageSD(content: userPrompt, role: "user", image: image?.render()?.compressImageData())
-        userMessage.conversation = conversation
-        
-        /// prepare message history for Ollama
-        var messageHistory = conversation.messages
-            .sorted{$0.createdAt < $1.createdAt}
-            .map{OKChatRequestData.Message(role: OKChatRequestData.Message.Role(rawValue: $0.role) ?? .assistant, content: $0.content)}
-        
-        
-        print(messageHistory.map({$0.content}))
-        
-        /// attach selected image to the last Message
-        if let image = image?.render() {
-            if let lastMessage = messageHistory.popLast() {
-                let imagesBase64: [String] = [image.convertImageToBase64String()]
-                let messageWithImage = OKChatRequestData.Message(role: lastMessage.role, content: lastMessage.content, images: imagesBase64)
-                messageHistory.append(messageWithImage)
+            if let selected = selectedConversation, let fresh = sorted.first(where: { $0.id == selected.id }) {
+                selectedConversation = fresh
             }
+            ChatCache.saveConversations(sorted)
+        } catch {
+            account.handle(error)
         }
-        
-        let assistantMessage = MessageSD(content: "", role: "assistant")
-        assistantMessage.conversation = conversation
-        
-        conversationState = .loading
-        
-        Task {
-            try await swiftDataService.updateConversation(conversation)
-            try await swiftDataService.createMessage(userMessage)
-            try await swiftDataService.createMessage(assistantMessage)
-            try await reloadConversation(conversation)
-            try? await loadConversations()
-            
-            if await OllamaService.shared.ollamaKit.reachable() {
-                DispatchQueue.global(qos: .background).async {
-                    var request = OKChatRequestData(model: model.name, messages: messageHistory)
-                    request.options = OKCompletionOptions(temperature: 0)
-                    
-                    self.generation = OllamaService.shared.ollamaKit.chat(data: request)
-                        .sink(receiveCompletion: { [weak self] completion in
-                            switch completion {
-                            case .finished:
-                                self?.handleComplete()
-                            case .failure(let error):
-                                self?.handleError(error.localizedDescription)
-                            }
-                        }, receiveValue: { [weak self] response in
-                            self?.handleReceive(response)
-                        })
-                    
+    }
+
+    func selectConversation(_ conversation: Conversation) async {
+        if selectedConversation?.id == conversation.id, !messages.isEmpty {
+            return
+        }
+        if isRunning {
+            detachRun()
+        }
+        selectedConversation = conversation
+        conversationState = .completed
+        messages = ChatCache.loadMessages(conversation.id)
+        if let index = conversations.firstIndex(where: { $0.id == conversation.id }) {
+            conversations[index].unread = false
+        }
+        await reloadMessages(conversation.id)
+    }
+
+    func reloadMessages(_ sessionID: String) async {
+        guard let client else { return }
+        isLoadingMessages = messages.isEmpty
+        defer { isLoadingMessages = false }
+        do {
+            let rows = try await client.messages(sessionID)
+            guard selectedConversation?.id == sessionID, activeRun == nil else { return }
+            let mapped = ConversationStore.map(rows)
+            messages = mapped
+            ChatCache.saveMessages(mapped, for: sessionID)
+        } catch {
+            if case HubError.server(let status, _, _) = error, status == 404 {
+                conversations.removeAll { $0.id == sessionID }
+                if selectedConversation?.id == sessionID {
+                    selectedConversation = nil
+                    messages = []
                 }
-            } else {
-                self.handleError("Server unreachable")
+                return
             }
+            account.handle(error)
         }
     }
-    
-    @MainActor
-    private func handleReceive(_ response: OKChatResponse)  {
-        if messages.isEmpty { return }
-        
-        if let responseContent = response.message?.content {
-            currentMessageBuffer = currentMessageBuffer + responseContent
-            
-            throttler.throttle { [weak self] in
-                guard let self = self else { return }
-                let lastIndex = self.messages.count - 1
-                self.messages[lastIndex].content.append(currentMessageBuffer)
-                currentMessageBuffer = ""
+
+    static func map(_ rows: [HubHistoryRow]) -> [ChatMessage] {
+        var result: [ChatMessage] = []
+        for row in rows {
+            switch row.role {
+            case "user":
+                var attachments = row.attachments.map { ChatAttachment($0) }
+                for url in row.images where !attachments.contains(where: { $0.url == url }) {
+                    let name = url.lastPathComponent.isEmpty ? "image" : url.lastPathComponent
+                    attachments.append(ChatAttachment(id: url.absoluteString, name: name, mime: "image/*", url: url))
+                }
+                result.append(ChatMessage(id: row.id, role: "user", content: row.text, attachments: attachments, createdAt: row.createdAt ?? .now))
+            case "assistant":
+                let tools = row.toolCalls.map { ToolActivity(id: $0.id, name: $0.name, preview: $0.preview, done: true, failed: false) }
+                result.append(ChatMessage(id: row.id, role: "assistant", content: row.text, tools: tools, createdAt: row.createdAt ?? .now, runID: row.runID))
+            case "tool":
+                guard row.toolFailed, let toolID = row.toolCallID, let index = result.lastIndex(where: { $0.role == "assistant" }) else { continue }
+                if let toolIndex = result[index].tools.firstIndex(where: { $0.id == toolID }) {
+                    result[index].tools[toolIndex].failed = true
+                }
+            default:
+                continue
             }
         }
+        return result.filter { !$0.content.isEmpty || !$0.attachments.isEmpty || !$0.tools.isEmpty }
     }
-    
-    @MainActor
-    private func handleError(_ errorMessage: String) {
-        guard let lastMesasge = messages.last else { return }
-        lastMesasge.error = true
-        lastMesasge.done = false
-        
-        Task(priority: .background) {
-            try? await swiftDataService.updateMessage(lastMesasge)
+
+    func newConversation() {
+        if isRunning {
+            detachRun()
         }
-        
+        withAnimation(.easeOut(duration: 0.3)) {
+            selectedConversation = nil
+            messages = []
+            conversationState = .completed
+        }
+    }
+
+    func rename(_ conversation: Conversation, to title: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        update(conversation.id) { $0.title = trimmed }
+        patch(conversation.id, ["title": trimmed])
+    }
+
+    func togglePin(_ conversation: Conversation) {
+        let pinned = !conversation.pinned
+        update(conversation.id) { $0.pinned = pinned }
+        patch(conversation.id, ["pinned": pinned])
+    }
+
+    func delete(_ conversation: Conversation) async {
         withAnimation {
-            conversationState = .error(message: errorMessage)
+            conversations.removeAll { $0.id == conversation.id }
+        }
+        if selectedConversation?.id == conversation.id {
+            newConversation()
+        }
+        ChatCache.removeMessages(conversation.id)
+        ChatCache.saveConversations(conversations)
+        guard let client else { return }
+        do {
+            try await client.deleteSession(conversation.id)
+        } catch {
+            account.handle(error)
+            await loadConversations()
         }
     }
-    
-    @MainActor
-    private func handleComplete() {
-        guard let lastMesasge = messages.last else { return }
-        lastMesasge.error = false
-        lastMesasge.done = true
-        
-        Task(priority: .background) {
-            try await self.swiftDataService.updateMessage(lastMesasge)
+
+    private func update(_ id: String, _ change: (inout Conversation) -> Void) {
+        if let index = conversations.firstIndex(where: { $0.id == id }) {
+            change(&conversations[index])
         }
-        
+        if var selected = selectedConversation, selected.id == id {
+            change(&selected)
+            selectedConversation = selected
+        }
+        ChatCache.saveConversations(conversations)
+    }
+
+    private func patch(_ id: String, _ fields: [String: Any]) {
+        guard let client else { return }
+        Task {
+            do {
+                try await client.updateSession(id, fields: fields)
+            } catch {
+                account.handle(error)
+            }
+        }
+    }
+
+    func addAttachments(_ items: [LoadedAttachment]) {
+        for item in items {
+            addAttachment(data: item.data, name: item.name, mime: item.mime)
+        }
+    }
+
+    func addAttachment(data original: Data, name originalName: String, mime originalMime: String) {
+        guard let client else { return }
+        let prepared = AttachmentLoader.prepared(data: original, name: originalName, mime: originalMime)
+        let data = prepared.data
+        let name = prepared.name
+        let mime = prepared.mime
+        let item = PendingAttachment(id: UUID(), name: name, mime: mime, size: Int64(data.count), preview: mime.hasPrefix("image/") ? AttachmentLoader.jpeg(from: data) ?? data : nil)
+        withAnimation {
+            draft.append(item)
+        }
+        uploads[item.id] = Task {
+            let state: PendingAttachment.State
+            do {
+                let file = try await client.upload(data: data, filename: name, mime: mime)
+                state = .ready(file)
+            } catch {
+                state = .failed(error.localizedDescription)
+            }
+            if let index = draft.firstIndex(where: { $0.id == item.id }) {
+                draft[index].state = state
+            }
+            uploads[item.id] = nil
+        }
+    }
+
+    func addAttachment(fileURL: URL) {
+        let scoped = fileURL.startAccessingSecurityScopedResource()
+        defer {
+            if scoped {
+                fileURL.stopAccessingSecurityScopedResource()
+            }
+        }
+        guard let data = try? Data(contentsOf: fileURL) else { return }
+        addAttachment(data: data, name: fileURL.lastPathComponent, mime: FileTypes.mime(for: fileURL))
+    }
+
+    func removeAttachment(_ id: UUID) {
+        uploads[id]?.cancel()
+        uploads[id] = nil
+        withAnimation {
+            draft.removeAll { $0.id == id }
+        }
+    }
+
+    var draftIsUploading: Bool {
+        draft.contains(where: \.isUploading)
+    }
+
+    @discardableResult
+    func send(text: String, editing: ChatMessage? = nil) -> Bool {
+        let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ready = draft.compactMap(\.file)
+        guard !isRunning, !draftIsUploading else { return false }
+        guard !prompt.isEmpty || !ready.isEmpty else { return false }
+        let attachments = ready.map { ChatAttachment($0) }
+        withAnimation {
+            draft = []
+        }
+        if let editing, let index = messages.firstIndex(where: { $0.id == editing.id }) {
+            branch(at: index, text: prompt, attachments: attachments)
+        } else {
+            start(text: prompt, attachments: attachments, history: nil, sessionID: selectedConversation?.id)
+        }
+        return true
+    }
+
+    func regenerate(_ message: ChatMessage) {
+        guard !isRunning, let index = messages.firstIndex(where: { $0.id == message.id }) else { return }
+        guard let userIndex = messages[..<index].lastIndex(where: \.isUser) else { return }
+        let user = messages[userIndex]
+        branch(at: userIndex, text: user.content, attachments: user.attachments.filter { $0.path != nil })
+    }
+
+    private func branch(at index: Int, text: String, attachments: [ChatAttachment]) {
+        let before = Array(messages[..<index])
+        let history = before
+            .filter { !$0.visibleContent.isEmpty }
+            .map { ["role": $0.isUser ? "user" : "assistant", "content": $0.visibleContent] }
+        let previous = selectedConversation
+        guard let client else { return }
+        messages = before
+        conversationState = .loading
+        Task {
+            do {
+                let id = try await client.createSession(title: previous?.title)
+                let conversation = Conversation(id: id, title: previous?.title ?? "", preview: text, updatedAt: .now)
+                withAnimation {
+                    if let previous {
+                        conversations.removeAll { $0.id == previous.id }
+                    }
+                    conversations.insert(conversation, at: 0)
+                }
+                selectedConversation = conversation
+                if let previous {
+                    ChatCache.removeMessages(previous.id)
+                    try? await client.updateSession(previous.id, fields: ["hidden": true])
+                }
+                conversationState = .completed
+                start(text: text, attachments: attachments, history: history, sessionID: id)
+            } catch {
+                account.handle(error)
+                fail(error.localizedDescription)
+            }
+        }
+    }
+
+    private func start(text: String, attachments: [ChatAttachment], history: [[String: String]]?, sessionID: String?) {
+        guard let client else { return }
+        let user = ChatMessage(id: "local-\(UUID().uuidString)", role: "user", content: text, attachments: attachments)
+        let assistant = ChatMessage(id: "local-\(UUID().uuidString)", role: "assistant", content: "", done: false)
+        withAnimation {
+            messages.append(user)
+            messages.append(assistant)
+            conversationState = .loading
+        }
+        Haptics.shared.mediumTap()
+        let level = account.level
+        runTask?.cancel()
+        runTask = Task {
+            do {
+                let started = try await client.startRun(input: text, sessionID: sessionID, attachments: attachments.compactMap(\.path), model: level, history: history)
+                let session = started.sessionID ?? sessionID
+                activeRun = ActiveRun(runID: started.runID, assistantID: assistant.id, sessionID: session)
+                if let index = messages.firstIndex(where: { $0.id == assistant.id }) {
+                    messages[index].runID = started.runID
+                }
+                if let session {
+                    adopt(session: session, firstMessage: text)
+                }
+                await follow()
+            } catch {
+                if Task.isCancelled { return }
+                account.handle(error)
+                fail(error.localizedDescription)
+            }
+        }
+    }
+
+    private func adopt(session: String, firstMessage: String) {
+        if let index = conversations.firstIndex(where: { $0.id == session }) {
+            var conversation = conversations[index]
+            conversation.updatedAt = .now
+            conversation.preview = firstMessage
+            withAnimation {
+                conversations.remove(at: index)
+                conversations.insert(conversation, at: 0)
+            }
+            selectedConversation = conversation
+        } else {
+            let conversation = Conversation(id: session, title: "", preview: firstMessage, updatedAt: .now)
+            withAnimation {
+                conversations.insert(conversation, at: 0)
+            }
+            selectedConversation = conversation
+        }
+    }
+
+    private func follow() async {
+        var failures = 0
+        while let run = activeRun, !run.finished, !Task.isCancelled {
+            guard let client else { return }
+            do {
+                for try await event in client.runEvents(run.runID, after: activeRun?.lastSeq) {
+                    if Task.isCancelled { return }
+                    failures = 0
+                    if let seq = event.seq {
+                        activeRun?.lastSeq = seq
+                    }
+                    if apply(event) {
+                        return
+                    }
+                }
+            } catch {
+                if Task.isCancelled { return }
+                if let hubError = error as? HubError, hubError == .unauthorized {
+                    account.handle(error)
+                    fail(hubError.localizedDescription)
+                    return
+                }
+                if case HubError.server(let status, _, _) = error, status == 404 {
+                    await recoverFinished(run)
+                    return
+                }
+            }
+            if Task.isCancelled { return }
+            if let status = try? await client.runStatus(run.runID) {
+                failures = 0
+                if status.isTerminal {
+                    complete(output: status.output, status: status.status)
+                    return
+                }
+                restorePrompts(status.pending, runID: run.runID)
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            } else {
+                failures += 1
+                if failures > 20 {
+                    fail(String(localized: "Lost connection to the server. The answer will appear when you open the chat again."))
+                    return
+                }
+                try? await Task.sleep(nanoseconds: UInt64(min(failures * 2, 15)) * 1_000_000_000)
+            }
+        }
+    }
+
+    private func recoverFinished(_ run: ActiveRun) async {
+        guard let client else { return }
+        if let status = try? await client.runStatus(run.runID), status.isTerminal {
+            complete(output: status.output, status: status.status)
+        } else if let session = run.sessionID {
+            activeRun = nil
+            conversationState = .completed
+            await reloadMessages(session)
+        } else {
+            fail(String(localized: "The answer was interrupted."))
+        }
+    }
+
+    private func assistantIndex() -> Int? {
+        guard let id = activeRun?.assistantID else { return nil }
+        return messages.lastIndex(where: { $0.id == id })
+    }
+
+    private func apply(_ event: HubRunEvent) -> Bool {
+        let name = event.event
+        switch name {
+        case "message.delta", "response.output_text.delta", "assistant.delta":
+            buffer(text: event.delta ?? "")
+        case "reasoning.delta", "response.reasoning.delta", "response.reasoning_text.delta":
+            buffer(reasoning: event.delta ?? "")
+        case "tool.started":
+            flush()
+            guard let index = assistantIndex() else { break }
+            let id = event.toolCallID ?? UUID().uuidString
+            if !messages[index].tools.contains(where: { $0.id == id }) {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    messages[index].tools.append(ToolActivity(id: id, name: event.tool ?? "", preview: event.preview ?? "", done: false, failed: false))
+                }
+            }
+        case "tool.completed", "tool.failed":
+            guard let index = assistantIndex() else { break }
+            if let id = event.toolCallID, let toolIndex = messages[index].tools.firstIndex(where: { $0.id == id }) {
+                messages[index].tools[toolIndex].done = true
+                messages[index].tools[toolIndex].failed = event.failed || name == "tool.failed"
+                if let preview = event.preview, !preview.isEmpty {
+                    messages[index].tools[toolIndex].preview = preview
+                }
+            } else if let toolIndex = messages[index].tools.lastIndex(where: { !$0.done }) {
+                messages[index].tools[toolIndex].done = true
+            }
+        case "approval.request", "clarify.request":
+            flush()
+            guard let index = assistantIndex(), let promptID = event.promptID, let runID = activeRun?.runID else { break }
+            if !messages[index].prompts.contains(where: { $0.id == promptID }) {
+                let prompt = ChatPrompt(id: promptID, kind: name == "approval.request" ? .approval : .clarify, text: event.text ?? "", choices: event.choices, multiSelect: event.multiSelect, runID: runID)
+                withAnimation {
+                    messages[index].prompts.append(prompt)
+                }
+                Haptics.shared.mediumTap()
+            }
+        case "approval.settled", "clarify.settled":
+            guard let index = assistantIndex(), let promptID = event.promptID,
+                  let promptIndex = messages[index].prompts.firstIndex(where: { $0.id == promptID }) else { break }
+            if messages[index].prompts[promptIndex].isOpen {
+                withAnimation {
+                    messages[index].prompts[promptIndex].state = .expired
+                }
+            }
+        case "run.created":
+            if let session = event.sessionID, activeRun?.sessionID == nil {
+                activeRun?.sessionID = session
+            }
+        case "run.completed":
+            complete(output: event.output, status: "completed")
+            return true
+        case "run.cancelled", "run.canceled", "run.stopped":
+            complete(output: nil, status: "cancelled")
+            return true
+        case "run.failed", "run.interrupted", "error":
+            complete(output: event.output, status: name == "run.interrupted" ? "interrupted" : "failed")
+            return true
+        default:
+            if name.contains("delta"), !name.contains("reasoning") {
+                buffer(text: event.delta ?? "")
+            }
+        }
+        return false
+    }
+
+    private func buffer(text: String) {
+        guard !text.isEmpty else { return }
+        pendingText += text
+        scheduleFlush()
+    }
+
+    private func buffer(reasoning: String) {
+        guard !reasoning.isEmpty else { return }
+        pendingReasoning += reasoning
+        scheduleFlush()
+    }
+
+    private func scheduleFlush() {
+        throttler.throttle { [weak self] in
+            Task { @MainActor in
+                self?.flush()
+            }
+        }
+    }
+
+    private func flush() {
+        guard !pendingText.isEmpty || !pendingReasoning.isEmpty else { return }
+        guard let index = assistantIndex() else {
+            pendingText = ""
+            pendingReasoning = ""
+            return
+        }
+        messages[index].content += pendingText
+        messages[index].reasoning += pendingReasoning
+        pendingText = ""
+        pendingReasoning = ""
+    }
+
+    private func complete(output: String?, status: String) {
+        flush()
+        let run = activeRun
+        activeRun?.finished = true
+        if let index = assistantIndex() {
+            if let output, !output.isEmpty {
+                messages[index].content = output
+            }
+            messages[index].done = true
+            messages[index].stopped = status == "cancelled" || status == "canceled" || status == "stopped"
+            messages[index].error = status == "failed" && messages[index].content.isEmpty
+            for promptIndex in messages[index].prompts.indices where messages[index].prompts[promptIndex].isOpen {
+                messages[index].prompts[promptIndex].state = .expired
+            }
+            for toolIndex in messages[index].tools.indices {
+                messages[index].tools[toolIndex].done = true
+            }
+            if status == "interrupted", messages[index].content.isEmpty {
+                messages[index].content = String(localized: "The answer was interrupted by a server restart. Send the message again.")
+            }
+        }
+        activeRun = nil
         withAnimation {
             conversationState = .completed
+        }
+        Haptics.shared.mediumTap()
+        if let session = run?.sessionID ?? selectedConversation?.id {
+            ChatCache.saveMessages(messages, for: session)
+        }
+        Task {
+            await loadConversations()
+        }
+    }
+
+    private func fail(_ message: String) {
+        flush()
+        if let index = assistantIndex() ?? messages.indices.last.flatMap({ messages[$0].isUser ? nil : $0 }) {
+            messages[index].done = true
+            messages[index].error = true
+        }
+        activeRun = nil
+        withAnimation {
+            conversationState = .error(message: message)
+        }
+    }
+
+    private func restorePrompts(_ pending: [HubPrompt], runID: String) {
+        guard let index = assistantIndex() else { return }
+        for prompt in pending where !messages[index].prompts.contains(where: { $0.id == prompt.id }) {
+            messages[index].prompts.append(ChatPrompt(id: prompt.id, kind: prompt.kind == .approval ? .approval : .clarify, text: prompt.text, choices: prompt.choices, multiSelect: prompt.multiSelect, runID: runID))
+        }
+    }
+
+    private func detachRun() {
+        runTask?.cancel()
+        runTask = nil
+        activeRun = nil
+        pendingText = ""
+        pendingReasoning = ""
+        conversationState = .completed
+    }
+
+    func stopGenerate() {
+        let run = activeRun
+        runTask?.cancel()
+        runTask = nil
+        if let run {
+            activeRun = run
+            complete(output: nil, status: "cancelled")
+        } else {
+            withAnimation {
+                conversationState = .completed
+            }
+        }
+        Haptics.shared.mediumTap()
+        guard let run, let client else { return }
+        Task {
+            try? await client.stopRun(run.runID)
+        }
+    }
+
+    func resumeIfNeeded() {
+        guard let run = activeRun, !run.finished else {
+            if let selected = selectedConversation, !isRunning {
+                Task {
+                    await reloadMessages(selected.id)
+                }
+            }
+            return
+        }
+        runTask?.cancel()
+        runTask = Task {
+            await follow()
+        }
+    }
+
+    func answer(_ prompt: ChatPrompt, with answer: String) {
+        guard let client else { return }
+        setPromptState(prompt.id, .sending)
+        Task {
+            do {
+                switch prompt.kind {
+                case .approval:
+                    try await client.answerApproval(prompt.runID, promptID: prompt.id, choice: answer)
+                case .clarify:
+                    try await client.answerClarify(prompt.runID, promptID: prompt.id, answer: answer)
+                }
+                setPromptState(prompt.id, .answered(answer))
+            } catch {
+                if case HubError.server(let status, _, _) = error, status == 409 || status == 404 {
+                    setPromptState(prompt.id, .expired)
+                } else {
+                    setPromptState(prompt.id, .open)
+                    account.handle(error)
+                }
+            }
+        }
+    }
+
+    private func setPromptState(_ id: String, _ state: ChatPrompt.State) {
+        for index in messages.indices {
+            if let promptIndex = messages[index].prompts.firstIndex(where: { $0.id == id }) {
+                withAnimation {
+                    messages[index].prompts[promptIndex].state = state
+                }
+                return
+            }
+        }
+    }
+
+    func copyChat(_ json: Bool) {
+        guard !messages.isEmpty else { return }
+        if json {
+            let array = messages.map { ["role": $0.role, "content": $0.content] }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.withoutEscapingSlashes, .prettyPrinted]
+            if let data = try? encoder.encode(array), let string = String(data: data, encoding: .utf8) {
+                Clipboard.shared.setString(string)
+            }
+        } else {
+            let you = String(localized: "You")
+            let body = messages.map { "\($0.isUser ? you : "Claude"): \($0.visibleContent)" }.joined(separator: "\n\n")
+            Clipboard.shared.setString(body)
         }
     }
 }

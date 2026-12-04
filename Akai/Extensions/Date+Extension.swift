@@ -3,6 +3,7 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 10/12/2023.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
 import Foundation
@@ -10,20 +11,19 @@ import Foundation
 extension Date {
     func daysAgoString() -> String {
         let calendar = Calendar.current
-        let now = Date()
-        let components = calendar.dateComponents([.day], from: self, to: now)
-        
-        guard let daysAgo = components.day else {
-            return "Today"
+        if calendar.isDateInToday(self) {
+            return String(localized: "Today")
         }
-        
-        switch daysAgo {
-        case 0:
-            return "Today"
-        case 1:
-            return "1 day ago"
-        default:
-            return "\(daysAgo) days ago"
+        if calendar.isDateInYesterday(self) {
+            return String(localized: "Yesterday")
         }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: self), to: calendar.startOfDay(for: .now)).day ?? 0
+        if days < 7 {
+            return formatted(.dateTime.weekday(.wide)).capitalized
+        }
+        if calendar.isDate(self, equalTo: .now, toGranularity: .year) {
+            return formatted(.dateTime.day().month(.wide))
+        }
+        return formatted(.dateTime.day().month(.wide).year())
     }
 }

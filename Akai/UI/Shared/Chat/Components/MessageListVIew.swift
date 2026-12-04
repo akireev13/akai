@@ -3,6 +3,7 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 10/12/2023.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
 import SwiftUI
@@ -12,31 +13,34 @@ import AppKit
 #endif
 
 struct MessageListView: View {
-    var messages: [MessageSD]
+    var messages: [ChatMessage]
     var conversationState: ConversationState
-    var userInitials: String
-    @Binding var editMessage: MessageSD?
-    @State private var messageSelected: MessageSD?
+    @Binding var editMessage: ChatMessage?
+    var onAnswer: (ChatPrompt, String) -> Void
+    var onRegenerate: (ChatMessage) -> Void
+    @State private var messageSelected: ChatMessage?
     @StateObject private var speechSynthesizer = SpeechSynthesizer.shared
-    
-    func onEditMessageTap() -> (MessageSD) -> Void {
-        return { message in
-            editMessage = message
-        }
-    }
-    
+
     func onReadAloud(_ message: String) {
         Task {
-            await speechSynthesizer.speak(text: message)
+            await speechSynthesizer.speak(text: SpeechText.plain(message))
         }
     }
-    
+
     func stopReadingAloud() {
         Task {
             await speechSynthesizer.stopSpeaking()
         }
     }
-    
+
+    private var lastAssistantID: String? {
+        messages.last(where: { !$0.isUser })?.id
+    }
+
+    private func text(of message: ChatMessage) -> String {
+        message.isUser ? message.content : message.visibleContent
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             ScrollViewReader { scrollViewProxy in
@@ -44,44 +48,52 @@ struct MessageListView: View {
                     VStack {
                         ForEach(messages) { message in
                             let contextMenu = ContextMenu(menuItems: {
-                                Button(action: {Clipboard.shared.setString(message.content)}) {
+                                Button(action: { Clipboard.shared.setString(text(of: message)) }) {
                                     Label("Copy", systemImage: "doc.on.doc")
                                 }
-                                
+
 #if os(iOS) || os(visionOS)
                                 Button(action: { messageSelected = message }) {
                                     Label("Select Text", systemImage: "selection.pin.in.out")
                                 }
-                                
+
                                 Button(action: {
-                                    onReadAloud(message.content)
+                                    onReadAloud(text(of: message))
                                 }) {
                                     Label("Read Aloud", systemImage: "speaker.wave.3.fill")
                                 }
 #endif
-                                
-                                if message.role == "user" {
+
+                                if message.isUser && conversationState != .loading {
                                     Button(action: {
                                         withAnimation { editMessage = message }
                                     }) {
                                         Label("Edit", systemImage: "pencil")
                                     }
                                 }
-                                
+
+                                if !message.isUser && message.id == lastAssistantID && conversationState != .loading {
+                                    Button(action: { onRegenerate(message) }) {
+                                        Label("Regenerate", systemImage: "arrow.clockwise")
+                                    }
+                                }
+
                                 if editMessage?.id == message.id {
                                     Button(action: {
                                         withAnimation { editMessage = nil }
                                     }) {
-                                        Label("Unselect", systemImage: "pencil")
+                                        Label("Unselect", systemImage: "pencil.slash")
                                     }
                                 }
                             })
-                            
+
                             ChatMessageView(
                                 message: message,
-                                showLoader: conversationState == .loading && messages.last == message,
-                                userInitials: userInitials,
-                                editMessage: $editMessage
+                                showLoader: conversationState == .loading && messages.last?.id == message.id,
+                                canRegenerate: message.id == lastAssistantID && conversationState != .loading,
+                                editMessage: $editMessage,
+                                onAnswer: onAnswer,
+                                onRegenerate: onRegenerate
                             )
                             .listRowInsets(EdgeInsets())
                             .listRowSeparator(.hidden)
@@ -90,26 +102,33 @@ struct MessageListView: View {
                             .contentShape(Rectangle())
                             .contextMenu(contextMenu)
                             .runningBorder(animated: message.id == editMessage?.id)
-                            .id(message)
+                            .id(message.id)
                         }
                     }
                 }
                 .onAppear {
-                    scrollViewProxy.scrollTo(messages.last, anchor: .bottom)
+                    scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
                 }
-                .onChange(of: messages) { oldMessages, newMessages in
-                    scrollViewProxy.scrollTo(messages.last, anchor: .bottom)
+                .onChange(of: messages.count) { _, _ in
+                    withAnimation {
+                        scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
+                    }
                 }
                 .onChange(of: messages.last?.content) {
-                    scrollViewProxy.scrollTo(messages.last, anchor: .bottom)
+                    scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
+                }
+                .onChange(of: messages.last?.prompts.count) {
+                    withAnimation {
+                        scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
+                    }
                 }
 #if os(iOS) || os(visionOS)
                 .sheet(item: $messageSelected) { message in
-                    SelectTextSheet(message: message)
+                    SelectTextSheet(text: text(of: message))
                 }
 #endif
             }
-            
+
             ReadingAloudView(onStopTap: stopReadingAloud)
                 .frame(maxWidth: 400)
                 .showIf(speechSynthesizer.isSpeaking)
@@ -119,13 +138,4 @@ struct MessageListView: View {
                 )
         }
     }
-}
-
-#Preview {
-    MessageListView(
-        messages: MessageSD.sample,
-        conversationState: .loading,
-        userInitials: "AM",
-        editMessage: .constant(MessageSD.sample[0])
-    )
 }

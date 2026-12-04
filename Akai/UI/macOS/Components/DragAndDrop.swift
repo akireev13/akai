@@ -3,6 +3,7 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 17/02/2024.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
 import SwiftUI
@@ -15,9 +16,9 @@ struct DragAndDrop: View {
             Color.clear
             
             HStack(spacing: 8) {
-                Image(systemName: "photo")
+                Image(systemName: "doc.badge.plus")
                     .font(.system(size: 25))
-                Text("Drop your image here")
+                Text("Drop files here")
                     .font(.title2)
             }
             .foregroundColor(.label)

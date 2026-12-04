@@ -7,19 +7,39 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		3197BA326D4BA2D1B9B04973 /* ActivityIndicatorView in Frameworks */ = {isa = PBXBuildFile; productRef = CC722F76504DBD9641561A2D /* ActivityIndicatorView */; };
-		9A1A090ED34F70D00A4EB0FC /* Vortex in Frameworks */ = {isa = PBXBuildFile; productRef = 4490CD33656B0B15D25989F1 /* Vortex */; };
-		927B28D973CD4E48905E5769 /* OllamaKit in Frameworks */ = {isa = PBXBuildFile; productRef = B6A8F87C5B1B0A3D7DA4DD94 /* OllamaKit */; };
-		007B2EDBA1A94685FDBA867E /* AsyncAlgorithms in Frameworks */ = {isa = PBXBuildFile; productRef = BBFBE7435383C2F791970DAA /* AsyncAlgorithms */; };
-		E526A8A894B5C0E7D72766DF /* WrappingHStack in Frameworks */ = {isa = PBXBuildFile; productRef = E7A949E2A0DCF952EC6F7FD2 /* WrappingHStack */; };
-		C16D79C135749C94519DA233 /* KeyboardShortcuts in Frameworks */ = {isa = PBXBuildFile; productRef = F51AD0FBFB0868E61F4132DC /* KeyboardShortcuts */; };
-		DFBDF1B1E0742EECAA441C5E /* Magnet in Frameworks */ = {isa = PBXBuildFile; productRef = E35D76F45786763F91A61931 /* Magnet */; };
-		B965E99174DB7A2279ABB20B /* Splash in Frameworks */ = {isa = PBXBuildFile; productRef = FEAE11A79E009F80127D0200 /* Splash */; };
 		B981489D35112486A19F6317 /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = E45FD40287D2957F8E6A8E59 /* MarkdownUI */; };
+		B965E99174DB7A2279ABB20B /* Splash in Frameworks */ = {isa = PBXBuildFile; productRef = FEAE11A79E009F80127D0200 /* Splash */; };
+		3197BA326D4BA2D1B9B04973 /* ActivityIndicatorView in Frameworks */ = {isa = PBXBuildFile; productRef = CC722F76504DBD9641561A2D /* ActivityIndicatorView */; };
+		F6CC4D4561C13D21A9E6DDCA /* AkaiWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 9A07DD7076AF351C89269CFC /* AkaiWatch.app */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		47CC76C1C50AE901ADA4863B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BE416DB80B3756E2D996DE97 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0BA997D88E6BB235C905B8B;
+			remoteInfo = AkaiWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		10EC78DF872909C42AE2E7CC /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				F6CC4D4561C13D21A9E6DDCA /* AkaiWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		BFD8D292B2AA1934518EE0F9 /* Akai.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Akai.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9A07DD7076AF351C89269CFC /* AkaiWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AkaiWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -46,6 +66,11 @@
 			path = Shared;
 			sourceTree = "<group>";
 		};
+		C1FA6B5F8D1A206B1C6A08B4 /* AkaiWatch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AkaiWatch;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -53,15 +78,16 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				3197BA326D4BA2D1B9B04973 /* ActivityIndicatorView in Frameworks */,
-				9A1A090ED34F70D00A4EB0FC /* Vortex in Frameworks */,
-				927B28D973CD4E48905E5769 /* OllamaKit in Frameworks */,
-				007B2EDBA1A94685FDBA867E /* AsyncAlgorithms in Frameworks */,
-				E526A8A894B5C0E7D72766DF /* WrappingHStack in Frameworks */,
-				C16D79C135749C94519DA233 /* KeyboardShortcuts in Frameworks */,
-				DFBDF1B1E0742EECAA441C5E /* Magnet in Frameworks */,
-				B965E99174DB7A2279ABB20B /* Splash in Frameworks */,
 				B981489D35112486A19F6317 /* MarkdownUI in Frameworks */,
+				B965E99174DB7A2279ABB20B /* Splash in Frameworks */,
+				3197BA326D4BA2D1B9B04973 /* ActivityIndicatorView in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6BA1C46C734EAE9C88D47269 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -73,6 +99,7 @@
 			children = (
 				EC602581E240C397E88ECADE /* Akai */,
 				4EF31D8F52DA028DD28789E3 /* Shared */,
+				C1FA6B5F8D1A206B1C6A08B4 /* AkaiWatch */,
 				83221DC2DE4CA094B5BE3E73 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -81,6 +108,7 @@
 			isa = PBXGroup;
 			children = (
 				BFD8D292B2AA1934518EE0F9 /* Akai.app */,
+				9A07DD7076AF351C89269CFC /* AkaiWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -95,10 +123,12 @@
 				F800D97397E9BEA435FE1C21 /* Sources */,
 				CA855142E880A81260D677A7 /* Frameworks */,
 				8A2D192BF9FA58B2377A57F6 /* Resources */,
+				10EC78DF872909C42AE2E7CC /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				2A1C4C1655CFB463EE077D4E /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				EC602581E240C397E88ECADE /* Akai */,
@@ -106,18 +136,35 @@
 			);
 			name = Akai;
 			packageProductDependencies = (
-				CC722F76504DBD9641561A2D /* ActivityIndicatorView */,
-				4490CD33656B0B15D25989F1 /* Vortex */,
-				B6A8F87C5B1B0A3D7DA4DD94 /* OllamaKit */,
-				BBFBE7435383C2F791970DAA /* AsyncAlgorithms */,
-				E7A949E2A0DCF952EC6F7FD2 /* WrappingHStack */,
-				F51AD0FBFB0868E61F4132DC /* KeyboardShortcuts */,
-				E35D76F45786763F91A61931 /* Magnet */,
-				FEAE11A79E009F80127D0200 /* Splash */,
 				E45FD40287D2957F8E6A8E59 /* MarkdownUI */,
+				FEAE11A79E009F80127D0200 /* Splash */,
+				CC722F76504DBD9641561A2D /* ActivityIndicatorView */,
 			);
 			productName = Akai;
 			productReference = BFD8D292B2AA1934518EE0F9 /* Akai.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C0BA997D88E6BB235C905B8B /* AkaiWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 96E010DDBC0C88FA3361CE68 /* Build configuration list for PBXNativeTarget "AkaiWatch" */;
+			buildPhases = (
+				EE14F817DF540EAB441DE14D /* Sources */,
+				6BA1C46C734EAE9C88D47269 /* Frameworks */,
+				966BBA651784623F1E98C2DE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				C1FA6B5F8D1A206B1C6A08B4 /* AkaiWatch */,
+				4EF31D8F52DA028DD28789E3 /* Shared */,
+			);
+			name = AkaiWatch;
+			packageProductDependencies = (
+			);
+			productName = AkaiWatch;
+			productReference = 9A07DD7076AF351C89269CFC /* AkaiWatch.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -133,6 +180,9 @@
 					C9EE1267DD4A6C14F02CBBC7 = {
 						CreatedOnToolsVersion = 15.0.1;
 					};
+					C0BA997D88E6BB235C905B8B = {
+						CreatedOnToolsVersion = 16.0;
+					};
 				};
 			};
 			buildConfigurationList = 212129CA73CA9CE0A27B968E /* Build configuration list for PBXProject "Akai" */;
@@ -146,15 +196,9 @@
 			mainGroup = F8EE4F4743439B36FE4CFCD6;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				AFA59D02314A9E16ED2D789A /* XCRemoteSwiftPackageReference "ActivityIndicatorView" */,
-				F4FA35124C5711D436F0B15F /* XCRemoteSwiftPackageReference "Vortex" */,
-				293E62BDF8A19D6F37656ED2 /* XCRemoteSwiftPackageReference "OllamaKit" */,
-				5412247D9620B587C4105DE7 /* XCRemoteSwiftPackageReference "AsyncAlgorithms" */,
-				36B6A783F73E54A08AB49420 /* XCRemoteSwiftPackageReference "WrappingHStack" */,
-				7241C67CD72DB98CBB3DDA60 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */,
-				4467777C46252F70C4A75149 /* XCRemoteSwiftPackageReference "Magnet" */,
-				A77159E90ADF87A3933F8E8D /* XCRemoteSwiftPackageReference "Splash" */,
 				F45EC488A53C1A37E22DEFC7 /* XCRemoteSwiftPackageReference "MarkdownUI" */,
+				A77159E90ADF87A3933F8E8D /* XCRemoteSwiftPackageReference "Splash" */,
+				AFA59D02314A9E16ED2D789A /* XCRemoteSwiftPackageReference "ActivityIndicatorView" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 83221DC2DE4CA094B5BE3E73 /* Products */;
@@ -162,12 +206,20 @@
 			projectRoot = "";
 			targets = (
 				C9EE1267DD4A6C14F02CBBC7 /* Akai */,
+				C0BA997D88E6BB235C905B8B /* AkaiWatch */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		8A2D192BF9FA58B2377A57F6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		966BBA651784623F1E98C2DE /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -184,7 +236,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		EE14F817DF540EAB441DE14D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		2A1C4C1655CFB463EE077D4E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilter = ios;
+			target = C0BA997D88E6BB235C905B8B /* AkaiWatch */;
+			targetProxy = 47CC76C1C50AE901ADA4863B /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		C8E243C0AF755C335990D313 /* Debug */ = {
@@ -302,6 +370,8 @@
 		52B7CDEBBFD8ACD8E725CF39 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				AKAI_GOOGLE_CLIENT_ID = "";
+				AKAI_GOOGLE_SERVER_CLIENT_ID = "";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
@@ -357,6 +427,8 @@
 		0FBECAAAFD27D582856E5D4E /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				AKAI_GOOGLE_CLIENT_ID = "";
+				AKAI_GOOGLE_SERVER_CLIENT_ID = "";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
@@ -409,6 +481,70 @@
 			};
 			name = Release;
 		};
+		4CB190E9EA9EBDA8085E8631 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Akai;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Akai listens to the microphone while you ask a question.";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = dev.kireyeu.akai;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.kireyeu.akai.watchkitapp;
+				PRODUCT_NAME = AkaiWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		9D28D5EE2E526A70127655B0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Akai;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Akai listens to the microphone while you ask a question.";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = dev.kireyeu.akai;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.kireyeu.akai.watchkitapp;
+				PRODUCT_NAME = AkaiWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -430,63 +566,24 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		96E010DDBC0C88FA3361CE68 /* Build configuration list for PBXNativeTarget "AkaiWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4CB190E9EA9EBDA8085E8631 /* Debug */,
+				9D28D5EE2E526A70127655B0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		AFA59D02314A9E16ED2D789A /* XCRemoteSwiftPackageReference "ActivityIndicatorView" */ = {
+		F45EC488A53C1A37E22DEFC7 /* XCRemoteSwiftPackageReference "MarkdownUI" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/exyte/ActivityIndicatorView.git";
+			repositoryURL = "https://github.com/gonzalezreal/swift-markdown-ui";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.1.1;
-			};
-		};
-		F4FA35124C5711D436F0B15F /* XCRemoteSwiftPackageReference "Vortex" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/twostraws/Vortex";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.0.0;
-			};
-		};
-		293E62BDF8A19D6F37656ED2 /* XCRemoteSwiftPackageReference "OllamaKit" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/AugustDev/OllamaKit";
-			requirement = {
-				branch = main;
-				kind = branch;
-			};
-		};
-		5412247D9620B587C4105DE7 /* XCRemoteSwiftPackageReference "AsyncAlgorithms" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/apple/swift-async-algorithms.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.0.0;
-			};
-		};
-		36B6A783F73E54A08AB49420 /* XCRemoteSwiftPackageReference "WrappingHStack" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/ksemianov/WrappingHStack";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 0.2.0;
-			};
-		};
-		7241C67CD72DB98CBB3DDA60 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/sindresorhus/KeyboardShortcuts";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 2.0.0;
-			};
-		};
-		4467777C46252F70C4A75149 /* XCRemoteSwiftPackageReference "Magnet" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/AugustDev/Magnet";
-			requirement = {
-				branch = master;
-				kind = branch;
+				minimumVersion = 2.4.1;
 			};
 		};
 		A77159E90ADF87A3933F8E8D /* XCRemoteSwiftPackageReference "Splash" */ = {
@@ -497,61 +594,31 @@
 				kind = branch;
 			};
 		};
-		F45EC488A53C1A37E22DEFC7 /* XCRemoteSwiftPackageReference "MarkdownUI" */ = {
+		AFA59D02314A9E16ED2D789A /* XCRemoteSwiftPackageReference "ActivityIndicatorView" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/gonzalezreal/swift-markdown-ui";
+			repositoryURL = "https://github.com/exyte/ActivityIndicatorView.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 2.4.1;
+				minimumVersion = 1.1.1;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		CC722F76504DBD9641561A2D /* ActivityIndicatorView */ = {
+		E45FD40287D2957F8E6A8E59 /* MarkdownUI */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = AFA59D02314A9E16ED2D789A /* XCRemoteSwiftPackageReference "ActivityIndicatorView" */;
-			productName = ActivityIndicatorView;
-		};
-		4490CD33656B0B15D25989F1 /* Vortex */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = F4FA35124C5711D436F0B15F /* XCRemoteSwiftPackageReference "Vortex" */;
-			productName = Vortex;
-		};
-		B6A8F87C5B1B0A3D7DA4DD94 /* OllamaKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 293E62BDF8A19D6F37656ED2 /* XCRemoteSwiftPackageReference "OllamaKit" */;
-			productName = OllamaKit;
-		};
-		BBFBE7435383C2F791970DAA /* AsyncAlgorithms */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 5412247D9620B587C4105DE7 /* XCRemoteSwiftPackageReference "AsyncAlgorithms" */;
-			productName = AsyncAlgorithms;
-		};
-		E7A949E2A0DCF952EC6F7FD2 /* WrappingHStack */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 36B6A783F73E54A08AB49420 /* XCRemoteSwiftPackageReference "WrappingHStack" */;
-			productName = WrappingHStack;
-		};
-		F51AD0FBFB0868E61F4132DC /* KeyboardShortcuts */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 7241C67CD72DB98CBB3DDA60 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */;
-			productName = KeyboardShortcuts;
-		};
-		E35D76F45786763F91A61931 /* Magnet */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 4467777C46252F70C4A75149 /* XCRemoteSwiftPackageReference "Magnet" */;
-			productName = Magnet;
+			package = F45EC488A53C1A37E22DEFC7 /* XCRemoteSwiftPackageReference "MarkdownUI" */;
+			productName = MarkdownUI;
 		};
 		FEAE11A79E009F80127D0200 /* Splash */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A77159E90ADF87A3933F8E8D /* XCRemoteSwiftPackageReference "Splash" */;
 			productName = Splash;
 		};
-		E45FD40287D2957F8E6A8E59 /* MarkdownUI */ = {
+		CC722F76504DBD9641561A2D /* ActivityIndicatorView */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = F45EC488A53C1A37E22DEFC7 /* XCRemoteSwiftPackageReference "MarkdownUI" */;
-			productName = MarkdownUI;
+			package = AFA59D02314A9E16ED2D789A /* XCRemoteSwiftPackageReference "ActivityIndicatorView" */;
+			productName = ActivityIndicatorView;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -3,29 +3,23 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 10/02/2024.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
 #if os(macOS) || os(visionOS)
 import SwiftUI
 
 struct ToolbarView: View {
-    var modelsList: [LanguageModelSD]
-    var selectedModel: LanguageModelSD?
-    var onSelectModel: @MainActor (_ model: LanguageModelSD?) -> ()
+    var accountStore: AccountStore
     var onNewConversationTap: () -> ()
     var copyChat: (_ json: Bool) -> ()
-    
+
     var body: some View {
-        ModelSelectorView(
-            modelsList: modelsList,
-            selectedModel: selectedModel,
-            onSelectModel: onSelectModel,
-            showChevron: false
-        )
-        .frame(height: 20)
-        
+        ModelSelectorView(accountStore: accountStore, showChevron: false)
+            .frame(height: 20)
+
         MoreOptionsMenuView(copyChat: copyChat)
-        
+
         Button(action: onNewConversationTap) {
             Image(systemName: "square.and.pencil")
                 .renderingMode(.template)
@@ -36,17 +30,7 @@ struct ToolbarView: View {
         }
         .buttonStyle(PlainButtonStyle())
         .keyboardShortcut(KeyEquivalent("n"), modifiers: .command)
+        .help(Text("New Chat"))
     }
 }
-
-#Preview {
-    ToolbarView(
-        modelsList: LanguageModelSD.sample,
-        selectedModel: LanguageModelSD.sample[0],
-        onSelectModel: {_ in},
-        onNewConversationTap: {}, 
-        copyChat: {_ in}
-    )
-}
-
 #endif

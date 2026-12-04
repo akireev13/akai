@@ -3,6 +3,7 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 26/05/2024.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
 import Foundation
@@ -41,19 +42,25 @@ class SpeechSynthesizerDelegate: NSObject, AVSpeechSynthesizerDelegate {
         fetchVoices()
     }
     
-    func getVoiceIdentifier() -> String? {
-        let voiceIdentifier = UserDefaults.standard.string(forKey: "voiceIdentifier")
-        if let voice = voices.first(where: {$0.identifier == voiceIdentifier}) {
+    func getVoiceIdentifier(for text: String) -> String? {
+        let language = text.range(of: "\\p{Cyrillic}", options: .regularExpression) != nil ? "ru" : "en"
+        let stored = UserDefaults.standard.string(forKey: "voiceIdentifier")
+        if let voice = voices.first(where: { $0.identifier == stored }), voice.language.hasPrefix(language) {
             return voice.identifier
         }
-        
+        if let voice = voices.first(where: { $0.language.hasPrefix(language) }) {
+            return voice.identifier
+        }
+        if let voice = voices.first(where: { $0.identifier == stored }) {
+            return voice.identifier
+        }
         return voices.first?.identifier
     }
     
     var lastCancelation: (()->Void)? = {}
     
     func speak(text: String, onFinished: @escaping () -> Void = {}) async {
-        guard let voiceIdentifier = getVoiceIdentifier() else {
+        guard let voiceIdentifier = getVoiceIdentifier(for: text) else {
             print("could not find identifier")
             return
         }
@@ -61,10 +68,10 @@ class SpeechSynthesizerDelegate: NSObject, AVSpeechSynthesizerDelegate {
         print("selected", voiceIdentifier)
         
 #if os(iOS)
-        let audioSession = AVAudioSession()
+        let audioSession = AVAudioSession.sharedInstance()
         do {
-            try audioSession.setCategory(.playback, mode: .default, options: .duckOthers)
-            try audioSession.setActive(false)
+            try audioSession.setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
+            try audioSession.setActive(true)
         } catch let error {
             print("❓", error.localizedDescription)
         }
@@ -87,11 +94,7 @@ class SpeechSynthesizerDelegate: NSObject, AVSpeechSynthesizerDelegate {
         utterance.voice = AVSpeechSynthesisVoice(identifier: voiceIdentifier)
         utterance.rate = 0.5
         synthesizer.speak(utterance)
-        
-        let voices = AVSpeechSynthesisVoice.speechVoices()
-        voices.forEach { voice in
-            print("\(voice.identifier) - \(voice.name)")
-        }
+
     }
     
     func stopSpeaking() async {

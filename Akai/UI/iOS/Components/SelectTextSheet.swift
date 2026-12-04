@@ -3,6 +3,7 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 01/05/2024.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
 #if os(iOS) || os(visionOS)
@@ -13,7 +14,7 @@ struct SelectTextSheet: View {
     @Environment(\.presentationMode) var presentationMode
     @FocusState private var isTextEditorFocused: Bool
     
-    var message: MessageSD
+    var text: String
     var body: some View {
         VStack {
             ZStack {
@@ -32,7 +33,7 @@ struct SelectTextSheet: View {
                 .padding()
             }
             
-            TextEditor(text: .constant(message.content))
+            TextEditor(text: .constant(text))
                 .focusable()
                 .focused($isTextEditorFocused)
                 .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { obj in
@@ -53,8 +54,5 @@ struct SelectTextSheet: View {
     }
 }
 
-#Preview {
-    SelectTextSheet(message: MessageSD.sample[0])
-}
 
 #endif

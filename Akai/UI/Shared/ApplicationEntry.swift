@@ -3,50 +3,65 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 12/02/2024.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
 import SwiftUI
-import SwiftData
 
 struct ApplicationEntry: View {
     @AppStorage("colorScheme") private var colorScheme: AppColorScheme = .system
-    @State private var languageModelStore = LanguageModelStore.shared
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var accountStore = AccountStore.shared
     @State private var conversationStore = ConversationStore.shared
-    @State private var completionsStore = CompletionsStore.shared
     @State private var appStore = AppStore.shared
-    
+    @State private var pairingError: String?
+
     var body: some View {
         VStack {
-            switch appStore.appState {
-            case .chat:
-                Chat(languageModelStore: languageModelStore, conversationStore: conversationStore, appStore: appStore)
-            case .voice:
-                Voice(languageModelStore: languageModelStore, conversationStore: conversationStore, appStore: appStore)
+            if accountStore.isSignedIn {
+                switch appStore.appState {
+                case .chat:
+                    Chat(accountStore: accountStore, conversationStore: conversationStore, appStore: appStore)
+                case .voice:
+                    Voice(conversationStore: conversationStore, appStore: appStore)
+                }
+            } else {
+                SignInView()
             }
         }
         .task {
-            
-            if let bundleIdentifier = Bundle.main.bundleIdentifier {
-                print("Bundle Identifier: \(bundleIdentifier)")
-            } else {
-                print("Bundle Identifier not found.")
+            WatchLink.shared.activate()
+            guard accountStore.isSignedIn else { return }
+            let account = accountStore
+            let chats = conversationStore
+            async let me: () = account.refresh()
+            async let list: () = chats.loadConversations()
+            _ = await (me, list)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, accountStore.isSignedIn else { return }
+            Task {
+                await accountStore.refreshClaude()
+                await conversationStore.loadConversations()
             }
-            
-            Task.detached {
-                async let loadModels: () = languageModelStore.loadModels()
-                async let loadConversations: () = conversationStore.loadConversations()
-                async let loadCompletions: () = completionsStore.load()
-                
+            conversationStore.resumeIfNeeded()
+            appStore.checkNow()
+        }
+        .onOpenURL { url in
+            guard !accountStore.isSignedIn, let target = SignInView.pairingTarget(from: url.absoluteString) else { return }
+            Task {
                 do {
-                    _ = try await loadModels
-                    _ = try await loadConversations
-                    _ = try await loadCompletions
+                    try await accountStore.pair(server: target.server, code: target.code, invite: target.invite)
                 } catch {
-                    print("Unexpected error: \(error).")
+                    pairingError = error.localizedDescription
                 }
             }
+        }
+        .alert(String(localized: "Could not sign in"), isPresented: Binding(get: { pairingError != nil }, set: { if !$0 { pairingError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(pairingError ?? "")
         }
         .preferredColorScheme(colorScheme.toiOSFormat)
     }
 }
-

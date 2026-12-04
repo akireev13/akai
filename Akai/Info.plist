@@ -2,10 +2,25 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>AkaiGoogleClientID</key>
+	<string>$(AKAI_GOOGLE_CLIENT_ID)</string>
+	<key>AkaiGoogleServerClientID</key>
+	<string>$(AKAI_GOOGLE_SERVER_CLIENT_ID)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>dev.kireyeu.akai</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>akai</string>
+			</array>
+		</dict>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<key>NSAccessibilityUsageDescription</key>
-	<string>Akai can perform operations on selected text such as fixing grammar, extending text, and custom commands.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

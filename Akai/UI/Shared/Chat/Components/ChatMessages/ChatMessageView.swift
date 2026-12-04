@@ -14,23 +14,16 @@ import Splash
 struct ChatMessageView: View {
     @Environment(\.colorScheme) var colorScheme
     @StateObject private var speechSynthesizer = SpeechSynthesizer.shared
-    var message: MessageSD
+    var message: ChatMessage
     var showLoader: Bool = false
-    var userInitials: String
-    @Binding var editMessage: MessageSD?
+    var canRegenerate: Bool = false
+    @Binding var editMessage: ChatMessage?
+    var onAnswer: (ChatPrompt, String) -> Void = { _, _ in }
+    var onRegenerate: (ChatMessage) -> Void = { _ in }
     @State private var mouseHover = false
     @State private var isSpeaking = false
     @State private var showThink = false
-    
-    var roleName: String  {
-        let userInitialsNotEmpty = userInitials != "" ? userInitials : "AM"
-        return message.role == "user" ? userInitialsNotEmpty.uppercased() : "AI"
-    }
-    
-    var image: Image? {
-        message.image != nil ? Image(data: message.image!) : nil
-    }
-    
+
     private var codeHighlightColorScheme: Splash.Theme {
         switch colorScheme {
         case .dark:
@@ -39,12 +32,20 @@ struct ChatMessageView: View {
             return .sunset(withFont: .init(size: 16))
         }
     }
-    
+
+    private var content: String {
+        message.isUser ? message.content : message.visibleContent
+    }
+
+    private var attachments: [ChatAttachment] {
+        message.isUser ? message.attachments : message.allAttachments
+    }
+
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Group {
-                    if message.role == "user" {
+                    if message.isUser {
                         Spacer()
                     } else {
                         if showLoader {
@@ -60,78 +61,100 @@ struct ChatMessageView: View {
                     }
                 }
                 .offset(CGSize(width: 0, height: 6))
-                
-                VStack(alignment: .leading) {
-                    if message.hasThink {
+
+                VStack(alignment: message.isUser ? .trailing : .leading, spacing: 10) {
+                    if !message.reasoning.isEmpty {
                         HStack(spacing: 10.0, content: {
                             Rectangle()
-                                .fill(Color.black)
-                                .frame(width: 10)
+                                .fill(Color.gray3Custom)
+                                .frame(width: 3)
                             if showThink {
-                                if let think = message.think {
-                                    Markdown(think)
+                                Markdown(message.reasoning)
 #if os(macOS)
-                                        .textSelection(.enabled)
+                                    .textSelection(.enabled)
 #endif
-                                        .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
-                                        .markdownTheme(MarkdownColours.akaiTheme)
-                                }
+                                    .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
+                                    .markdownTheme(MarkdownColours.akaiTheme)
+                                    .opacity(0.8)
                             } else {
-                                if message.thinkComplete {
+                                if message.done || !content.isEmpty {
                                     Text("Thought for a few seconds.")
+                                        .foregroundStyle(Color(.systemGray))
                                 } else {
                                     Text("Thinking...")
+                                        .foregroundStyle(Color(.systemGray))
                                 }
                             }
-                        }).fixedSize(horizontal: false, vertical: true)
-                          .padding(.init(top: 0, leading: 0, bottom: 10, trailing: 0))
-                          .onTapGesture {
-                              showThink = !showThink
-                          }
+                        })
+                        .fixedSize(horizontal: false, vertical: true)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                showThink.toggle()
+                            }
+                        }
                     }
-                    if let content = message.realContent {
+
+                    if !message.isUser && !message.tools.isEmpty {
+                        ToolActivityView(tools: message.tools)
+                    }
+
+                    if message.isUser && !attachments.isEmpty {
+                        MessageAttachmentsView(attachments: attachments, trailing: true)
+                    }
+
+                    if !content.isEmpty {
                         Markdown(content)
-    #if os(macOS)
+#if os(macOS)
                             .textSelection(.enabled)
-    #endif
+#endif
                             .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
                             .markdownTheme(MarkdownColours.akaiTheme)
+                            .if(message.isUser, transform: { v in
+                                v.padding()
+                                    .background(RoundedRectangle(cornerRadius: 25).fill(.regularMaterial))
+                            })
                     }
-                    
-                    if let uiImage = image {
-                        uiImage
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 100)
-                            .clipShape(RoundedRectangle(cornerRadius: 5))
-                        
+
+                    if !message.isUser && !attachments.isEmpty {
+                        MessageAttachmentsView(attachments: attachments)
+                    }
+
+                    ForEach(message.prompts) { prompt in
+                        PromptCardView(prompt: prompt, onAnswer: onAnswer)
+                            .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
+                    }
+
+                    if message.error {
+                        Label("The answer failed. Try again.", systemImage: "exclamationmark.triangle.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(Color(.systemRed))
+                    } else if message.stopped {
+                        Label("Stopped", systemImage: "stop.circle")
+                            .font(.system(size: 14))
+                            .foregroundStyle(Color(.systemGray))
                     }
                 }
-                .if(message.role == "user", transform: { v in
-                    v.padding()
-                        .background(RoundedRectangle(cornerRadius: 25).fill(.regularMaterial))
-                })
-                
-                if message.role != "user" {
+
+                if !message.isUser {
                     Spacer()
                 }
             }
 #if os(macOS)
             HStack(spacing: 0) {
-                /// Copy button
-                Button(action: {Clipboard.shared.setString(message.content)}) {
+                Button(action: { Clipboard.shared.setString(content) }) {
                     Image(systemName: "doc.on.doc")
                         .padding(8)
                 }
                 .buttonStyle(GrowingButton())
                 .clipShape(RoundedRectangle(cornerRadius: 10))
-                
-                /// Play button
+                .help(Text("Copy"))
+
                 Button(action: {
                     Task {
                         await speechSynthesizer.stopSpeaking()
-                        await speechSynthesizer.speak(text: message.content, onFinished: { isSpeaking = false })
-                        DispatchQueue.main.asyncAfter(deadline: .now()+0.1) {
+                        await speechSynthesizer.speak(text: SpeechText.plain(content), onFinished: { isSpeaking = false })
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                             isSpeaking = true
                         }
                     }
@@ -142,9 +165,9 @@ struct ChatMessageView: View {
                 }
                 .buttonStyle(GrowingButton())
                 .clipShape(RoundedRectangle(cornerRadius: 10))
+                .help(Text("Read Aloud"))
                 .showIf(!isSpeaking)
-                
-                /// Stop button
+
                 Button(action: {
                     Task {
                         isSpeaking = false
@@ -158,18 +181,26 @@ struct ChatMessageView: View {
                 .buttonStyle(GrowingButton())
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .showIf(isSpeaking)
-                
-                /// Edit button
-                Button(action: {editMessage = message}) {
+
+                Button(action: { editMessage = message }) {
                     Image(systemName: "pencil")
                         .padding(8)
                 }
                 .buttonStyle(GrowingButton())
                 .clipShape(RoundedRectangle(cornerRadius: 10))
-                .showIf(message.role == "user")
+                .help(Text("Edit"))
+                .showIf(message.isUser)
+
+                Button(action: { onRegenerate(message) }) {
+                    Image(systemName: "arrow.clockwise")
+                        .padding(8)
+                }
+                .buttonStyle(GrowingButton())
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .help(Text("Regenerate"))
+                .showIf(!message.isUser && canRegenerate)
             }
             .opacity(mouseHover ? 1 : 0.0001)
-            
 #endif
         }
 #if os(macOS)
@@ -179,18 +210,5 @@ struct ChatMessageView: View {
             }
         }
 #endif
-    }
-}
-
-#Preview {
-    VStack {
-        ChatMessageView(message: MessageSD.sample[0], userInitials: "AM", editMessage: .constant(nil))
-            .previewLayout(.sizeThatFits)
-        
-        ChatMessageView(message: MessageSD.sample[1], userInitials: "AM", editMessage: .constant(nil))
-            .previewLayout(.sizeThatFits)
-        
-        ChatMessageView(message: MessageSD(content: "```python \nprint(5+5)\n```", role: "ai"), showLoader: true, userInitials: "AM", editMessage: .constant(nil))
-            .previewLayout(.sizeThatFits)
     }
 }

@@ -1,0 +1,266 @@
+import SwiftUI
+import WebKit
+import Network
+import Combine
+import CryptoKit
+import Security
+
+struct ClaudeLoginProxy: Equatable {
+    var host: String
+    var port: Int
+    var username: String?
+    var password: String?
+    var certSHA256: String?
+    var usesTLS: Bool = true
+}
+
+@MainActor
+final class ClaudeLoginController {
+    fileprivate weak var webView: WKWebView?
+
+    var isReady: Bool {
+        webView != nil
+    }
+
+    func load(_ url: URL) {
+        webView?.load(URLRequest(url: url))
+    }
+}
+
+struct ClaudeLoginWebView: View {
+    let url: URL
+    var proxy: ClaudeLoginProxy?
+    var controller: ClaudeLoginController? = nil
+    var onCode: (String) -> Void
+
+    @State private var progress: Double = 0
+    @State private var isLoading = true
+
+    var body: some View {
+        ClaudeLoginWebContainer(
+            url: url,
+            proxy: proxy,
+            controller: controller,
+            onCode: { code in onCode(code) },
+            progress: $progress,
+            isLoading: $isLoading
+        )
+        .id(identity)
+        .overlay(alignment: .top) {
+            if isLoading {
+                ProgressView(value: min(max(progress, 0), 1))
+                    .progressViewStyle(.linear)
+                    .tint(Color.accentColor)
+                    .controlSize(.small)
+                    .transition(.opacity)
+                    .accessibilityLabel(Text("Loading"))
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: isLoading)
+    }
+
+    private var identity: String {
+        guard let proxy else { return url.absoluteString }
+        return [url.absoluteString, proxy.host, String(proxy.port), proxy.username ?? "", proxy.password ?? "", proxy.certSHA256 ?? ""]
+            .joined(separator: "\n")
+    }
+}
+
+private struct ClaudeLoginWebContainer {
+    let url: URL
+    let proxy: ClaudeLoginProxy?
+    let controller: ClaudeLoginController?
+    let onCode: (String) -> Void
+    @Binding var progress: Double
+    @Binding var isLoading: Bool
+}
+
+#if os(iOS)
+extension ClaudeLoginWebContainer: UIViewRepresentable {
+    func makeCoordinator() -> ClaudeLoginWebCoordinator {
+        ClaudeLoginWebCoordinator(onCode: onCode, progress: $progress, isLoading: $isLoading)
+    }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let webView = context.coordinator.makeWebView(url: url, proxy: proxy)
+        controller?.webView = webView
+        return webView
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        context.coordinator.update(onCode: onCode, progress: $progress, isLoading: $isLoading)
+    }
+
+    static func dismantleUIView(_ webView: WKWebView, coordinator: ClaudeLoginWebCoordinator) {
+        coordinator.tearDown(webView)
+    }
+}
+#elseif os(macOS)
+extension ClaudeLoginWebContainer: NSViewRepresentable {
+    func makeCoordinator() -> ClaudeLoginWebCoordinator {
+        ClaudeLoginWebCoordinator(onCode: onCode, progress: $progress, isLoading: $isLoading)
+    }
+
+    func makeNSView(context: Context) -> WKWebView {
+        let webView = context.coordinator.makeWebView(url: url, proxy: proxy)
+        controller?.webView = webView
+        return webView
+    }
+
+    func updateNSView(_ webView: WKWebView, context: Context) {
+        context.coordinator.update(onCode: onCode, progress: $progress, isLoading: $isLoading)
+    }
+
+    static func dismantleNSView(_ webView: WKWebView, coordinator: ClaudeLoginWebCoordinator) {
+        coordinator.tearDown(webView)
+    }
+}
+#endif
+
+@MainActor
+private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+    private var onCode: (String) -> Void
+    private var progress: Binding<Double>
+    private var isLoading: Binding<Bool>
+    private var hasDeliveredCode = false
+    private var subscriptions = Set<AnyCancellable>()
+
+    init(onCode: @escaping (String) -> Void, progress: Binding<Double>, isLoading: Binding<Bool>) {
+        self.onCode = onCode
+        self.progress = progress
+        self.isLoading = isLoading
+        super.init()
+    }
+
+    func update(onCode: @escaping (String) -> Void, progress: Binding<Double>, isLoading: Binding<Bool>) {
+        self.onCode = onCode
+        self.progress = progress
+        self.isLoading = isLoading
+    }
+
+    func makeWebView(url: URL, proxy: ClaudeLoginProxy?) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = Self.dataStore(for: proxy)
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.allowsBackForwardNavigationGestures = true
+        observe(webView)
+        webView.load(URLRequest(url: url))
+        return webView
+    }
+
+    func tearDown(_ webView: WKWebView) {
+        subscriptions.removeAll()
+        webView.stopLoading()
+        webView.navigationDelegate = nil
+        webView.uiDelegate = nil
+    }
+
+    private static func dataStore(for proxy: ClaudeLoginProxy?) -> WKWebsiteDataStore {
+        let dataStore = WKWebsiteDataStore.nonPersistent()
+        guard let proxy,
+              !proxy.host.isEmpty,
+              let rawPort = UInt16(exactly: proxy.port),
+              let port = NWEndpoint.Port(rawValue: rawPort) else {
+            return dataStore
+        }
+        let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(proxy.host), port: port)
+        var configuration = ProxyConfiguration(httpCONNECTProxy: endpoint, tlsOptions: proxy.usesTLS ? tlsOptions(pin: proxy.certSHA256) : nil)
+        if let username = proxy.username, !username.isEmpty {
+            configuration.applyCredential(username: username, password: proxy.password ?? "")
+        }
+        dataStore.proxyConfigurations = [configuration]
+        return dataStore
+    }
+
+    private nonisolated static func tlsOptions(pin: String?) -> NWProtocolTLS.Options {
+        let options = NWProtocolTLS.Options()
+        guard let pin = pin?.lowercased(), !pin.isEmpty else { return options }
+        sec_protocol_options_set_verify_block(options.securityProtocolOptions, { _, trust, complete in
+            let secTrust = sec_trust_copy_ref(trust).takeRetainedValue()
+            guard let chain = SecTrustCopyCertificateChain(secTrust) as? [SecCertificate], let leaf = chain.first else {
+                complete(false)
+                return
+            }
+            let digest = SHA256.hash(data: SecCertificateCopyData(leaf) as Data)
+            complete(digest.map { String(format: "%02x", $0) }.joined() == pin)
+        }, DispatchQueue.global(qos: .userInitiated))
+        return options
+    }
+
+    private func observe(_ webView: WKWebView) {
+        webView.publisher(for: \.estimatedProgress)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] value in
+                self?.progress.wrappedValue = value
+            }
+            .store(in: &subscriptions)
+
+        webView.publisher(for: \.isLoading)
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] value in
+                self?.isLoading.wrappedValue = value
+            }
+            .store(in: &subscriptions)
+
+        webView.publisher(for: \.url)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] url in
+                self?.inspect(url)
+            }
+            .store(in: &subscriptions)
+    }
+
+    private func inspect(_ url: URL?) {
+        guard !hasDeliveredCode, let url, let code = Self.authorizationCode(in: url) else { return }
+        hasDeliveredCode = true
+        onCode(code)
+    }
+
+    private static func authorizationCode(in url: URL) -> String? {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.path.contains("/oauth/code/callback"),
+              let items = components.queryItems,
+              let code = items.first(where: { $0.name == "code" })?.value,
+              !code.isEmpty else {
+            return nil
+        }
+        if let state = items.first(where: { $0.name == "state" })?.value, !state.isEmpty {
+            return "\(code)#\(state)"
+        }
+        return code
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+        if let url = navigationAction.request.url, Self.authorizationCode(in: url) != nil {
+            inspect(url)
+            return .cancel
+        }
+        return .allow
+    }
+
+    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+        inspect(webView.url)
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        inspect(webView.url)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        inspect(webView.url)
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if navigationAction.targetFrame == nil {
+            webView.load(navigationAction.request)
+        }
+        return nil
+    }
+}
+
+#Preview {
+    ClaudeLoginWebView(url: URL(string: "https://claude.ai/login")!, proxy: nil, onCode: { _ in })
+}

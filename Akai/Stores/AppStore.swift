@@ -3,10 +3,10 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 11/12/2023.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
 import Foundation
-import Combine
 import SwiftUI
 
 enum AppState {
@@ -14,61 +14,36 @@ enum AppState {
     case voice
 }
 
+@MainActor
 @Observable
 final class AppStore {
     static let shared = AppStore()
-    
-    private var cancellables = Set<AnyCancellable>()
-    private var timer: Timer?
-    private var pingInterval: TimeInterval = 5
-    @MainActor var isReachable: Bool = true
-    @MainActor var notifications: [NotificationMessage] = []
-    @MainActor var menuBarIcon: String? = nil
+
+    var isReachable: Bool = true
     var appState: AppState = .chat
+    private var timer: Timer?
+    private let interval: TimeInterval = 20
 
     init() {
-        if let storedIntervalString = UserDefaults.standard.string(forKey: "pingInterval") {
-            pingInterval = Double(storedIntervalString) ?? 5
-            
-            if pingInterval <= 0 {
-                pingInterval = .infinity
-            }
-        }
-        startCheckingReachability(interval: pingInterval)
-    }
-    
-    deinit {
-        stopCheckingReachability()
-    }
-    
-    private func startCheckingReachability(interval: TimeInterval = 5) {
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { _ in
-            Task { [weak self] in
-                let status = await self?.reachable() ?? false
-                self?.updateReachable(status)
-            }
-        }
-    }
-    
-    private func updateReachable(_ isReachable: Bool) {
-        DispatchQueue.main.async {
-            withAnimation {
-                self.isReachable = isReachable
+            Task { @MainActor in
+                AppStore.shared.checkNow()
             }
         }
     }
 
-    private func stopCheckingReachability() {
-        timer?.invalidate()
-        timer = nil
-    }
-
-    private func reachable() async -> Bool {
-        let status = await OllamaService.shared.reachable()
-        return status
-    }
-    
-    @MainActor func uiLog(message: String, status: NotificationMessage.Status) {
-        notifications = [NotificationMessage(message: message, status: status)] + notifications.suffix(5)
+    func checkNow() {
+        guard let client = AccountStore.shared.client else {
+            isReachable = true
+            return
+        }
+        Task {
+            let status = await client.health()
+            if status != isReachable {
+                withAnimation {
+                    isReachable = status
+                }
+            }
+        }
     }
 }

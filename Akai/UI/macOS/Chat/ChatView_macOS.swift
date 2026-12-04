@@ -11,116 +11,75 @@ import SwiftUI
 
 struct ChatView: View {
     @State private var columnVisibility = NavigationSplitViewVisibility.doubleColumn
-    var selectedConversation: ConversationSD?
-    var conversations: [ConversationSD]
-    var messages: [MessageSD]
-    var modelsList: [LanguageModelSD]
-    var onMenuTap: () -> ()
+    var accountStore: AccountStore
+    var conversationStore: ConversationStore
+    var appStore: AppStore
     var onNewConversationTap: () -> ()
-    var onSendMessageTap: @MainActor (_ prompt: String, _ model: LanguageModelSD, _ image: Image?, _ trimmingMessageId: String?) -> ()
-    var onConversationTap: (_ conversation: ConversationSD) -> ()
-    var conversationState: ConversationState
-    var onStopGenerateTap: @MainActor () -> ()
-    var reachable: Bool
-    var modelSupportsImages: Bool
-    var selectedModel: LanguageModelSD?
-    var onSelectModel: @MainActor (_ model: LanguageModelSD?) -> ()
-    var onConversationDelete: (_ conversation: ConversationSD) -> ()
-    var onDeleteDailyConversations: (_ date: Date) -> ()
-    var userInitials: String
-    var copyChat: (_ json: Bool) -> ()
-    
+    var onConversationTap: (_ conversation: Conversation) -> ()
+
     @State private var message = ""
-    @State private var editMessage: MessageSD?
-    @State var isRecording = false
-    @FocusState private var isFocusedInput: Bool
-    
+    @State private var editMessage: ChatMessage?
+
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView(
-                selectedConversation: selectedConversation,
-                conversations: conversations,
-                onConversationTap: onConversationTap,
-                onConversationDelete: onConversationDelete,
-                onDeleteDailyConversations: onDeleteDailyConversations
+                conversationStore: conversationStore,
+                onConversationTap: onConversationTap
             )
-            .toolbar {
-#if os(visionOS)
-                ToolbarItemGroup(placement:.navigationBarTrailing) {
-                    Button(action: {
-                        withAnimation(.easeIn(duration: 0.3)) {
-                            columnVisibility = .detailOnly
-                        }
-                    }) {
-                        Image(systemName: "sidebar.left")
-                    }
-                    .buttonStyle(PlainButtonStyle())
-                    .showIf(columnVisibility != .detailOnly)
-                }
-                
-#endif
-            }
+            .navigationSplitViewColumnWidth(min: 220, ideal: 260)
         } detail: {
             VStack(alignment: .center) {
-                if selectedConversation != nil {
-                    MessageListView(
-                        messages: messages,
-                        conversationState: conversationState,
-                        userInitials: userInitials,
-                        editMessage: $editMessage
-                    )
-                } else {
-                    EmptyConversaitonView(sendPrompt: {selectedMessage in
-                        if let selectedModel = selectedModel {
-                            onSendMessageTap(selectedMessage, selectedModel, nil, nil)
+                if conversationStore.selectedConversation != nil || !conversationStore.messages.isEmpty {
+                    ZStack {
+                        MessageListView(
+                            messages: conversationStore.messages,
+                            conversationState: conversationStore.conversationState,
+                            editMessage: $editMessage,
+                            onAnswer: conversationStore.answer,
+                            onRegenerate: conversationStore.regenerate
+                        )
+                        if conversationStore.isLoadingMessages && conversationStore.messages.isEmpty {
+                            ProgressView()
                         }
+                    }
+                } else {
+                    EmptyConversaitonView(sendPrompt: { selectedMessage in
+                        _ = conversationStore.send(text: selectedMessage)
                     })
                 }
-                
-                if !reachable {
+
+                ConversationStatusView(state: conversationStore.conversationState)
+                    .padding(.horizontal)
+                    .frame(maxWidth: 800)
+
+                if !appStore.isReachable {
                     UnreachableAPIView()
+                        .frame(maxWidth: 800)
+                } else if let banner = accountStore.banner {
+                    ClaudeBannerView(banner: banner)
+                        .frame(maxWidth: 800)
                 }
-                
+
                 InputFieldsView(
                     message: $message,
-                    conversationState: conversationState,
-                    onStopGenerateTap: onStopGenerateTap,
-                    selectedModel: selectedModel,
-                    onSendMessageTap: onSendMessageTap,
+                    conversationStore: conversationStore,
                     editMessage: $editMessage
                 )
                 .padding()
                 .frame(maxWidth: 800)
             }
             .toolbar {
-                #if os(visionOS)
-                ToolbarItemGroup(placement: .topBarLeading) {
-                    Button(action: {
-                        withAnimation {
-                            columnVisibility = .automatic
-                        }
-                    }) {
-                        Image(systemName: "sidebar.left")
-                    }
-                    .buttonStyle(PlainButtonStyle())
-                    .showIf(columnVisibility == .detailOnly)
-                    
-                    Text("Akai")
-                }
-                #else
                 ToolbarItem(placement: .navigation) {
-                    Text("Akai")
+                    Text(conversationStore.selectedConversation?.name ?? "Akai")
+                        .font(.headline)
+                        .lineLimit(1)
                 }
-                #endif
 
-                
                 ToolbarItemGroup(placement: .automatic) {
                     ToolbarView(
-                        modelsList: modelsList,
-                        selectedModel: selectedModel,
-                        onSelectModel: onSelectModel,
+                        accountStore: accountStore,
                         onNewConversationTap: onNewConversationTap,
-                        copyChat: copyChat
+                        copyChat: conversationStore.copyChat
                     )
                 }
             }
@@ -129,31 +88,8 @@ struct ChatView: View {
         .onChange(of: editMessage, initial: false) { _, newMessage in
             if let newMessage = newMessage {
                 message = newMessage.content
-                isFocusedInput = true
             }
         }
     }
-}
-
-#Preview {
-    ChatView(
-        selectedConversation: ConversationSD.sample[0],
-        conversations: ConversationSD.sample,
-        messages: MessageSD.sample,
-        modelsList: LanguageModelSD.sample,
-        onMenuTap: {},
-        onNewConversationTap: { },
-        onSendMessageTap: {_,_,_,_    in},
-        onConversationTap: {_ in},
-        conversationState: .completed,
-        onStopGenerateTap: {},
-        reachable: true,
-        modelSupportsImages: true,
-        selectedModel: LanguageModelSD.sample[0], onSelectModel: {_ in},
-        onConversationDelete: {_ in},
-        onDeleteDailyConversations: {_ in},
-        userInitials: "AM",
-        copyChat: {_ in}
-    )
 }
 #endif

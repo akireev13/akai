@@ -3,217 +3,417 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 11/12/2023.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
 import SwiftUI
 import AVFoundation
 
 struct SettingsView: View {
-    @Environment(\.presentationMode) var presentationMode
-    @Binding var ollamaUri: String
-    @Binding var systemPrompt: String
     @Binding var vibrations: Bool
     @Binding var colorScheme: AppColorScheme
-    @Binding var defaultOllamModel: String
-    @Binding var ollamaBearerToken: String
-    @Binding var appUserInitials: String
-    @Binding var pingInterval: String
     @Binding var voiceIdentifier: String
-    @State var ollamaStatus: Bool?
-    var save: () -> ()
-    var checkServer: () -> ()
-    var deleteAll: () -> ()
-    var ollamaLangugeModels: [LanguageModelSD]
     var voices: [AVSpeechSynthesisVoice]
-    
-    @State private var deleteConversationsDialog = false
-    
+    var done: () -> Void
+    var disconnectClaude: () async throws -> Void
+    var signOut: () async -> Void
+
+    @State private var showConnect = false
+    @State private var disconnectDialog = false
+    @State private var signOutDialog = false
+    @State private var disconnecting = false
+    @State private var signingOut = false
+    @State private var claudeError: String?
+
+    private var account: AccountStore {
+        AccountStore.shared
+    }
+
     var body: some View {
-        VStack {
-            ZStack {
-                HStack {
-                    Button {
-                        presentationMode.wrappedValue.dismiss()
-                    } label: {
-                        Text("Cancel")
-                            .font(.system(size: 16))
-                            .foregroundStyle(Color(.label))
-                    }
-                    
-                    
-                    Spacer()
-                    
-                    Button(action: save) {
-                        Text("Save")
-                            .font(.system(size: 16))
-                            .foregroundStyle(Color(.label))
-                    }
-                }
-                
-                HStack {
-                    Spacer()
-                    Text("Settings")
-                        .font(.system(size: 16))
-                        .fontWeight(.medium)
-                        .foregroundStyle(Color(.label))
-                    Spacer()
-                }
-            }
-            .padding()
-            
+        VStack(spacing: 0) {
+            header
+
             Form {
-                Section(header: Text("Ollama").font(.headline)) {
-                    
-                    TextField("Ollama server URI", text: $ollamaUri, onCommit: checkServer)
-                        .textContentType(.URL)
-                        .disableAutocorrection(true)
-                        .textFieldStyle(RoundedBorderTextFieldStyle())
-#if !os(macOS)
-                        .padding(.top, 8)
-                        .keyboardType(.URL)
-                        .autocapitalization(.none)
-#endif
-                    
-                    VStack(alignment: .leading) {
-                        Text("System prompt")
-                        TextEditor(text: $systemPrompt)
-                            .font(.system(size: 13))
-                            .cornerRadius(4)
-                            .multilineTextAlignment(.leading)
-                            .frame(minHeight: 100)
-                    }
-                    
-                    Picker(selection: $defaultOllamModel) {
-                        ForEach(ollamaLangugeModels, id:\.self) { model in
-                            Text(model.name).tag(model.name)
-                        }
-                    } label: {
-                        Label {
-                            Text("Default Model")
-                        } icon: {
-                            Image("ollama")
-                                .renderingMode(.template)
-                                .resizable()
-                                .scaledToFit()
-                                .foregroundColor(Color(.label))
-                                .frame(width: 24, height: 24)
-                        }
-                    }
-                    
-                    
-                    TextField("Bearer Token", text: $ollamaBearerToken)
-                        .disableAutocorrection(true)
-                        .textFieldStyle(RoundedBorderTextFieldStyle())
-#if os(iOS)
-                        .autocapitalization(.none)
-#endif
-                    TextField("Ping Interval (seconds)", text: $pingInterval)
-                        .disableAutocorrection(true)
-                        .textFieldStyle(RoundedBorderTextFieldStyle())
-                    
-                    Section(header: Text("APP").font(.headline).padding(.top, 20)) {
-                        
-#if os(iOS)
-                        Toggle(isOn: $vibrations, label: {
-                            Label("Vibrations", systemImage: "water.waves")
-                                .foregroundStyle(Color.label)
-                        })
-#endif
-                    }
-                    
-                    
-                    Picker(selection: $colorScheme) {
-                        ForEach(AppColorScheme.allCases, id:\.self) { scheme in
-                            Text(scheme.toString).tag(scheme.id)
-                        }
-                    } label: {
-                        Label("Appearance", systemImage: "sun.max")
-                            .foregroundStyle(Color.label)
-                    }
-                    
-                    Picker(selection: $voiceIdentifier) {
-                        ForEach(voices, id:\.self.identifier) { voice in
-                            Text(voice.prettyName).tag(voice.identifier)
-                        }
-                    } label: {
-                        Label("Voice", systemImage: "waveform")
-                            .foregroundStyle(Color.label)
-                        
-#if os(macOS)
-                        Text("Download voices by going to Settings > Accessibility > Spoken Content > System Voice > Manage Voices.")
-#else
-                        Text("Download voices by going to Settings > Accessibility > Spoken Content > Voices.")
-#endif
-                        
-                        Button(action: {
-#if os(macOS)
-                            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess?SpeakableItems") {
-                                NSWorkspace.shared.open(url)
-                            }
-#else
-                            let url = URL(string: "App-Prefs:root=General&path=ACCESSIBILITY")
-                            if let url = url, UIApplication.shared.canOpenURL(url) {
-                                UIApplication.shared.open(url, options: [:], completionHandler: nil)
-                            }
-#endif
-                            
-                        }) {
-                            
-                            Text("Open Settings")
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                    }
-                    
-                    
-                    TextField("Initials", text: $appUserInitials)
-                        .disableAutocorrection(true)
-                        .textFieldStyle(RoundedBorderTextFieldStyle())
-#if os(iOS)
-                        .keyboardType(.URL)
-                        .autocapitalization(.none)
-#endif
-                    
-                    Button(action: {deleteConversationsDialog.toggle()}) {
-                        HStack {
-                            Spacer()
-                            
-                            Text("Clear All Data")
-                                .foregroundStyle(Color(.systemRed))
-                                .padding(.vertical, 6)
-                            
-                            Spacer()
-                        }
-                    }
-                }
+                accountSection
+                claudeSection
+                answersSection
+                appSection
+                linksSection
+                signOutSection
             }
             .formStyle(.grouped)
         }
+        .navigationTitle("Settings")
+#if os(iOS)
+        .toolbar(.hidden, for: .navigationBar)
+#endif
         .preferredColorScheme(colorScheme.toiOSFormat)
-        .confirmationDialog("Delete All Conversations?", isPresented: $deleteConversationsDialog) {
-            Button("Delete", role: .destructive) { deleteAll() }
+        .sheet(isPresented: $showConnect, onDismiss: {
+            Task {
+                await AccountStore.shared.refreshClaude(fresh: true)
+            }
+        }) {
+            ClaudeConnectView()
+        }
+        .confirmationDialog("Disconnect Claude?", isPresented: $disconnectDialog, titleVisibility: .visible) {
+            Button("Disconnect", role: .destructive) { disconnect() }
             Button("Cancel", role: .cancel) { }
         } message: {
-            Text("Delete All Conversations?")
+            Text("Akai will not answer until you connect Claude again.")
         }
+        .confirmationDialog("Sign out of Akai?", isPresented: $signOutDialog, titleVisibility: .visible) {
+            Button("Sign Out", role: .destructive) { performSignOut() }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("This device will be removed from your account. Your chats stay on the server.")
+        }
+    }
+
+    private var header: some View {
+        ZStack {
+            HStack {
+                Spacer()
+
+                Button(action: done) {
+                    Text("Done")
+                        .font(.system(size: 16))
+                        .foregroundStyle(Color(.label))
+                }
+            }
+
+            HStack {
+                Spacer()
+                Text("Settings")
+                    .font(.system(size: 16))
+                    .fontWeight(.medium)
+                    .foregroundStyle(Color(.label))
+                Spacer()
+            }
+        }
+        .padding()
+    }
+
+    private var accountSection: some View {
+        Section(header: Text("Account").font(.headline)) {
+            HStack(spacing: 12) {
+                Image(systemName: "person.crop.circle.fill")
+                    .font(.system(size: 34))
+                    .foregroundStyle(Color(.systemGray))
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(account.displayName.isEmpty ? String(localized: "Akai account") : account.displayName)
+                        .font(.headline)
+                        .foregroundStyle(Color(.label))
+
+                    if let email = account.email, !email.isEmpty {
+                        Text(email)
+                            .font(.subheadline)
+                            .foregroundStyle(Color(.systemGray))
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private var claudeSection: some View {
+        Section(header: Text("Claude").font(.headline)) {
+            claudeStatus
+
+            if let claude = account.claude {
+                if claude.connected {
+                    Button(action: openConnect) {
+                        Label("Reconnect Claude", systemImage: "arrow.clockwise")
+                    }
+
+                    Button(role: .destructive, action: { disconnectDialog = true }) {
+                        HStack {
+                            Label("Disconnect Claude", systemImage: "xmark.circle")
+                            Spacer()
+                            if disconnecting {
+                                ProgressView()
+                                    .controlSize(.small)
+                            }
+                        }
+                    }
+                    .disabled(disconnecting)
+                } else {
+                    Button(action: openConnect) {
+                        Label("Connect Claude", systemImage: "link")
+                    }
+                }
+            }
+
+            if let claudeError {
+                Text(claudeError)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Color(.systemRed))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var claudeStatus: some View {
+        if let claude = account.claude {
+            if claude.connected {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 20))
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let email = claude.email, !email.isEmpty {
+                            Text("Connected as \(email)")
+                                .foregroundStyle(Color(.label))
+                        } else {
+                            Text("Connected")
+                                .foregroundStyle(Color(.label))
+                        }
+
+                        if let plan = claude.plan, !plan.isEmpty {
+                            Text(Self.planTitle(plan))
+                                .font(.system(size: 13))
+                                .foregroundStyle(Color(.systemGray))
+                        }
+
+                        if let banner = claude.banner, !banner.title.isEmpty {
+                            Text(banner.title)
+                                .font(.system(size: 13))
+                                .foregroundStyle(Color(.systemRed))
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+            } else {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 18))
+                        .foregroundStyle(Color(.systemRed))
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Self.bannerTitle(claude))
+                            .foregroundStyle(Color(.label))
+
+                        if let text = claude.banner?.text, !text.isEmpty {
+                            Text(text)
+                                .font(.system(size: 13))
+                                .foregroundStyle(Color(.systemGray))
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        } else {
+            HStack(spacing: 10) {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Checking Claude…")
+                    .foregroundStyle(Color(.systemGray))
+            }
+        }
+    }
+
+    private var answersSection: some View {
+        Section {
+            Picker(selection: levelBinding) {
+                ForEach(account.levels) { level in
+                    Text(level.title).tag(level.id)
+                }
+            } label: {
+                Label("Model", systemImage: "brain")
+                    .foregroundStyle(Color(.label))
+            }
+        } header: {
+            Text("Answers").font(.headline)
+        } footer: {
+            if let until = blockedUntil {
+                Text("Fable is unavailable until \(until.formatted(date: .omitted, time: .shortened)) — answers come from Opus")
+                    .font(.footnote)
+            }
+        }
+    }
+
+    private var appSection: some View {
+        Section(header: Text("App").font(.headline)) {
+            Picker(selection: $colorScheme) {
+                ForEach(AppColorScheme.allCases) { scheme in
+                    Self.schemeTitle(scheme).tag(scheme)
+                }
+            } label: {
+                Label("Appearance", systemImage: "sun.max")
+                    .foregroundStyle(Color(.label))
+            }
+
+#if os(iOS)
+            Toggle(isOn: $vibrations) {
+                Label("Vibrations", systemImage: "water.waves")
+                    .foregroundStyle(Color(.label))
+            }
+#endif
+
+            VStack(alignment: .leading, spacing: 8) {
+                Picker(selection: $voiceIdentifier) {
+                    ForEach(voices, id: \.self.identifier) { voice in
+                        Text(voice.prettyName).tag(voice.identifier)
+                    }
+                } label: {
+                    Label("Voice", systemImage: "waveform")
+                        .foregroundStyle(Color(.label))
+                }
+
+                Group {
+#if os(macOS)
+                    Text("Download voices by going to Settings > Accessibility > Spoken Content > System Voice > Manage Voices.")
+#else
+                    Text("Download voices by going to Settings > Accessibility > Spoken Content > Voices.")
+#endif
+                }
+                .font(.system(size: 13))
+                .foregroundStyle(Color(.systemGray))
+                .fixedSize(horizontal: false, vertical: true)
+
+                Button(action: openVoiceSettings) {
+                    Text("Open Settings")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.accentColor)
+                }
+                .buttonStyle(PlainButtonStyle())
+            }
+        }
+    }
+
+    private var linksSection: some View {
+        Section {
+            NavigationLink {
+                DevicesView()
+            } label: {
+                Label("Devices", systemImage: "laptopcomputer.and.iphone")
+                    .foregroundStyle(Color(.label))
+            }
+
+            NavigationLink {
+                LicencesView()
+            } label: {
+                Label("Licences", systemImage: "doc.text")
+                    .foregroundStyle(Color(.label))
+            }
+        }
+    }
+
+    private var signOutSection: some View {
+        Section {
+            Button(action: { signOutDialog.toggle() }) {
+                HStack {
+                    Spacer()
+
+                    if signingOut {
+                        ProgressView()
+                            .controlSize(.small)
+                            .padding(.vertical, 6)
+                    } else {
+                        Text("Sign Out")
+                            .foregroundStyle(Color(.systemRed))
+                            .padding(.vertical, 6)
+                    }
+
+                    Spacer()
+                }
+            }
+            .disabled(signingOut)
+        }
+    }
+
+    private var levelBinding: Binding<String> {
+        Binding(
+            get: { AccountStore.shared.level },
+            set: { AccountStore.shared.selectLevel($0) }
+        )
+    }
+
+    private var blockedUntil: Date? {
+        guard account.levels.contains(where: { account.isBlocked($0) }) else { return nil }
+        return account.fableBlockedUntil
+    }
+
+    private func openConnect() {
+        Haptics.shared.mediumTap()
+        claudeError = nil
+        showConnect = true
+    }
+
+    private func disconnect() {
+        Haptics.shared.mediumTap()
+        disconnecting = true
+        claudeError = nil
+        Task {
+            do {
+                try await disconnectClaude()
+            } catch {
+                AccountStore.shared.handle(error)
+                claudeError = error.localizedDescription
+            }
+            disconnecting = false
+        }
+    }
+
+    private func performSignOut() {
+        Haptics.shared.mediumTap()
+        signingOut = true
+        Task {
+            await signOut()
+            signingOut = false
+        }
+    }
+
+    private func openVoiceSettings() {
+#if os(macOS)
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess?SpeakableItems") {
+            NSWorkspace.shared.open(url)
+        }
+#else
+        let url = URL(string: "App-Prefs:root=General&path=ACCESSIBILITY")
+        if let url = url, UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        }
+#endif
+    }
+
+    private static func schemeTitle(_ scheme: AppColorScheme) -> Text {
+        switch scheme {
+        case .system:
+            return Text("System")
+        case .light:
+            return Text("Light")
+        case .dark:
+            return Text("Dark")
+        }
+    }
+
+    private static func planTitle(_ plan: String) -> String {
+        String(plan.prefix(1)).uppercased() + String(plan.dropFirst())
+    }
+
+    private static func bannerTitle(_ claude: HubClaudeStatus) -> String {
+        if let title = claude.banner?.title, !title.isEmpty {
+            return title
+        }
+        return String(localized: "Claude is not connected")
     }
 }
 
 #Preview {
-    SettingsView(
-        ollamaUri: .constant(""),
-        systemPrompt: .constant("You are an intelligent assistant solving complex problems. You are an intelligent assistant solving complex problems. You are an intelligent assistant solving complex problems."),
-        vibrations: .constant(true),
-        colorScheme: .constant(.light),
-        defaultOllamModel: .constant("llama2"),
-        ollamaBearerToken: .constant("x"),
-        appUserInitials: .constant("AM"),
-        pingInterval: .constant("5"),
-        voiceIdentifier: .constant("sample"),
-        save: {},
-        checkServer: {},
-        deleteAll: {},
-        ollamaLangugeModels: LanguageModelSD.sample,
-        voices: []
-    )
+    NavigationStack {
+        SettingsView(
+            vibrations: .constant(true),
+            colorScheme: .constant(.system),
+            voiceIdentifier: .constant("sample"),
+            voices: [],
+            done: {},
+            disconnectClaude: {},
+            signOut: {}
+        )
+    }
 }
-

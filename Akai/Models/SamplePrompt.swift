@@ -3,6 +3,7 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 11/02/2024.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
 import Foundation
@@ -33,17 +34,16 @@ struct SamplePrompts: Identifiable, Hashable {
 // MARK: - Sample Data
 extension SamplePrompts {
     static let samples: [SamplePrompts] = [
-        .init(prompt: "Give me phrases to learn in a new language", type: .action),
-        .init(prompt: "Act like Mowgli from The Jungle Book and answer questions", type: .action),
-        .init(prompt: "How to center div in HTML?", type: .question),
-        .init(prompt: "What's unique about Go programming language?", type: .question),
-        .init(prompt: "Give 10 gift ideas for best friend", type: .action),
-        .init(prompt: "Write a text message asking a friend to be my plus-one at a wedding", type: .action),
-        .init(prompt: "Explain supercomputers like I'm five years old", type: .action),
-        .init(prompt: "How to do personal taxes in USA?", type: .question),
-        .init(prompt: "What are the largest cities in USA in population? Give a table", type: .question),
-        .init(prompt: "Give me ideas about New Years resolutions", type: .action),
-        .init(prompt: "What is bubble sort? Write example in python", type: .question)
+        .init(prompt: String(localized: "Summarise this document in five bullet points"), type: .action),
+        .init(prompt: String(localized: "Help me write a polite reply to a difficult email"), type: .action),
+        .init(prompt: String(localized: "Plan a three-day trip to Lisbon"), type: .action),
+        .init(prompt: String(localized: "Explain how a mortgage works, simply"), type: .question),
+        .init(prompt: String(localized: "What should I cook tonight with what is in my fridge?"), type: .question),
+        .init(prompt: String(localized: "Give me ten gift ideas for a friend who loves books"), type: .action),
+        .init(prompt: String(localized: "Translate my message into natural English"), type: .action),
+        .init(prompt: String(localized: "Make a weekly workout plan for a beginner"), type: .action),
+        .init(prompt: String(localized: "Why is the sky blue? Explain like I am five"), type: .question),
+        .init(prompt: String(localized: "Check my text for mistakes and make it clearer"), type: .action),
     ]
     
     static var shuffled: [SamplePrompts] {

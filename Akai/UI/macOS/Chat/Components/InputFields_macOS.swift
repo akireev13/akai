@@ -3,76 +3,63 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 10/02/2024.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
 #if os(macOS) || os(visionOS)
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct InputFieldsView: View {
     @Binding var message: String
-    var conversationState: ConversationState
-    var onStopGenerateTap: @MainActor () -> Void
-    var selectedModel: LanguageModelSD?
-    var onSendMessageTap: @MainActor (_ prompt: String, _ model: LanguageModelSD, _ image: Image?, _ trimmingMessageId: String?) -> ()
-    @Binding var editMessage: MessageSD?
+    var conversationStore: ConversationStore
+    @Binding var editMessage: ChatMessage?
     @State var isRecording = false
-    
-    @State private var selectedImage: Image?
+
     @State private var fileDropActive: Bool = false
     @State private var fileSelectingActive: Bool = false
     @FocusState private var isFocusedInput: Bool
-    
+
+    private var canSend: Bool {
+        !conversationStore.draftIsUploading &&
+        (!message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || conversationStore.draft.contains(where: { $0.file != nil }))
+    }
+
     @MainActor private func sendMessage() {
-        guard let selectedModel = selectedModel else { return }
-        
-        onSendMessageTap(
-            message,
-            selectedModel,
-            selectedImage,
-            editMessage?.id.uuidString
-        )
+        guard canSend, conversationStore.send(text: message, editing: editMessage) else { return }
         withAnimation {
             isRecording = false
-            isFocusedInput = false
             editMessage = nil
-            selectedImage = nil
             message = ""
         }
+        isFocusedInput = true
     }
-    
-    private func updateSelectedImage(_ image: Image) {
-        selectedImage = image
-    }
-    
+
 #if os(macOS)
     var hotkeys: [HotkeyCombination] {
         [
             HotkeyCombination(keyBase: [.command], key: .kVK_ANSI_V) {
-                if let nsImage = Clipboard.shared.getImage() {
-                    let image = Image(nsImage: nsImage)
-                    updateSelectedImage(image)
+                let items = AttachmentLoader.pasteboardItems()
+                if !items.isEmpty {
+                    conversationStore.addAttachments(items)
                 }
             }
         ]
     }
 #endif
-    
+
     var body: some View {
-        HStack(spacing: 20) {
-            if let image = selectedImage {
-                RemovableImage(
-                    image: image,
-                    onClick: {selectedImage = nil},
-                    height: 70
-                )
-                .padding(5)
+        VStack(alignment: .leading, spacing: 8) {
+            if !conversationStore.draft.isEmpty {
+                AttachmentTrayView(items: conversationStore.draft, onRemove: conversationStore.removeAttachment)
+                    .padding(.top, 8)
             }
-            
+
             ZStack(alignment: .trailing) {
                 TextField("Message", text: $message.animation(.easeOut(duration: 0.3)), axis: .vertical)
                     .focused($isFocusedInput)
                     .font(.system(size: 14))
-                    .frame(maxWidth:.infinity, minHeight: 40)
+                    .frame(maxWidth: .infinity, minHeight: 40)
                     .clipped()
                     .textFieldStyle(.plain)
 #if os(macOS)
@@ -84,52 +71,49 @@ struct InputFieldsView: View {
                         }
                     }
 #endif
-                /// TextField bypasses drop area
                     .allowsHitTesting(!fileDropActive)
 #if os(macOS)
                     .addCustomHotkeys(hotkeys)
 #endif
-                    .padding(.trailing, 80)
-                
-                
+                    .padding(.trailing, 100)
+
                 HStack {
                     RecordingView(isRecording: $isRecording.animation()) { transcription in
                         withAnimation(.easeIn(duration: 0.3)) {
                             self.message = transcription
                         }
                     }
-                    
-                    SimpleFloatingButton(systemImage: "photo.fill", onClick: { fileSelectingActive.toggle() })
-                        .showIf(selectedModel?.supportsImages ?? false)
+
+                    SimpleFloatingButton(systemImage: "paperclip", onClick: { fileSelectingActive.toggle() })
+                        .help(Text("Attach Files"))
                         .fileImporter(isPresented: $fileSelectingActive,
-                                      allowedContentTypes: [.png, .jpeg, .tiff],
+                                      allowedContentTypes: [.item],
+                                      allowsMultipleSelection: true,
                                       onCompletion: { result in
-                            switch result {
-                            case .success(let url):
-                                guard url.startAccessingSecurityScopedResource() else { return }
-                                if let imageData = try? Data(contentsOf: url) {
-                                    selectedImage = Image(data: imageData)
+                            if case .success(let urls) = result {
+                                for url in urls {
+                                    conversationStore.addAttachment(fileURL: url)
                                 }
-                                url.stopAccessingSecurityScopedResource()
-                            case .failure(let error):
-                                print(error)
                             }
                         })
-                    
-                    
+
                     Group {
-                        switch conversationState {
+                        switch conversationStore.conversationState {
                         case .loading:
-                            SimpleFloatingButton(systemImage: "square.fill", onClick: onStopGenerateTap)
+                            SimpleFloatingButton(systemImage: "square.fill", onClick: conversationStore.stopGenerate)
+                                .help(Text("Stop"))
                         default:
-                            SimpleFloatingButton(systemImage: "paperplane.fill", onClick: { Task { sendMessage() } })
-                                .showIf(!message.isEmpty)
+                            if conversationStore.draftIsUploading {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else {
+                                SimpleFloatingButton(systemImage: "paperplane.fill", onClick: { Task { sendMessage() } })
+                                    .showIf(canSend)
+                            }
                         }
                     }
-                    
                 }
             }
-            
         }
         .transition(.slide)
         .padding(.horizontal)
@@ -146,32 +130,22 @@ struct InputFieldsView: View {
             }
         }
         .animation(.default, value: fileDropActive)
-        .onDrop(of: [.image], isTargeted: $fileDropActive.animation(), perform: { providers in
-            guard let provider = providers.first else { return false }
-            _ = provider.loadDataRepresentation(for: .image) { data, error in
-                if error == nil, let data {
-                    selectedImage = Image(data: data)
-                }
+        .onDrop(of: [.fileURL, .image], isTargeted: $fileDropActive.animation(), perform: { providers in
+            Task {
+                let items = await AttachmentLoader.load(providers: providers)
+                conversationStore.addAttachments(items)
             }
-            
             return true
         })
         .contentShape(Rectangle())
         .onTapGesture {
-            // allow focusing text area on greater tap area
             isFocusedInput = true
         }
+        .onChange(of: editMessage) { _, newMessage in
+            if newMessage != nil {
+                isFocusedInput = true
+            }
+        }
     }
-}
-
-#Preview {
-    @State var message = ""
-    return InputFieldsView(
-        message: $message,
-        conversationState: .completed,
-        onStopGenerateTap: {},
-        onSendMessageTap: {_, _, _, _  in},
-        editMessage: .constant(nil)
-    )
 }
 #endif
