@@ -987,7 +987,7 @@ def prompt_cards():
         "16 below the text; compact ConduitButton: 44 pill, 16 side padding, 16 w600, buttonPrimary / buttonPrimaryText, prominent glass on iOS 26",
         [S(UAV, ".padding(.top, 12)"), S(UAV, ".padding(.horizontal, 16)", n=1, after="Text(actionTitle)"), S(UAV, ".scaledFrame(height: Metrics.control)"),
          S(UAV, ".modifier(ProminentCapsule())"), S(UAV, "content.glassEffect(.regular.tint(Palette.primary).interactive(), in: Capsule())")],
-        "12 + the stack's 4 = 16 below the text; type(44) capsule, 16 side padding, type(16) semibold `onPrimary`; `primary`-tinted glass on iOS 26, solid `primary` before")
+        "12 + the stack's 4 = 16 below the text; type(44) capsule, 16 side padding, type(16) semibold `onPrimary`; `primary`-tinted glass on iOS 26, solid `primary` before and on the Mac")
     row("Placement", [C(MCI, "padding: const EdgeInsets.only(bottom: Spacing.xs),", n=1, after="if (widget.attachedOverlay != null)")],
         "inside the composer column, 4 above the shell",
         [S(IOS, "VStack(spacing: 8) {", n=1, after=".safeAreaInset(edge: .bottom, spacing: 0) {"), S(IOS, ".padding(.bottom, -4)", n=2), S(UAV, ".padding(.horizontal, 16)", n=2, after=banner)],

@@ -113,11 +113,15 @@ struct ClaudeBannerView: View {
 
 struct ProminentCapsule: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 26, macOS 26, *) {
+#if os(iOS)
+        if #available(iOS 26, *) {
             content.glassEffect(.regular.tint(Palette.primary).interactive(), in: Capsule())
         } else {
             content.background(Palette.primary, in: Capsule())
         }
+#else
+        content.background(Palette.primary, in: Capsule())
+#endif
     }
 }
 
