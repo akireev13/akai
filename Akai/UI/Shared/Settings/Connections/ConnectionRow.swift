@@ -39,18 +39,25 @@ struct ConnectionRow: View {
     }
 
     private func confirmToggle(_ confirm: HubConnection.Confirm, _ onConfirm: @escaping (HubConnection.Confirm) -> Void) -> some View {
-        Toggle(isOn: Binding(get: { confirm == .ask }, set: { onConfirm($0 ? .ask : .never) })) {
+        HStack(spacing: 8) {
             Text("Ask for confirmation")
                 .appFont(size: ConnectionsLook.smallSize)
                 .foregroundStyle(Palette.text)
-        }
-        .toggleStyle(.switch)
-        .tint(Palette.success)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(true)
+
+            Toggle(isOn: Binding(get: { confirm == .ask }, set: { onConfirm($0 ? .ask : .never) })) {
+                Text("Ask for confirmation")
+            }
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .tint(Palette.success)
 #if os(macOS)
-        .controlSize(.small)
+            .controlSize(.small)
 #endif
-        .disabled(saving || busy)
-        .accessibilityHint(Text("When off, Claude makes changes in this service without asking"))
+            .disabled(saving || busy)
+            .accessibilityHint(Text("When off, Claude makes changes in this service without asking"))
+        }
         .padding(.leading, ConnectionsLook.rowInset + ConnectionsLook.glyphBox + ConnectionsLook.glyphGap)
         .padding(.trailing, ConnectionsLook.rowInset)
         .padding(.bottom, ConnectionsLook.rowVertical + 2)
