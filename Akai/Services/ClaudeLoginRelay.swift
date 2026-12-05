@@ -8,6 +8,13 @@ final class ClaudeLoginRelay: @unchecked Sendable {
         let inbound: NWConnection
         let outbound: NWConnection
         var closed = false
+        var inboundDone = false
+        var outboundDone = false
+        var target: String?
+        var established = false
+        var answered = false
+        var head = Data()
+        var skip = 0
 
         init(inbound: NWConnection, outbound: NWConnection) {
             self.inbound = inbound
@@ -106,45 +113,128 @@ final class ClaudeLoginRelay: @unchecked Sendable {
             }
         }
         outbound.stateUpdateHandler = { [weak self] state in
+            guard let self else { return }
             switch state {
-            case .ready:
-                self?.failure = nil
             case .waiting(let error), .failed(let error):
-                self?.failure = error.debugDescription
-                self?.close(pair)
+                self.failure = error.debugDescription + self.suffix(pair)
+                self.close(pair)
             case .cancelled:
-                self?.close(pair)
+                self.close(pair)
             default:
                 break
             }
         }
         inbound.start(queue: queue)
         outbound.start(queue: queue)
-        pipe(from: inbound, to: outbound, pair: pair)
-        pipe(from: outbound, to: inbound, pair: pair)
+        pipe(from: inbound, to: outbound, pair: pair, upstream: false)
+        pipe(from: outbound, to: inbound, pair: pair, upstream: true)
     }
 
-    private func pipe(from source: NWConnection, to target: NWConnection, pair: Pair) {
+    private func pipe(from source: NWConnection, to target: NWConnection, pair: Pair, upstream: Bool) {
         source.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete, error in
             guard let self, !pair.closed else { return }
-            let finished = isComplete || error != nil
+            if let error {
+                if upstream, !pair.established {
+                    self.failure = error.debugDescription + self.suffix(pair)
+                }
+                self.close(pair)
+                return
+            }
             guard let data, !data.isEmpty else {
-                if finished {
-                    self.close(pair)
+                if isComplete {
+                    self.finish(pair, upstream: upstream)
                 } else {
-                    self.pipe(from: source, to: target, pair: pair)
+                    self.pipe(from: source, to: target, pair: pair, upstream: upstream)
                 }
                 return
             }
-            target.send(content: data, completion: .contentProcessed { [weak self] sendError in
-                guard let self else { return }
-                if finished || sendError != nil {
-                    self.close(pair)
+            if !pair.established {
+                if upstream {
+                    self.inspectResponse(data, pair: pair)
                 } else {
-                    self.pipe(from: source, to: target, pair: pair)
+                    self.inspectRequest(data, pair: pair)
+                }
+            }
+            target.send(content: data, completion: .contentProcessed { [weak self] sendError in
+                guard let self, !pair.closed else { return }
+                if sendError != nil {
+                    self.close(pair)
+                } else if isComplete {
+                    self.finish(pair, upstream: upstream)
+                } else {
+                    self.pipe(from: source, to: target, pair: pair, upstream: upstream)
                 }
             })
         }
+    }
+
+    private func finish(_ pair: Pair, upstream: Bool) {
+        if upstream {
+            pair.outboundDone = true
+            if !pair.established {
+                failure = (pair.answered ? "closed the connection after refusing" : "closed the connection without answering") + suffix(pair)
+            }
+        } else {
+            pair.inboundDone = true
+        }
+        if pair.inboundDone && pair.outboundDone {
+            close(pair)
+            return
+        }
+        let target = upstream ? pair.inbound : pair.outbound
+        target.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in })
+        queue.asyncAfter(deadline: .now() + 30) { [weak self] in
+            self?.close(pair)
+        }
+    }
+
+    private func inspectRequest(_ data: Data, pair: Pair) {
+        guard let end = data.range(of: Data("\r\n".utf8)),
+              let line = String(data: data[data.startIndex..<end.lowerBound], encoding: .ascii) else { return }
+        let parts = line.split(separator: " ")
+        guard parts.count == 3, parts[2].hasPrefix("HTTP/") else { return }
+        if parts[0] == "CONNECT" {
+            pair.target = String(parts[1].prefix(120))
+        } else {
+            failure = "the web view sent \(parts[0].prefix(16)) instead of CONNECT"
+        }
+    }
+
+    private func inspectResponse(_ data: Data, pair: Pair) {
+        pair.head.append(data)
+        while !pair.established {
+            if pair.skip > 0 {
+                let count = min(pair.skip, pair.head.count)
+                pair.head.removeFirst(count)
+                pair.skip -= count
+                if pair.skip > 0 { return }
+            }
+            guard let end = pair.head.range(of: Data("\r\n\r\n".utf8)) else {
+                if pair.head.count > 8192 {
+                    pair.established = true
+                    pair.head = Data()
+                }
+                return
+            }
+            let text = String(decoding: pair.head[pair.head.startIndex..<end.lowerBound], as: UTF8.self)
+            pair.head.removeSubrange(pair.head.startIndex..<end.upperBound)
+            pair.answered = true
+            let lines = text.components(separatedBy: "\r\n")
+            let status = lines.first ?? ""
+            let code = status.split(separator: " ").dropFirst().first.flatMap { Int($0) } ?? 0
+            if (200..<300).contains(code) {
+                pair.established = true
+                pair.head = Data()
+                return
+            }
+            failure = String(status.prefix(80)) + suffix(pair)
+            let length = lines.dropFirst().first { $0.lowercased().hasPrefix("content-length:") }
+            pair.skip = length.flatMap { Int($0.split(separator: ":").last?.trimmingCharacters(in: .whitespaces) ?? "") } ?? 0
+        }
+    }
+
+    private func suffix(_ pair: Pair) -> String {
+        pair.target.map { " (\($0))" } ?? ""
     }
 
     private func close(_ pair: Pair) {

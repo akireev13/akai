@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ClaudeConnectView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @State private var reconnect: HubReconnect?
     @State private var loading = true
     @State private var submitting = false
@@ -219,11 +220,12 @@ struct ClaudeConnectView: View {
             .disabled(submitting)
         }
         .padding()
-        .background(Color(.systemRed).opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(colorScheme == .dark ? Color(hex: "3A1D1F") : Color(hex: "FDECEC"), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color(.systemRed).opacity(0.2), lineWidth: 1)
+                .stroke(Color(.systemRed).opacity(0.4), lineWidth: 1)
         }
+        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
         .padding()
     }
 
