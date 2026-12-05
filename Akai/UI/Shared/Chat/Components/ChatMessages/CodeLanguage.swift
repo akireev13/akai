@@ -159,14 +159,12 @@ enum CodeLanguage {
         if trimmed != key {
             return trimmed
         }
-        return key
-            .replacingOccurrences(of: "_", with: " ")
-            .split(separator: " ", omittingEmptySubsequences: true)
-            .map { word in
-                word.split(separator: "-", omittingEmptySubsequences: false)
-                    .map { $0.prefix(1).uppercased() + $0.dropFirst() }
-                    .joined(separator: "-")
-            }
-            .joined(separator: " ")
+        var result = ""
+        var wordStart = true
+        for character in key.replacingOccurrences(of: "_", with: " ") {
+            result += wordStart && ("a"..."z").contains(character) ? character.uppercased() : String(character)
+            wordStart = character.isWhitespace || "-./+".contains(character)
+        }
+        return result
     }
 }

@@ -453,6 +453,16 @@
         }
       }
     },
+    "Collapsed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свёрнуто"
+          }
+        }
+      }
+    },
     "Connect": {
       "localizations": {
         "ru": {
@@ -909,6 +919,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Все устройства, на которых выполнен вход. Удалите те, которыми больше не пользуетесь."
+          }
+        }
+      }
+    },
+    "Expanded": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Развёрнуто"
           }
         }
       }

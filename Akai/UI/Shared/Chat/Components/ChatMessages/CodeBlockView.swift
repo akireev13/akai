@@ -36,14 +36,14 @@ struct CodeBlockView: View {
                         }
                     }
                 }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: copied ? "checkmark" : "square.on.square")
-                            .appFont(size: Metrics.type(14))
-                            .contentTransition(.symbolEffect(.replace))
+                    HStack(spacing: 6) {
                         if copied {
                             Text("Copied")
                                 .appFont(size: Metrics.type(13))
                         }
+                        Image(systemName: copied ? "checkmark" : "square.on.square")
+                            .appFont(size: Metrics.type(14))
+                            .contentTransition(.symbolEffect(.replace))
                     }
                     .foregroundStyle(Palette.secondaryText)
                     .padding(.horizontal, 12)

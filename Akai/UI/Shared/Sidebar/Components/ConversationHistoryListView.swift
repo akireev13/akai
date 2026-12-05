@@ -130,11 +130,6 @@ struct ConversationHistoryList: View {
                     .foregroundStyle(Palette.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                if conversation.pinned {
-                    Image(systemName: "pin.fill")
-                        .appFont(size: Metrics.type(14))
-                        .foregroundStyle(Palette.secondaryText)
-                }
                 Text(verbatim: RecencyStamp.text(conversation.updatedAt))
                     .appFont(size: Metrics.type(15))
                     .monospacedDigit()
@@ -185,7 +180,7 @@ struct SidebarSectionHeader: View {
 
     var body: some View {
         Button(action: {
-            Haptics.shared.lightTap()
+            Haptics.shared.selection()
             withAnimation(.easeOut(duration: 0.2)) {
                 expanded.toggle()
             }
@@ -208,7 +203,7 @@ struct SidebarSectionHeader: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(.isHeader)
-        .accessibilityValue(Text(expanded ? "Expanded" : "Collapsed"))
+        .accessibilityValue(expanded ? Text("Expanded") : Text("Collapsed"))
     }
 }
 

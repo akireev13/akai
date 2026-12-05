@@ -127,6 +127,7 @@ struct ChatView: View {
             onVoice: voiceAction,
             expandable: !message.isEmpty,
             showsMic: message.isEmpty && !isRecording,
+            recording: isRecording,
             field: {
                 TextField("", text: $message, prompt: ComposerPrompt.text, axis: .vertical)
                     .focused($isFocusedInput)

@@ -9,6 +9,7 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
     var onVoice: (() -> Void)?
     var expandable: Bool
     var showsMic: Bool
+    var recording: Bool
     private let field: Field
     private let attach: Attach
     private let mic: Mic
@@ -21,6 +22,7 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
         onVoice: (() -> Void)? = nil,
         expandable: Bool = true,
         showsMic: Bool = true,
+        recording: Bool = false,
         @ViewBuilder field: () -> Field,
         @ViewBuilder attach: () -> Attach,
         @ViewBuilder mic: () -> Mic
@@ -32,6 +34,7 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
         self.onVoice = onVoice
         self.expandable = expandable
         self.showsMic = showsMic
+        self.recording = recording
         self.field = field()
         self.attach = attach()
         self.mic = mic()
@@ -50,7 +53,7 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
             ComposerLayout(control: control, expandable: expandable) {
                 attach
                 field
-                if showsMic {
+                if showsMic && conversationStore.conversationState != .loading {
                     mic
                 }
                 sendButton
@@ -69,6 +72,9 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
             .buttonStyle(PrimaryDiscStyle())
             .help(Text("Stop"))
             .accessibilityLabel(Text("Stop"))
+        } else if recording {
+            Color.clear
+                .scaledFrame(width: Metrics.control, height: Metrics.control)
         } else if conversationStore.draftIsUploading {
             ProgressView()
                 .controlSize(.small)
@@ -185,8 +191,6 @@ struct PrimaryDisc: View {
                 .overlay(Circle().fill(Palette.background.opacity(pressed ? 0.2 : 0)))
         } else if #available(iOS 26, macOS 26, *) {
             Color.clear.glassEffect(.regular, in: Circle())
-        } else {
-            Circle().fill(Palette.containerHighest.opacity(0.95))
         }
     }
 }

@@ -93,6 +93,7 @@ struct ChatMessageView: View {
             .opacity(mouseHover ? 1 : 0.0001)
 #endif
         }
+        .padding(.top, attachments.isEmpty ? 4 : 0)
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
 

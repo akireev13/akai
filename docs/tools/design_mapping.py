@@ -58,6 +58,7 @@ CAB = "lib/shared/widgets/chat_action_button.dart"
 GLASS = "lib/shared/utils/adaptive_glass.dart"
 CP = "lib/features/chat/views/chat_page.dart"
 FADE = "lib/shared/widgets/chrome_gradient_fade.dart"
+HAP = "Akai/Services/HapticsService.swift"
 TB = "lib/shared/widgets/adaptive_toolbar_components.dart"
 CC = "lib/shared/widgets/conduit_components.dart"
 SFS = "lib/shared/widgets/platform_ui/src/sf_symbols.dart"
@@ -365,9 +366,8 @@ def composer():
         "mic glyph right-aligned in its 44 box with a 6 pt end inset, no gap before the send disc; mic hidden while there is text, while dictating and during a reply",
         [S(COMP, "subviews[2].place(at: CGPoint(x: bounds.maxX - control * 2, y: rowY), proposal: square)"), S(COMP, "send.place(at: CGPoint(x: bounds.maxX - control, y: rowY), proposal: square)"),
          S(COMP, ".frame(maxWidth: .infinity, alignment: trailingInset == nil ? .center : .trailing)"), S(REC, 'ComposerIcon(systemImage: "mic", trailingInset: 6)'),
-         S(IOS, "showsMic: message.isEmpty && !isRecording,"), S(MIN, "showsMic: message.isEmpty && !isRecording,")],
-        "mic glyph right-aligned in its 44 box with a 6 pt end inset, no gap before the send disc; mic hidden while there is text or dictation runs",
-        FINDING + "The mic stays during a reply, where Conduit hides it.")
+         S(IOS, "showsMic: message.isEmpty && !isRecording,"), S(MIN, "showsMic: message.isEmpty && !isRecording,"), S(COMP, "if showsMic && conversationStore.conversationState != .loading {")],
+        "mic glyph right-aligned in its 44 box with a 6 pt end inset, no gap before the send disc; mic hidden while there is text, while dictating and during a reply")
     row("Expanded layout", [C(MCI, "padding: const EdgeInsets.fromLTRB(", n=1, after=expanded), C(MCI, "horizontal: Spacing.sm,", n=1, after=expanded),
                             C(MCI, "vertical: Spacing.xs,", n=1, after=expanded)],
         "field padding 8 on all sides, text padding 8 h / 4 v: text 12 from the top, 16 from the shell edge, 12 above the control row",
@@ -416,17 +416,19 @@ def primary_disc():
     row("Enabled glyph", C(EXT, "Color get buttonPrimaryText => _onSurfaceColor(variant.primary);"), "buttonPrimaryText (white / black)",
         S(COMP, ".foregroundStyle(enabled ? Palette.onPrimary : Palette.text.opacity(0.38))"), "`onPrimary`")
     row("Disabled fill", [C(CPB, "context.conduitTheme.textPrimary.withValues(alpha: 0.1);"), C(MCI, "widget.enabled && !_isRecording && !isGenerating;")],
-        "textPrimary 10%: a Send or voice disc that can't act (Send with sending off, voice while dictating or during a reply)",
-        None, "— (a reply shows Stop; voice stays enabled while dictating into an empty draft)",
-        FINDING + "AK.AI never shows this disc: with an empty draft its voice button stays enabled while dictating.")
+        "textPrimary 10%: a Send or voice disc that can't act (Send with sending off; voice during another person's reply in a shared chat)",
+        None, "— (no shared chats; a reply shows Stop)")
+    row("While dictating", [C(MCI, "if (_isRecording || _isTranscribing || _isRecoveringRecording) {"), C(MCI, "return SizedBox.square(dimension: buttonSize);", n=1, after="if (_isRecording || _isTranscribing || _isRecoveringRecording) {")],
+        "the primary slot stays empty (a 44 square) while dictation records or transcribes",
+        [S(COMP, "} else if recording {"), S(COMP, "Color.clear", n=1, after="} else if recording {")], "empty 44 square while dictation records")
     row("Disabled glyph", [C(MCI, "alpha: Alpha.disabled,", n=1, after="iosSymbol: hasUploadsInProgress ? null : 'arrow.up',"), C(EXT, "static const double disabled = 0.38;")],
         "textPrimary 38%", S(COMP, ".foregroundStyle(enabled ? Palette.onPrimary : Palette.text.opacity(0.38))"), "`text` 38%")
     row("Empty draft, no voice", [C(MCI, "key: const ValueKey('primary-btn-send-muted'),"), C(MCI, "isProminent: false,", n=1, after="key: const ValueKey('primary-btn-send-muted'),"),
                                   C(MCI, ": AdaptiveButtonStyle.plain)"), C(MCI, ": AdaptiveButtonStyle.glass);"), C(MCI, "color ?? theme.surfaceContainerHighest.withValues(alpha: 0.95);")],
         "muted arrow.up at 38% on a non-prominent button: glass on iOS 26, plain (no disc) before",
-        [S(COMP, 'PrimaryDisc(systemImage: "arrow.up", enabled: canSend)'), S(COMP, "Color.clear.glassEffect(.regular, in: Circle())"), S(COMP, "Circle().fill(Palette.containerHighest.opacity(0.95))")],
-        "arrow.up at 38% on glass on iOS/macOS 26, on a `containerHighest` 95% disc before",
-        FINDING + "Before iOS 26 AK.AI draws a disc where Conduit's muted button is plain; Conduit's `surfaceContainerHighest` 95% is the Android background (`androidShowBackground`).")
+        [S(COMP, 'PrimaryDisc(systemImage: "arrow.up", enabled: canSend)'), S(COMP, "Color.clear.glassEffect(.regular, in: Circle())")],
+        "arrow.up at 38% on glass on iOS/macOS 26, plain (no disc) before",
+        "Conduit's `surfaceContainerHighest` 95% is the Android background (`androidShowBackground`).")
     row("Press scale", C(CPB, "static const double pressedScale = 0.9;"), "0.9", S(COMP, ".scaleEffect(pressed ? 0.9 : 1)"), "0.9")
     row("Press spring", [C(CPB, "static const double pressResponse = 0.2;"), C(CPB, "ratio: 1,")], "response 0.2, critically damped",
         S(COMP, ".animation(.interactiveSpring(response: 0.2, dampingFraction: 1), value: pressed)"), "response 0.2, damping 1")
@@ -510,7 +512,7 @@ def user_bubble():
         "chatMessageStyle 17, chatBubbleUserText", [S(MDK, "FontSize((Metrics.userMessageSize * scale).rounded())"), S(MDK, "ForegroundColor(Palette.text)", n=1, after="static func user(")],
         "`userMessageSize` 17, `text`")
     row("Attachments to bubble", C(UMB, "if (hasText) const SizedBox(height: Spacing.xs),"), "Spacing.xs 4 (also above a bubble without attachments)",
-        S(CMV, "VStack(alignment: .trailing, spacing: 4) {"), "4, none without attachments", FINDING + "Conduit's 4 also sits above a bubble without attachments.")
+        [S(CMV, "VStack(alignment: .trailing, spacing: 4) {"), S(CMV, ".padding(.top, attachments.isEmpty ? 4 : 0)")], "4, also above a bubble without attachments")
     row("Edit and copy on hover (Mac)", C(UMB, "cupertinoIcon: CupertinoIcons.pencil,"), "Edit sits in the bubble's context menu",
         [S(CMV, 'actionButton("pencil", size: 17, help: "Edit") {'), S(CMV, ".padding(.trailing, -14)")],
         "hover row under the bubble: pencil 17 and copy, pulled 14 into the trailing edge", "AK.AI's own Mac affordance; Conduit has no action row under user messages.")
@@ -661,9 +663,8 @@ def code_block():
     row("Language label text", [C(MDC, "codeLanguageDisplayName(widget.language) ??"), C(MDC, "l10n?.codeBlockPlainText ??"), C(CLD, "String? codeLanguageDisplayName(String id) {"),
                                  C(CLD, "final RegExp _wordStart = RegExp(r'(^|[\\s_\\-./+])([a-z])');"), C(RU, '"codeBlockPlainText": "Обычный текст",')],
         "display name (“Python” for `py`), else “Plain Text” / «Обычный текст»; unknown ids capitalised after a space, `_`, `-`, `.`, `/` or `+`",
-        [S(CBV, "CodeLanguage.displayName(configuration.language)"), S(CL, 'return String(localized: "Plain Text")'), S(CL, '.split(separator: "-", omittingEmptySubsequences: false)'), xc("Plain Text", "Обычный текст")],
-        "the same 141-name table, else “Plain Text” / «Обычный текст»; unknown ids capitalised after a space, `_` or `-`",
-        FINDING + "Unknown ids such as `foo.bar` stay lowercase after `.`, `/` and `+`.")
+        [S(CBV, "CodeLanguage.displayName(configuration.language)"), S(CL, 'return String(localized: "Plain Text")'), S(CL, 'wordStart = character.isWhitespace || "-./+".contains(character)'), xc("Plain Text", "Обычный текст")],
+        "the same 141-name table, else “Plain Text” / «Обычный текст»; unknown ids capitalised after a space, `_`, `-`, `.`, `/` or `+`")
     row("Copy glyph", [C(MDC, "static const String copySymbol = 'square.on.square';"), C(MDC, "static const double copyGlyphSize = 14;")],
         "square.on.square 14, textSecondary", [S(CBV, 'Image(systemName: copied ? "checkmark" : "square.on.square")'), S(CBV, ".appFont(size: Metrics.type(14))")],
         "square.on.square type(14), `secondaryText`", "Conduit draws 16 where the native SF Symbol is unavailable; AK.AI always has it.")
@@ -673,9 +674,9 @@ def code_block():
     row("Copied confirmation", [C(MDC, "static const copiedConfirmationDuration = Duration(milliseconds: 1200);"), C(MDC, "l10n?.codeCopied ?? 'Copied',"),
                                 C(MDC, "end: Spacing.xs + Spacing.xxs,"), C(RU, '"codeCopied": "Скопировано",')],
         "“Copied” / «Скопировано» (13) 6 before the checkmark, for 1.2 s",
-        [S(CBV, "DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {"), S(CBV, 'Image(systemName: copied ? "checkmark" : "square.on.square")'), S(CBV, "HStack(spacing: 4) {"),
+        [S(CBV, "DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {"), S(CBV, 'Image(systemName: copied ? "checkmark" : "square.on.square")'), S(CBV, "HStack(spacing: 6) {"),
          S(CBV, 'Text("Copied")'), xc("Copied", "Скопировано")],
-        "checkmark, then “Copied” / «Скопировано» (type(13)) 4 after it, for 1.2 s", FINDING + "Label after the glyph and 4 apart; Conduit puts it before the glyph, 6 apart.")
+        "“Copied” / «Скопировано» (type(13)) 6 before the checkmark, for 1.2 s")
     row("Code text", [C(CST, "static const double fontSize = 13;"), C(CST, "static const double lineHeight = 19;")], "13 / 19 monospace",
         [S(CBV, "FontSize(.em(13.0 / 17))"), S(CBV, ".relativeLineSpacing(.em(0.27))"), S(CBV, "FontFamilyVariant(.monospaced)")], "13, +0.27 em (≈ 19), monospaced")
     row("Code padding", [C(MDC, "static const double padding = Spacing.md - Spacing.xs;"), C(MDC, "static const double trailingPadding = Spacing.md;"),
@@ -789,8 +790,7 @@ def sidebar():
     row("Pin", [C(CT, "Platform.isIOS ? CupertinoIcons.pin_fill : Icons.push_pin_rounded,"), C(CT, "size: IconSize.sm - 2,"), C(CT, "color: theme.textSecondary,", n=1, after="if (pinned) {"),
                 C(CD, "showPinnedIndicator: false,")],
         "pin_fill 14, textSecondary; left out on the rows of Pinned, whose header says it",
-        [S(CHL, 'Image(systemName: "pin.fill")'), S(CHL, ".appFont(size: Metrics.type(14))"), S(CHL, "if conversation.pinned {", n=1, after=row_fn)], "pin.fill type(14), `secondaryText`, on every pinned row",
-        FINDING + "The rows of Pinned carry the pin, which Conduit leaves out.")
+        [S(CHL, 'SidebarSectionHeader(title: String(localized: "Pinned"), first: true, expanded: $showPinned)')], "no pin on rows: every pinned chat sits under Pinned")
     row("Title to trailing items", C(CT, "const SizedBox(width: Spacing.sm),", n=1, after="if (pinned) {"), "8",
         [S(CHL, ".frame(maxWidth: .infinity, alignment: .leading)", n=1, after=row_fn), S(CHL, "HStack(spacing: 8) {", n=1, after=row_fn)], "8: the title fills the row, HStack spacing 8")
     row("Section header", [C(SSH, "AppTypography.titleMediumStyle.copyWith("), apple("titleMediumStyle", 15), C(SSH, "fontWeight: FontWeight.w600,")],
@@ -830,7 +830,7 @@ def sidebar():
         [S(CHL, ".rotationEffect(.degrees(expanded ? 0 : -90))"), S(CHL, "withAnimation(.easeOut(duration: 0.2)) {", n=1, after=section_header)],
         "down when open, −90° when closed, 200 ms easeOut")
     row("Toggle haptic", C(SSH, "ConduitHaptics.selectionClick();"), "selection click",
-        S(CHL, "Haptics.shared.lightTap()", n=1, after=section_header), "light impact", FINDING + "Light impact instead of the selection click.")
+        [S(CHL, "Haptics.shared.selection()", n=1, after=section_header), S(HAP, "UISelectionFeedbackGenerator().selectionChanged()")], "selection click")
 
 
 def recency():

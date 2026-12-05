@@ -59,6 +59,7 @@ struct InputFieldsView: View {
             onVoice: VoiceMode.enabled ? { withAnimation { AppStore.shared.appState = .voice } } : nil,
             expandable: !message.isEmpty,
             showsMic: message.isEmpty && !isRecording,
+            recording: isRecording,
             field: {
                 TextField("", text: $message.animation(.easeOut(duration: 0.2)), prompt: ComposerPrompt.text, axis: .vertical)
                     .focused($isFocusedInput)

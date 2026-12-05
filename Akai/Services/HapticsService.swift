@@ -34,11 +34,18 @@ class Haptics: @unchecked Sendable {
     func mediumTap() {
         play(.medium)
     }
+
+    func selection() {
+        if UserDefaults.standard.bool(forKey: "vibrations") {
+            UISelectionFeedbackGenerator().selectionChanged()
+        }
+    }
 }
 #else
 class Haptics {
     static let shared = Haptics()
     func lightTap() {}
     func mediumTap() {}
+    func selection() {}
 }
 #endif
