@@ -1,7 +1,7 @@
 name: Stream recording
 on:
   push:
-    branches: [check/stream-record]
+    branches: [check/stream-record, 'check/record-*']
 jobs:
   record:
     runs-on: macos-26
@@ -13,7 +13,10 @@ jobs:
           path: .spm
           key: spm-${{ hashFiles('Akai.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Record
-        run: .github/scripts/stream-record.sh both
+        run: |
+          scenario=${GITHUB_REF_NAME#check/record-}
+          [ "$GITHUB_REF_NAME" = check/stream-record ] && scenario=stream
+          .github/scripts/stream-record.sh both "$scenario"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
