@@ -1,6 +1,5 @@
 #if os(macOS)
 import AppKit
-import CoreServices
 import Foundation
 import Network
 import ServiceManagement
@@ -100,9 +99,6 @@ final class MacAccess {
     let tools = MacTools()
     @ObservationIgnored private var link: MacLink?
     @ObservationIgnored private var accessing: [String: URL] = [:]
-    @ObservationIgnored private var watcher: MacFolderWatcher?
-    @ObservationIgnored private var lastChanged: [String: Date] = [:]
-    @ObservationIgnored private var pendingPaths: [String: Set<String>] = [:]
     @ObservationIgnored private var monitor: NWPathMonitor?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var awake: NSObjectProtocol?
@@ -222,14 +218,11 @@ final class MacAccess {
             self.link = link
             link.start()
         }
-        updateWatcher()
     }
 
     private func stopLink() {
         link?.stop()
         link = nil
-        watcher?.stop()
-        watcher = nil
         refusal = nil
     }
 
@@ -438,8 +431,6 @@ final class MacAccess {
         enabled = false
         UserDefaults.standard.set(false, forKey: Key.enabled)
         state = .off
-        watcher?.stop()
-        watcher = nil
         notice = String(localized: "Access was turned off from another device. Turn it on again to let Claude use this Mac.")
     }
 
@@ -532,58 +523,6 @@ final class MacAccess {
         }
     }
 
-    private func updateWatcher() {
-        let shared = available
-        let paths = shared.map(\.path)
-        if watcher?.paths == paths {
-            return
-        }
-        watcher?.stop()
-        watcher = nil
-        guard !paths.isEmpty else { return }
-        let names = self.names
-        let roots = shared.map { (id: $0.id, name: names[$0.id] ?? $0.baseName, real: MacTools.realPath($0.path) ?? $0.path, path: $0.path) }
-        let watcher = MacFolderWatcher(paths: paths) { [weak self] changed in
-            var found: [String: Set<String>] = [:]
-            for item in changed {
-                let last = (item as NSString).lastPathComponent
-                if last.hasSuffix(MacTools.partSuffix) || last == ".DS_Store" {
-                    continue
-                }
-                for root in roots {
-                    for base in [root.real, root.path] where item == base || item.hasPrefix(base + "/") {
-                        let relative = item == base ? "" : String(item.dropFirst(base.count + 1))
-                        found[root.id, default: []].insert(relative.isEmpty ? root.name : root.name + "/" + relative)
-                    }
-                }
-            }
-            MainActor.assumeIsolated {
-                self?.foldersChanged(found)
-            }
-        }
-        watcher.start()
-        self.watcher = watcher
-    }
-
-    private func foldersChanged(_ found: [String: Set<String>]) {
-        let now = Date()
-        for (id, paths) in found {
-            let waiting = pendingPaths[id] != nil
-            pendingPaths[id, default: []].formUnion(paths)
-            guard !waiting else { continue }
-            let wait = max(0, 2 - now.timeIntervalSince(lastChanged[id] ?? .distantPast))
-            Task { @MainActor [weak self] in
-                if wait > 0 {
-                    try? await Task.sleep(for: .seconds(wait))
-                }
-                guard let self else { return }
-                let paths = self.pendingPaths.removeValue(forKey: id) ?? []
-                self.lastChanged[id] = Date()
-                self.link?.sendChanged(id, paths: paths.sorted())
-            }
-        }
-    }
-
     static var computerName: String {
 #if DEBUG
         if DemoMode.isOn {
@@ -650,9 +589,7 @@ extension MacAccess {
         missing = []
         state = .online(since: now.addingTimeInterval(-3 * 3600))
         sync = [
-            "demo-shop": MacSyncState(state: "running", syncedAt: nil, error: nil, serverPath: "Mac/MacBook Air Андрея/Shop"),
             "demo-contracts": MacSyncState(state: "idle", syncedAt: now.addingTimeInterval(-120), error: nil, serverPath: "Mac/MacBook Air Андрея/Договоры"),
-            "demo-photos": MacSyncState(state: "error", syncedAt: nil, error: "Папка больше 2 ГБ, поэтому не синхронизируется. Claude работает с ней на Mac.", serverPath: nil),
         ]
         runs = [
             MacRunItem(id: "c2", command: "xcodebuild -scheme Shop -destination 'platform=macOS' build", cwd: "Shop", started: now.addingTimeInterval(-40)),
@@ -667,43 +604,4 @@ extension MacAccess {
     }
 }
 #endif
-
-final class MacFolderWatcher {
-    let paths: [String]
-    private let onChange: ([String]) -> Void
-    private var stream: FSEventStreamRef?
-
-    init(paths: [String], onChange: @escaping ([String]) -> Void) {
-        self.paths = paths
-        self.onChange = onChange
-    }
-
-    func start() {
-        guard stream == nil else { return }
-        var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
-        let callback: FSEventStreamCallback = { _, info, _, paths, _, _ in
-            guard let info else { return }
-            let watcher = Unmanaged<MacFolderWatcher>.fromOpaque(info).takeUnretainedValue()
-            let list = (unsafeBitCast(paths, to: NSArray.self) as? [String]) ?? []
-            watcher.onChange(list)
-        }
-        let flags = FSEventStreamCreateFlags(kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer)
-        guard let stream = FSEventStreamCreate(nil, callback, &context, paths as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 1.0, flags) else { return }
-        FSEventStreamSetDispatchQueue(stream, DispatchQueue.main)
-        FSEventStreamStart(stream)
-        self.stream = stream
-    }
-
-    func stop() {
-        guard let stream else { return }
-        FSEventStreamStop(stream)
-        FSEventStreamInvalidate(stream)
-        FSEventStreamRelease(stream)
-        self.stream = nil
-    }
-
-    deinit {
-        stop()
-    }
-}
 #endif

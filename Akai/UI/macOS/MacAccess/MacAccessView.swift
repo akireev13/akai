@@ -63,7 +63,7 @@ struct MacAccessView: View {
             }
             Button("Cancel", role: .cancel) { }
         } message: { folder in
-            Text("Claude will no longer see \(access.name(folder)). The folder and its files stay on this Mac, and its copy stays on the server.")
+            Text("Claude will no longer see \(access.name(folder)). The folder and its files stay on this Mac, and files Claude brought over stay on the server.")
         }
     }
 
@@ -130,7 +130,7 @@ struct MacAccessView: View {
                 }
             }
         } footer: {
-            Text("Claude on your AK.AI server can work with the folders below and run commands while AK.AI is open on this Mac. Only your own Claude reaches it. Commands and deletions ask you in the chat first; you can change that in Connections.")
+            Text("Claude on your AK.AI server can work with the folders below and run commands while AK.AI is open on this Mac. Only your own Claude reaches it. Commands and changes to files ask you in the chat first; you can change that in Connections.")
                 .appFont(.footnote)
         }
     }
@@ -166,7 +166,7 @@ struct MacAccessView: View {
         } header: {
             Text("Folders").appFont(.headline)
         } footer: {
-            Text("Claude can read, change, move and delete files in these folders; deleted files go to the Trash. Each folder keeps a copy in your files on the server, so Claude can use it while this Mac is offline.")
+            Text("Claude can read, change, move and delete files in these folders; deleted files go to the Trash. The files stay on this Mac: Claude brings over to the server only what a task needs, and syncs a folder only when you ask.")
                 .appFont(.footnote)
         }
     }
@@ -488,10 +488,7 @@ struct MacFolderRow: View {
     }
 
     private var syncLine: AnyView? {
-        guard let sync else {
-            guard online else { return nil }
-            return AnyView(caption(Text("Waiting for the first sync"), symbol: "arrow.triangle.2.circlepath", color: Palette.tertiaryText))
-        }
+        guard let sync else { return nil }
         switch sync.state {
         case "running":
             return AnyView(caption(Text("Syncing…"), symbol: "arrow.triangle.2.circlepath", color: Palette.secondaryText))
@@ -500,9 +497,6 @@ struct MacFolderRow: View {
         default:
             if let date = sync.syncedAt {
                 return AnyView(caption(Text("Synced \(date.formatted(.relative(presentation: .named)))"), symbol: "checkmark.icloud", color: Palette.secondaryText))
-            }
-            if let path = sync.serverPath {
-                return AnyView(caption(Text("On the server: \(path)"), symbol: "icloud", color: Palette.secondaryText))
             }
             return nil
         }

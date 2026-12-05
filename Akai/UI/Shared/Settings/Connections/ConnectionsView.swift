@@ -200,7 +200,7 @@ struct ConnectionsView: View {
             }
             Button("Cancel", role: .cancel) { }
         } message: { mac in
-            Text("Claude will stop using \(mac.name). It connects again only when access is turned on in AK.AI on that Mac. Copies of its synced folders stay in your files.")
+            Text("Claude will stop using \(mac.name). It connects again only when access is turned on in AK.AI on that Mac. Files Claude brought over from it stay in your files.")
         }
     }
 

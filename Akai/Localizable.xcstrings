@@ -803,12 +803,12 @@
         }
       }
     },
-    "Claude can read, change, move and delete files in these folders; deleted files go to the Trash. Each folder keeps a copy in your files on the server, so Claude can use it while this Mac is offline.": {
+    "Claude can read, change, move and delete files in these folders; deleted files go to the Trash. The files stay on this Mac: Claude brings over to the server only what a task needs, and syncs a folder only when you ask.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Claude может читать, изменять, перемещать и удалять файлы в этих папках; удалённые файлы попадают в Корзину. Копия каждой папки хранится в ваших файлах на сервере, и Claude может работать с ней, когда этот Mac не в сети."
+            "value": "Claude может читать, изменять, перемещать и удалять файлы в этих папках; удалённые файлы попадают в Корзину. Файлы остаются на этом Mac: Claude переносит на сервер только то, что нужно для задачи, и синхронизирует папку, только когда вы попросите."
           }
         }
       }
@@ -843,12 +843,12 @@
         }
       }
     },
-    "Claude on your AK.AI server can work with the folders below and run commands while AK.AI is open on this Mac. Only your own Claude reaches it. Commands and deletions ask you in the chat first; you can change that in Connections.": {
+    "Claude on your AK.AI server can work with the folders below and run commands while AK.AI is open on this Mac. Only your own Claude reaches it. Commands and changes to files ask you in the chat first; you can change that in Connections.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Claude на вашем сервере AK.AI может работать с папками ниже и выполнять команды, пока AK.AI открыт на этом Mac. Доступ есть только у вашего Claude. Команды и удаление сначала спрашивают вас в чате; это настраивается в «Подключениях»."
+            "value": "Claude на вашем сервере AK.AI может работать с папками ниже и выполнять команды, пока AK.AI открыт на этом Mac. Доступ есть только у вашего Claude. Команды и изменения файлов сначала спрашивают вас в чате; это настраивается в «Подключениях»."
           }
         }
       }
@@ -883,22 +883,22 @@
         }
       }
     },
-    "Claude will no longer see %@. The folder and its files stay on this Mac, and its copy stays on the server.": {
+    "Claude will no longer see %@. The folder and its files stay on this Mac, and files Claude brought over stay on the server.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Claude больше не увидит «%@». Папка и её файлы останутся на этом Mac, а её копия — на сервере."
+            "value": "Claude больше не увидит «%@». Папка и её файлы останутся на этом Mac, а файлы, которые Claude перенёс, — на сервере."
           }
         }
       }
     },
-    "Claude will stop using %@. It connects again only when access is turned on in AK.AI on that Mac. Copies of its synced folders stay in your files.": {
+    "Claude will stop using %@. It connects again only when access is turned on in AK.AI on that Mac. Files Claude brought over from it stay in your files.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Claude перестанет пользоваться «%@». Он подключится снова, только когда доступ включат в AK.AI на этом Mac. Копии синхронизированных папок останутся в ваших файлах."
+            "value": "Claude перестанет пользоваться «%@». Он подключится снова, только когда доступ включат в AK.AI на этом Mac. Файлы, которые Claude с него перенёс, останутся в ваших файлах."
           }
         }
       }
@@ -2575,16 +2575,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "На новом устройстве откройте AK.AI и отсканируйте этот QR-код или введите код"
-          }
-        }
-      }
-    },
-    "On the server: %@": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "На сервере: %@"
           }
         }
       }
@@ -4375,16 +4365,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Голос"
-          }
-        }
-      }
-    },
-    "Waiting for the first sync": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ждёт первой синхронизации"
           }
         }
       }

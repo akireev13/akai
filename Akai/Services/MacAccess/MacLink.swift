@@ -142,15 +142,6 @@ final class MacLink {
         post(message, on: task, generation)
     }
 
-    func sendChanged(_ folder: String, paths: [String]) {
-        guard let task, onlineSince != nil else { return }
-        var message: [String: Any] = ["type": "changed", "folder": folder]
-        if !paths.isEmpty && paths.count <= 200 {
-            message["paths"] = paths
-        }
-        post(message, on: task, generation)
-    }
-
     private func post(_ message: [String: Any], on task: URLSessionWebSocketTask, _ gen: Int) {
         Task {
             do {
