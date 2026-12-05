@@ -87,6 +87,28 @@ RS = "packages/conduit_core/lib/utils/recency_sections.dart"
 SL = "packages/conduit_core/lib/features/navigation/sidebar_layout.dart"
 DSN = "packages/conduit_core/lib/features/navigation/providers/drawer_section_notifiers.dart"
 CLD = "packages/conduit_markdown/lib/src/code_language.dart"
+RDL = "lib/features/navigation/widgets/responsive_drawer_layout.dart"
+DSP = "lib/features/navigation/widgets/drawer_shell_page.dart"
+SETS = "packages/conduit_core/lib/services/settings_service.dart"
+CPS = "lib/shared/widgets/composer_prompt_surface.dart"
+HAC = "lib/features/hermes/widgets/hermes_approval_card.dart"
+EA = "lib/features/chat/widgets/enhanced_attachment.dart"
+EIA = "lib/features/chat/widgets/enhanced_image_attachment.dart"
+FAW = "lib/features/chat/widgets/file_attachment_widget.dart"
+FSIV = "lib/features/chat/widgets/full_screen_image_viewer.dart"
+SHD = "lib/shared/widgets/sheet_handle.dart"
+TS = "lib/shared/widgets/themed_sheets.dart"
+VCP = "lib/features/chat/views/voice_call_page.dart@4ecb53f8^"
+VMO = "lib/features/chat/voice_mode/chat_voice_mode_overlay.dart"
+ATH = "lib/shared/theme/app_theme.dart"
+GS = "lib/shared/widgets/utility/utility_grouped_surfaces.dart"
+UR = "lib/shared/widgets/utility/utility_rows.dart"
+PS = "lib/shared/widgets/utility/utility_page_scaffold.dart"
+SPV = "lib/features/settings/views/settings_page_view.dart"
+SR = "lib/features/settings/views/settings_rows.dart"
+SPS = "lib/features/profile/widgets/settings_page_scaffold.dart"
+DC = "lib/features/direct_connections/views/direct_connections_page.dart"
+CMW = "lib/shared/widgets/markdown/renderer/conduit_markdown_widget.dart"
 EN = "lib/l10n/app_en.arb"
 RU = "lib/l10n/app_ru.arb"
 
@@ -107,6 +129,23 @@ MAC = "Akai/UI/macOS/Chat/ChatView_macOS.swift"
 MIN = "Akai/UI/macOS/Chat/Components/InputFields_macOS.swift"
 SBV = "Akai/UI/Shared/Sidebar/SidebarView.swift"
 CHL = "Akai/UI/Shared/Sidebar/Components/ConversationHistoryListView.swift"
+SBM = "Akai/UI/Shared/Sidebar/Components/SideBarMenuView.swift"
+CHAT = "Akai/UI/Shared/Chat/Chat.swift"
+UAV = "Akai/UI/Shared/Chat/Components/UnreachableAPIView.swift"
+FC = "Akai/UI/Shared/FileViewer/FileCard.swift"
+FK = "Akai/UI/Shared/FileViewer/FileKind.swift"
+FVV = "Akai/UI/Shared/FileViewer/FileViewerView.swift"
+FVH = "Akai/UI/Shared/FileViewer/FileViewerHost.swift"
+FVP = "Akai/UI/Shared/FileViewer/FileViewerPlatform.swift"
+FVT = "Akai/UI/Shared/FileViewer/FileViewerPanes.swift"
+MAV = "Akai/UI/Shared/Chat/Components/ChatMessages/MessageAttachmentsView.swift"
+VOICE = "Akai/UI/Shared/Voice/Voice.swift"
+ORB = "Akai/UI/Shared/Voice/VoiceOrb.swift"
+CLK = "Akai/UI/Shared/Settings/Connections/ConnectionsLook.swift"
+CROW = "Akai/UI/Shared/Settings/Connections/ConnectionRow.swift"
+CVW = "Akai/UI/Shared/Settings/Connections/ConnectionsView.swift"
+SRV = "Akai/UI/Shared/Chat/Components/ChatMessages/StreamingReveal.swift"
+SFD = "Akai/UI/Shared/Chat/Components/ChatMessages/StreamingFade.swift"
 XC = "Akai/Localizable.xcstrings"
 
 LIGHT = "const ThemeVariant _conduitLight = ThemeVariant("
@@ -872,6 +911,540 @@ def mac():
         S(MAC, ".padding(.bottom, 8)", n=1, after=rx(r"^\s*composer$")), "8")
 
 
+def phone_drawer():
+    section("Phone drawer")
+    row("Drawer kind", [C(DSP, "? 0.84"), C(DSP, "roundPushedContent: sliding,"), C(SETS, "get<bool>(PreferenceKeys.slidingSidebarEnabled) ?? false,")],
+        "sliding drawer (0.84 of the width, rounded pushed content) when the Sliding sidebar setting is on; off by default, when the sidebar takes the full width",
+        S(SBM, "init(fraction: CGFloat = 0.84,"), "always the sliding drawer",
+        DEVIATION + "AK.AI always uses Conduit's opt-in sliding drawer.")
+    row("Width", [C(RDL, "return (w * widget.maxFraction).clamp(maximum.clamp(0.0, 280.0), maximum);"), C(RDL, ": (w - 48.0).clamp(0.0, 520.0);")],
+        "0.84 × width, kept within 280 … min(width − 48, 520)", S(SBM, "let width = (proxy.size.width * fraction).rounded()"), "0.84 × width, rounded, no limits",
+        "The same on every phone 375 pt and wider.")
+    row("Push", [C(RDL, "final dx = (widget.pushContent ? _panelWidth * t : 0.0)"), C(RDL, "left: -_panelWidth * (1.0 - t),"), C(DSP, "contentScaleDelta: 0.0,")],
+        "the chat moves right by the drawer's width, unscaled, as the drawer slides in from the leading edge",
+        [S(SBM, ".offset(x: offset)"), S(SBM, ".offset(x: offset - width)")], "the same")
+    row("Corner radius", [C(RDL, "static const double _kPushedContentCornerRadius = 36.0;"), C(RDL, "return fillsScreen ? device : _kPushedContentCornerRadius;"),
+                          C(RDL, "radius: cornerRadius * t,")],
+        "the display's own corner radius when the app fills the screen, else 36; × progress", S(SBM, "let radius = 36 * progress"), "36 × progress",
+        FINDING + "AK.AI never follows the display's corner radius.")
+    row("Veil", [C(RDL, "static const double _kPushedContentVeilOpacity = 0.5;"), C(RDL, "static const double _kPushedContentVeilTone = 0.16;"),
+                 C(RDL, "theme.surfaceBackground,", n=1, after="final veil = Color.lerp(")],
+        "lerp(surfaceBackground → textPrimary, 0.16) = 0xFFD6D6D6 / 0xFF262626 at 0.5 × progress",
+        [S(SBM, "Palette.dynamic(0xD6D6D6, 0x262626)"), S(SBM, ".opacity(0.5 * progress)")], "0xD6D6D6 / 0x262626 at 0.5 × progress",
+        "0xFF × 0.84 = 0xD6; 0xEC × 0.16 = 0x26.")
+    row("Edge line", [C(RDL, "static const double _kPushedContentEdgeOpacity = 0.12;"), C(RDL, "static const double _kPushedContentEdgeWidth = 1.0;")],
+        "textPrimary 12% × progress, 1 wide", S(SBM, ".stroke(Palette.text.opacity(0.12 * progress), lineWidth: 1)"), "`text` 12% × progress, 1 wide")
+    row("Spring", [C(RDL, "stiffness: 600.0,"), C(RDL, "damping: 44.0,")], "mass 1, stiffness 600, damping 44, for every open and close",
+        [S(SBM, ".interpolatingSpring(stiffness: 600, damping: 44)"), S(CHAT, "withAnimation {", n=1, after="func onConversationTap(_ conversation: Conversation) {"),
+         S(CHAT, "withAnimation {", n=1, after="func newConversation() {")],
+        "stiffness 600, damping 44 for the button and drags; picking a chat or starting a new one closes with the default animation",
+        FINDING + "Closing after a chat is picked or created does not use the drawer spring.")
+    row("Open gesture", [C(DSP, "edgeFraction: isTablet ? 0.36 : 1.0,"), C(RDL, "static const double _kDrawerEdgeDragWidth = 20.0;"),
+                         C(RDL, "_kDrawerEdgeDragWidth + MediaQuery.paddingOf(context).left;")],
+        "a rightward drag anywhere on the chat, except over editable text and horizontal scrollers; the leading 20 (+ safe inset) also wins over vertical scrolling",
+        S(SBM, ".frame(width: 16)"), "a rightward drag in a 16 pt strip at the leading edge",
+        FINDING + "AK.AI opens only from a 16 pt edge strip.")
+    row("Release", [C(DSP, "settleFraction: 0.06,"), C(RDL, "final endpoint = vMag > 300.0")],
+        "flings faster than 300 pt/s go their way; otherwise open past 6% of the width, closed below",
+        [S(SBM, "showSidebar = value.translation.width > width / 3 || projected > width / 2"),
+         S(SBM, "showSidebar = !(value.translation.width < -width / 3 || projected < -width / 2)")],
+        "opens past a third of the width or when the projected end passes half; closes the same way",
+        FINDING + "Different thresholds: Conduit's drawer opens on a short drag and closes only near the edge.")
+    row("Tap to close", C(RDL, "onTap: close,"), "a tap on the pushed chat closes", S(SBM, ".onTapGesture(perform: close)"), "the same")
+    row("Haptic", [C(DSP, "settleHaptics: sliding,"), C(RDL, "if (widget.settleHaptics) unawaited(ConduitHaptics.lightImpact());")],
+        "light impact when the drawer lands open or closed, however it got there",
+        S(CHAT, "Haptics.shared.mediumTap()", n=1, after="func toggleMenu() {"), "medium tap on the sidebar button only; none after a drag",
+        FINDING + "No haptic when a drag settles; the button plays a medium tap.")
+
+
+def prompt_cards():
+    section("Prompt cards")
+    banner = "struct ClaudeBannerView: View {"
+    card_shadow = "static List<BoxShadow> card(BuildContext context) => _shadow("
+    row("Surface", [C(CPS, "padding: const EdgeInsets.all(Spacing.md),"), C(CPS, "color: theme.surfaceBackground,"),
+                    C(CPS, "borderRadius: BorderRadius.circular(AppBorderRadius.card),"), C(EXT, "static const double card = 16.0;"),
+                    C(CPS, "border: Border.all(color: theme.cardBorder),")],
+        "ComposerPromptSurface: padding 16, surfaceBackground, radius 16, cardBorder 1",
+        [S(UAV, ".padding(16)"), S(UAV, ".background(Palette.background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))"),
+         S(UAV, ".stroke(Palette.border, lineWidth: 1)")],
+        "`promptCardSurface()`: padding 16, `background`, radius 16 continuous, `border` 1",
+        "Conduit's surface for approval and question cards over the composer.")
+    row("Shadow", [C(CPS, "boxShadow: ConduitShadows.card(context),"), C(EXT, "opacity: 0.06,", n=1, after=card_shadow), C(EXT, "blurRadius: 12,", n=1, after=card_shadow),
+                   C(EXT, "offset: const Offset(0, 3),", n=1, after=card_shadow), C(EXT, "final Color base = tokens.overlayStrong.withValues(alpha: 1.0);"),
+                   gen("overlayStrong", "52000000"), gen("overlayStrong", "5CECECEC", True)],
+        "overlayStrong at full alpha (black / 0xECECEC) at 6%, blur 12, y 3",
+        S(UAV, ".shadow(color: Color.black.opacity(0.06), radius: 6, x: 0, y: 3)"), "black 6%, radius 6, y 3",
+        FINDING + "In dark mode Conduit's card shadow is the light ink 0xECECEC; AK.AI's stays black. Flutter blurRadius 12 → SwiftUI radius 6.")
+    row("Title", [C(HAC, "style: AppTypography.standard.copyWith(", n=1), C(HAC, "fontWeight: FontWeight.w600,", n=1), C(EXT, "static TextStyle get standard => bodyMediumStyle;"),
+                  apple("bodyMediumStyle", 16)],
+        "standard (bodyMedium 16) w600, textPrimary",
+        [S(UAV, ".appFont(size: Metrics.type(16), weight: .semibold)", n=1, after=banner), S(UAV, ".foregroundStyle(Palette.text)", n=1, after=banner)],
+        "type(16) semibold `text`")
+    row("Text", [C(HAC, "const SizedBox(height: Spacing.xs),", n=1), C(HAC, "style: AppTypography.bodySmallStyle.copyWith("), C(HAC, "color: theme.textSecondary,")],
+        "4 below the title, bodySmall 13 textSecondary",
+        [S(UAV, "VStack(alignment: .leading, spacing: 4) {"), S(UAV, ".appFont(size: Metrics.type(13))"), S(UAV, ".foregroundStyle(Palette.secondaryText)", n=1, after=banner)],
+        "4 below the title, type(13) `secondaryText`")
+    row("Action button", [C(HAC, "const SizedBox(height: Spacing.md),"), C(CC, "final height = isCompact ? TouchTarget.minimum : TouchTarget.comfortable;"),
+                          C(CC, "final horizontalPadding = isCompact ? Spacing.md : Spacing.buttonPadding;", n=1, after="class ConduitButton extends StatelessWidget {"),
+                          C(CC, "fontWeight: FontWeight.w600,", n=1, after="final textStyle = AppTypography.standard.copyWith("),
+                          C(CC, ": AdaptiveButtonStyle.prominentGlass", n=1, after="final textStyle = AppTypography.standard.copyWith(")],
+        "16 below the text; compact ConduitButton: 44 pill, 16 side padding, 16 w600, buttonPrimary / buttonPrimaryText, prominent glass on iOS 26",
+        [S(UAV, ".padding(.top, 12)"), S(UAV, ".padding(.horizontal, 16)", n=1, after="Text(actionTitle)"), S(UAV, ".scaledFrame(height: Metrics.control)"),
+         S(UAV, ".background(Palette.primary, in: Capsule())")],
+        "12 + the stack's 4 = 16 below the text; type(44) capsule, 16 side padding, type(16) semibold `onPrimary` on `primary`",
+        FINDING + "A solid capsule on iOS 26 too, where Conduit's is prominent glass.")
+    row("Placement", [C(MCI, "padding: const EdgeInsets.only(bottom: Spacing.xs),", n=1, after="if (widget.attachedOverlay != null)")],
+        "inside the composer column, 4 above the shell",
+        [S(IOS, "VStack(spacing: 8) {", n=1, after=".safeAreaInset(edge: .bottom, spacing: 0) {"), S(UAV, ".padding(.horizontal, 16)", n=2, after=banner)],
+        "8 above the composer, 16 side margins",
+        FINDING + "8 between the card and the composer, not 4.")
+    row("Banner title fallback", None, "—",
+        [S(UAV, 'content.title.isEmpty ? String(localized: "Claude is not connected") : content.title'), xc("Claude is not connected", "Claude не подключён")],
+        "“Claude is not connected” / «Claude не подключён»", "AK.AI's own: the server's Claude banner.")
+    row("Reconnecting card", None, "—",
+        [S(UAV, 'Text("No connection to the server. Reconnecting…")'), S(UAV, ".scaledFrame(width: 21, height: 21)"),
+         xc("No connection to the server. Reconnecting…", "Нет связи с сервером. Переподключаюсь…")],
+        "the prompt surface: type(16) semibold “No connection to the server. Reconnecting…” / «Нет связи с сервером. Переподключаюсь…», a 21 pt growing-circle indicator in `secondaryText`",
+        "AK.AI's own; Conduit has no reconnecting card in the chat.")
+
+
+def message_files():
+    section("Files in messages")
+    card = "final card = Container("
+    icon_fn = "String _fileIconFor(String filename) {"
+    wrap = "Widget _wrapImage(Widget imageWidget) {"
+    items = "Widget _buildAttachmentItems() {"
+    user_images = "Widget _buildFileImageLayout(List<dynamic> imageFiles, int imageCount) {"
+    flow = S(MAV, "AttachmentFlow(spacing: trailing ? 4 : 8, maxItemWidth: trailing ? 280 : 300, trailing: trailing)")
+    user = S(CMV, "MessageAttachmentsView(attachments: attachments, trailing: true)")
+    strip = [S(MAV, "let side: CGFloat = images.count == 2 ? 245 : 160"), S(MAV, "ScrollView(.horizontal, showsIndicators: false) {"),
+             S(MAV, ".frame(maxWidth: 520, alignment: trailing ? .trailing : .leading)")]
+    fill = S(FC, ".background(Palette.containerHighest, in: RoundedRectangle(cornerRadius: 12, style: .continuous))")
+    row("Card padding", C(EA, "padding: const EdgeInsets.all(Spacing.md),", n=1, after=card), "Spacing.md 16", S(FC, ".padding(16)"), "16")
+    row("Card fill", [C(EA, "color: context.conduitTheme.cardBackground,"), C(EXT, "Color get cardBackground => surfaces.card;")],
+        "cardBackground = card 0xFFF4F4F4 / 0xFF141414", fill, "`containerHighest` 0xF4F4F4 / 0x141414")
+    row("Card radius", [C(EA, "borderRadius: BorderRadius.circular(AppBorderRadius.md),", n=1, after=card), C(EXT, "static const double md = 12.0;")], "12",
+        fill, "12 continuous")
+    row("Card border", [C(EA, "color: context.conduitTheme.textPrimary.withValues(alpha: 0.12),"), C(EA, "width: BorderWidth.regular,", n=1, after=card),
+                        C(EXT, "static const double regular = 1.0;")],
+        "textPrimary 12%, 1", S(FC, ".stroke(Palette.ink(0.12, 0.12), lineWidth: 1)"), "12% / 12%, 1")
+    row("Card icon", [C(EA, "Text(_fileIconFor(filename), style: AppTypography.headlineLargeStyle),"), apple("headlineLargeStyle", 22)],
+        "emoji in headlineLarge 22", [S(FC, "Text(verbatim: file.emoji)"), S(FC, ".appFont(size: Metrics.type(22))")], "emoji at type(22)")
+    row("Emoji by extension", [C(EA, icon_fn), C(EA, "if (['pdf', 'doc', 'docx'].contains(ext)) return '📄';"), C(EA, "return '📎';", n=1, after=icon_fn)],
+        "📄 📊 🖼️ 💻 🌐 📦 🎵 🎬 by extension, else 📎",
+        [S(FK, "static func emoji(forName name: String) -> String {"), S(FK, 'if ["pdf", "doc", "docx", "txt", "md", "rtf", "pages", "odt"].contains(ext) {'),
+         S(FK, 'return "📎"')],
+        "the same emoji and groups, each with more extensions (txt, md, csv, heic, swift, yaml, tgz, ogg, webm …), else 📎",
+        DEVIATION + "Longer extension lists; Conduit shows 📎 for the extra extensions.")
+    row("Icon–text gap", C(EA, "const SizedBox(width: Spacing.sm),", n=1, after=card), "Spacing.sm 8", S(FC, "HStack(spacing: 8) {"), "8")
+    row("Card name", [C(EA, "style: AppTypography.labelStyle.copyWith("), C(EA, "fontWeight: FontWeight.w600,", n=1, after=card),
+                      C(EXT, "static TextStyle get labelStyle => _primaryFont(_scale.labelLargeStyle);"), apple("labelLargeStyle", 16)],
+        "labelLarge 16 w600, textPrimary, one line", [S(FC, ".appFont(size: Metrics.type(16), weight: .semibold)"), S(FC, ".lineLimit(1)", n=1)],
+        "type(16) semibold `text`, one line")
+    row("Card meta", [C(EA, "style: AppTypography.labelMediumStyle.copyWith(", n=1, after=card), apple("labelMediumStyle", 13), C(EA, "alpha: 0.7,", n=1, after="if (metaLabel.isNotEmpty)")],
+        "labelMedium 13 w600, textSecondary 70%",
+        [S(FC, ".appFont(size: Metrics.type(13), weight: .semibold)"), S(FC, ".foregroundStyle(Palette.secondaryText.opacity(0.7))")], "type(13) semibold `secondaryText` 70%")
+    row("Meta text", [C(EA, "metaParts.add('.${fileExtension.toUpperCase()}');"), C(EA, "final metaLabel = metaParts.join(' • ');"),
+                      C(EA, "return '${(bytes / 1024).toStringAsFixed(1)} KB';")],
+        "“.EXT • size”, size in steps of 1024 with one decimal (“12.3 KB”)",
+        [S(FK, 'parts.append("." + fileExtension.uppercased())'), S(FK, 'return parts.joined(separator: " • ")'),
+         S(FK, "ByteCountFormatter.string(fromByteCount: bytes, countStyle: .binary)")],
+        "“.EXT • size”, size from `ByteCountFormatter` (.binary)",
+        DEVIATION + "The system formatter localizes the units and picks the digits.")
+    row("Deleted file", C(EXT, "static const double medium = 0.5;", n=1, after="class Alpha {"), "— (no deleted state; Alpha.medium is 0.5)",
+        [S(FC, ".opacity(file.isDeleted ? 0.5 : 1)"), S(FK, 'parts.append(String(localized: "File deleted"))'), xc("File deleted", "Файл удалён")],
+        "card at 50%, meta “.EXT • File deleted” / «Файл удалён», not tappable", "AK.AI's own state.")
+    row("Assistant files", [C(AMW, "spacing: Spacing.sm,", n=1, after="Widget _buildNonImageFiles(List<dynamic> nonImageFiles) {"),
+                            C(AMW, "constraints: const BoxConstraints(maxWidth: 300, maxHeight: 100),")],
+        "Wrap, 8 apart both ways, cards up to 300 wide", flow, "flow layout, 8 apart, cards up to 300 wide")
+    row("User files", [C(UMB, "alignment: WrapAlignment.end,", n=1, after="Widget _buildUserNonImageFiles(List<dynamic> nonImageFiles) {"),
+                       C(UMB, "spacing: Spacing.xs,", n=1, after="Widget _buildUserNonImageFiles(List<dynamic> nonImageFiles) {"),
+                       C(UMB, "constraints: const BoxConstraints(maxWidth: 280, maxHeight: 80),")],
+        "Wrap to the trailing edge, 4 apart, cards up to 280 wide", [flow, user], "flow to the trailing edge, 4 apart, cards up to 280 wide")
+    row("Assistant images", [C(AMW, "constraints: const BoxConstraints(maxWidth: 500, maxHeight: 400),", n=1, after=items), C(AMW, "key: const ValueKey('assistant-attachment-grid'),"),
+                             C(AMW, "maxWidth: imageCount == 2 ? 245 : 160,", n=1, after=items)],
+        "one: up to 500 × 400; more: a Wrap, 8 apart, of 245 (two) or 160 (three or more) squares",
+        [S(MAV, ".frame(maxWidth: 500, maxHeight: 400, alignment: trailing ? .trailing : .leading)"), *strip],
+        "one: up to 500 × 400; more: 245 or 160 squares, 8 apart, in one row that scrolls sideways, at most 520 wide",
+        FINDING + "Extra images scroll sideways instead of wrapping onto new rows.")
+    row("User images", [C(UMB, "maxWidth: 280,", n=1, after=user_images), C(UMB, "maxWidth: 135,", n=1, after=user_images),
+                        C(UMB, "maxWidth: imageCount == 3 ? 135 : 90,", n=1, after=user_images)],
+        "one: up to 280 × 350; two: 135 × 180 side by side, 4 apart; more: 135 (three) or 90 squares wrapping within 280, 4 apart",
+        [user, S(MAV, ".frame(maxWidth: 500, maxHeight: 400, alignment: trailing ? .trailing : .leading)"), *strip],
+        "the assistant sizes, aligned to the trailing edge",
+        FINDING + "User images take the assistant sizes (one up to 500 × 400, others 245 / 160 in a scrolling row) instead of Conduit's smaller user grid.")
+    row("Image radius and shadow", [C(EIA, "borderRadius: BorderRadius.circular(AppBorderRadius.md),", n=1, after=wrap),
+                                    C(EIA, "color: context.conduitTheme.cardShadow.withValues(alpha: 0.1),"), C(EXT, "Color get cardShadow => shadows.shadowSm.first.color;"),
+                                    C(EIA, "blurRadius: 8,", n=1, after=wrap), C(EIA, "offset: const Offset(0, 2),", n=1, after=wrap)],
+        "radius 12; cardShadow (black) at 10%, blur 8, y 2",
+        [S(MAV, ".clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))", n=1), S(MAV, ".clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))", n=2),
+         S(MAV, ".shadow(color: Color.black.opacity(0.08), radius: 4, y: 2)", n=1), S(MAV, ".shadow(color: Color.black.opacity(0.08), radius: 4, y: 2)", n=2)],
+        "radius 12 continuous; black 8%, radius 4, y 2",
+        FINDING + "8% instead of 10%. Flutter blurRadius 8 → SwiftUI radius 4.")
+    row("Image margin", C(EIA, "? const EdgeInsets.symmetric(vertical: Spacing.sm)", n=1, after=wrap), "8 above and below in assistant messages, none in user messages",
+        [S(MAV, ".padding(.vertical, 8)", n=1), S(MAV, ".padding(.vertical, 8)", n=2)], "8 above and below in both",
+        FINDING + "User images get the 8 margin too.")
+    row("Context menu", None, "—",
+        [S(MAV, 'Label("Open", systemImage: "eye")'), S(MAV, 'Label("Share or Save", systemImage: "square.and.arrow.up")'), S(MAV, 'Label("Copy Link", systemImage: "link")'),
+         xc("Open", "Открыть"), xc("Share or Save", "Поделиться или сохранить"), xc("Copy Link", "Скопировать ссылку")],
+        "Open, Share or Save (iOS) / Save As…, Open in Default App (Mac), Copy Link: «Открыть», «Поделиться или сохранить», «Скопировать ссылку»",
+        "AK.AI's own.")
+
+
+def file_viewer():
+    section("File viewer")
+    header_view = "private var header: some View {"
+    header_c = "class ConduitModalSheetHeader extends StatelessWidget {"
+    close_c = "class SheetCloseButton extends StatelessWidget {"
+    button_view = "struct ViewerIconButton: View {"
+    bar = "struct FileProgressBar: View {"
+    upload_bar = "Widget _buildProgressBar(BuildContext context) {"
+    download = "struct FileDownloadCard: View {"
+    padding_fn = "private var horizontalPadding: CGFloat {"
+    row("Presentation", [C(TS, "static Future<T?> showRoundedPage<T>({"), C(TS, "heightFactor: DraggableModalSheetSizes.maxChildSize,"),
+                         C(TS, "static const double maxChildSize = 0.92;")],
+        "no single file viewer: code and HTML previews open in a rounded page sheet 92% of the screen tall, images in a full-screen viewer",
+        [S(FVH, "FileViewerDrawer(file: file, onClose: presenter.close)"), S(FVH, ".transition(.move(edge: .bottom))")],
+        "one viewer for every file: a drawer from the bottom over the whole chat (iPhone and iPad)",
+        FINDING + "No 92% height: the drawer reaches the top of the chat.")
+    row("Sheet radius", [C(TS, "static double cornerRadiusFor(BuildContext context) =>"), C(EXT, "static const double bottomSheet = 24.0;", n=1)],
+        "AppBorderRadius.bottomSheet 24, top corners",
+        S(FVH, "UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)"), "24 continuous, top corners")
+    row("Dimming", [C(FSIV, "final dragProgress = (_dragOffset.abs() / 400).clamp(0.0, 1.0);"), C(FSIV, "alpha: 1 - dragProgress * 0.8,")],
+        "image viewer: an opaque page (neutralTone10, white / black) fading to 20% over 400 pt of drag",
+        [S(FVH, "min(1, max(0, offset) / 400)"), S(FVH, ".opacity(0.3 * (1 - progress))")], "black 30% under the drawer, fading out over 400 pt of drag",
+        FINDING + "Images open in the drawer over a 30% dim instead of on Conduit's opaque full-screen page.")
+    row("Swipe to close", [C(FSIV, "static const _dismissDistance = 120.0;"), C(FSIV, "static const _dismissVelocity = 900.0;")],
+        "image viewer: past 120 pt or faster than 900 pt/s",
+        [S(FVH, "static let dismissDistance: CGFloat = 120"), S(FVH, "static let dismissVelocity: CGFloat = 900"),
+         S(FVH, "if translation > FileViewerLayout.dismissDistance || velocity > FileViewerLayout.dismissVelocity {")],
+        "past 120 pt or faster than 900 pt/s, dragging the header", "Conduit's code preview sheet closes on a downward fling of its header only.")
+    row("Handle", [C(SHD, "width: 40,"), C(SHD, "height: 4,"), C(SHD, "alpha: Alpha.medium,"), C(EXT, "static const double medium = 0.5;", n=1, after="class Alpha {"),
+                   C(TS, "const SheetHandle(margin: EdgeInsets.only(top: Spacing.sm)),")],
+        "40 × 4, radius 4, textPrimary 50%, 8 from the top",
+        [S(FVV, ".fill(Palette.ink(0.5, 0.5))"), S(FVV, ".frame(width: 40, height: 4)"), S(FVV, ".padding(.top, 8)", n=1, after=header_view)],
+        "capsule 40 × 4, 50% / 50%, 8 from the top (iOS)")
+    row("Header padding", [C(TS, "horizontal: Spacing.lg,", n=1, after=header_c), C(TS, "vertical: Spacing.sm,", n=1, after=header_c),
+                           C(TS, "const SizedBox(width: Spacing.sm),", n=1, after=header_c)],
+        "24 × 8, 8 between the parts",
+        [S(FVV, "return 16", n=1, after=padding_fn), S(FVV, "return 24", n=1, after=padding_fn), S(FVV, ".padding(.vertical, 8)", n=1, after=header_view),
+         S(FVV, "HStack(spacing: 8) {", n=1, after=header_view)],
+        "24 × 8 on iOS, 16 × 8 in the Mac panel; 8 between the parts", DEVIATION + "The narrower Mac side panel takes 16.")
+    row("Header title", [C(MDC, "size: 18,", n=1, after="static Future<void> showCodePreviewSheet("), C(MDC, "titleStyle: markdownStyle.sheetTitle,", n=1, after="static Future<void> showCodePreviewSheet("),
+                         C(MDS, "h5.copyWith(color: textPrimary, fontWeight: FontWeight.w600);")],
+        "code preview: an 18 glyph in textSecondary, then the title in h5 w600 textPrimary",
+        [S(FVV, ".appFont(size: Metrics.type(22))", n=1, after=header_view), S(FVV, ".appFont(size: Metrics.type(16), weight: .semibold)", n=1, after=header_view),
+         S(FVV, ".appFont(size: Metrics.type(13), weight: .semibold)", n=1, after=header_view)],
+        "the file card's emoji type(22), name type(16) semibold (middle truncation) and meta type(13) semibold at 70%",
+        DEVIATION + "The header repeats the file card.")
+    row("Header divider", C(TS, "Divider(height: 1, color: theme.dividerColor.withValues(alpha: 0.3)),"), "1, dividerColor 30%",
+        [S(FVV, ".fill(Palette.divider.opacity(0.3))"), S(FVV, ".frame(height: 1)", n=1)], "1, `divider` 30%")
+    row("Header buttons", [C(TS, "this.buttonSize = 36,"), C(TS, "final hitSize = math.max(buttonSize, TouchTarget.minimum);"), C(TS, "this.iconSize = IconSize.md,"),
+                           C(TS, "style: AdaptiveButtonStyle.glass,", n=1, after=close_c), C(TS, "color: theme.textSecondary,", n=1, after=header_c)],
+        "close only: 36 glass circle (iOS 26) in a 44 target, xmark 20, textSecondary",
+        [S(FVV, ".scaledFrame(width: Metrics.type(36), height: Metrics.type(36))"), S(FVV, ".appFont(size: Metrics.type(20))", n=1, after=button_view),
+         S(FVV, "content.glassEffect(.regular.interactive(), in: Circle())"),
+         S(FVV, 'ViewerIconButton(systemImage: "xmark", label: "Close", color: Palette.secondaryText, action: onClose)')],
+        "type(36) glass circle (iOS/macOS 26) in type(44), glyph type(20); Close in `secondaryText`, Save and Share in `text`, 4 apart",
+        "Save and Share are AK.AI's.")
+    row("Header button labels", None, "—",
+        [S(FVV, 'ViewerIconButton(systemImage: "square.and.arrow.down", label: "Save to Files") {'), S(FVV, 'ViewerIconButton(systemImage: "square.and.arrow.up", label: "Share") {', n=1),
+         xc("Save", "Сохранить"), xc("Close", "Закрыть")],
+        "“Save to Files”, “Share” (iOS), “Save”, “Share” (Mac), “Close”: «Сохранить», «Закрыть»",
+        FINDING + "“Save to Files” and “Share” have no entry in Localizable.xcstrings, so they stay English in Russian.")
+    row("Download progress", [C(FAW, "minHeight: 4,"), C(FAW, "borderRadius: BorderRadius.circular(AppBorderRadius.xs),", n=1, after=upload_bar),
+                              C(FAW, "alpha: 0.1,", n=1, after=upload_bar), C(FAW, "context.conduitTheme.buttonPrimary,", n=1, after=upload_bar)],
+        "upload bar: 4 tall, radius 4, track textPrimary 10%, fill buttonPrimary",
+        [S(FVV, bar), S(FVV, ".fill(Palette.ink(0.1, 0.1))"), S(FVV, ".fill(Palette.primary)", n=1, after=bar), S(FVV, ".frame(height: 4)"),
+         S(FVV, ".clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))")],
+        "4 tall, radius 4, track 10% / 10%, fill `primary`",
+        "Conduit draws it under an attachment uploading from the composer; AK.AI under a file downloading into the viewer.")
+    row("Download card", None, "—",
+        [S(FVV, download), S(FVV, ".appFont(size: Metrics.type(48))", n=1, after=download), S(FVV, ".frame(maxWidth: 240)", n=1, after=download),
+         S(FVV, ".appFont(size: Metrics.type(15), weight: .semibold)", n=1, after="struct ViewerCapsuleButtonStyle: ButtonStyle {"),
+         xc("%@ of %@", "%@ из %@"), xc("Downloading…", "Загрузка…"), xc("Download", "Скачать"), xc("Cancel", "Отменить")],
+        "emoji type(48), name, a bar up to 240 wide, “x of y” type(13) semibold at 70%, Cancel; or a Download capsule (type(15) semibold `onPrimary` on `primary`, type(44))",
+        "AK.AI's own, built from the file card's styles.")
+    row("Notices", C(RU, '"retry": "Повторить",'), "retry «Повторить»",
+        [S(FVV, 'FileNotice(file: file, message: String(localized: "This file was deleted."))'), xc("This file was deleted.", "Этот файл удалён."),
+         xc("Could not download %@.", "Не удалось скачать %@."), xc("Try Again", "Повторить")],
+        "emoji type(48), message type(15) `secondaryText`: «Этот файл удалён.», «Не удалось скачать %@.» with «Повторить»")
+    row("Image zoom", [C(FSIV, "static const _doubleTapScale = 2.5;"), C(FSIV, "minScale: 1,"), C(FSIV, "maxScale: 5,")],
+        "double tap to 2.5×, pinch 1 … 5×",
+        [S(FVP, "minimumZoomScale = 1"), S(FVP, "maximumZoomScale = 5"), S(FVP, "let scale: CGFloat = 2.5"), S(FVP, "minMagnification = 1"), S(FVP, "maxMagnification = 5"),
+         S(FVP, "setMagnification(2.5, centeredAt: recognizer.location(in: imageView))")],
+        "the same: double tap on iOS, double click on the Mac")
+    row("Text viewer", [C(CST, "static const double fontSize = 13;"), apple("bodyMediumStyle", 16)], "no text file viewer; code text 13 monospace, body 16",
+        [S(FVT, "fontSize: ((monospaced || markdown ? Metrics.type(13) : Metrics.type(16)) * textScale).rounded()"),
+         S(FVT, ".markdownTheme(MarkdownColours.assistant(textScale))"), xc("Rendered", "Просмотр"), xc("Raw", "Исходник")],
+        "code and Markdown source type(13) monospaced, plain text type(16), rendered Markdown in the reply style; «Просмотр» / «Исходник» switch",
+        "AK.AI's own viewer, in Conduit's code and body sizes.")
+    row("Mac side panel", None, "— (phone and tablet sheets only)",
+        [S(FVH, "static let minPanel: CGFloat = 320"), S(FVH, "static let minChat: CGFloat = 360"), S(FVH, "static let defaultPanel: Double = 440"),
+         S(FVH, ".fill(Palette.border)"), S(FVH, ".frame(width: 9)")],
+        "a resizable panel beside the chat: 320 minimum, the chat keeps 360, 440 by default and remembered; a 1 pt `border` divider with a 9 pt drag area",
+        DEVIATION + "AK.AI's Mac layout.")
+
+
+def dictation():
+    section("Dictation")
+    mic = "Widget _buildInlineMicAction(bool voiceAvailable, {double? size}) {"
+    row("Stop button entrance", [C(MCI, "if (_isRecording) ...[", n=1, after="key: const ValueKey('composer-expanded-buttons'),"),
+                                 C(MCI, "duration: context.motionDuration(const Duration(milliseconds: 160)),", n=1, after=mic),
+                                 C(MCI, "final scale = Tween<double>(begin: 0.94, end: 1).animate(")],
+        "the stop button replaces the plus at once; the mic glyph's own switch fades from 94% over 160 ms",
+        [S(REC, ".transition(.opacity.combined(with: .scale(scale: 0.94)))"), S(REC, ".animation(.easeOut(duration: 0.16), value: speechRecognizer.state)")],
+        "fades in from 94% over 0.16 s, the mic glyph's values",
+        FINDING + "Conduit swaps the plus for the stop button without a transition.")
+    row("Stop label", [C(MCI, "message: AppLocalizations.of(context)!.stopRecording,"), C(EN, '"stopRecording": "Stop Recording",'), C(RU, '"stopRecording": "Остановить запись",')],
+        "“Stop Recording” / «Остановить запись»", [S(REC, '.help(Text("Stop dictation"))'), xc("Stop dictation", "Остановить диктовку")],
+        "“Stop dictation” / «Остановить диктовку»", DEVIATION + "Named after dictation.")
+    row("Start label", [C(MCI, ": AppLocalizations.of(context)!.startDictation;"), C(EN, '"startDictation": "Start Dictation",'), C(RU, '"startDictation": "Начать диктовку",')],
+        "“Start Dictation” / «Начать диктовку»", S(REC, 'return "Dictate"'), "“Dictate”",
+        FINDING + "“Dictate” has no entry in Localizable.xcstrings, so it stays English in Russian.")
+    row("Tap haptic", C(MCI, "ConduitHaptics.selectionClick();", n=1, after=mic), "selection click",
+        [S(REC, "Haptics.shared.mediumTap()", n=1), S(REC, "Haptics.shared.mediumTap()", n=2)], "medium tap, on the mic and on the stop button",
+        FINDING + "Medium impact instead of a selection click.")
+    row("Waiting states", None, "—",
+        [S(REC, "case .starting, .transcribing:"), S(REC, ".controlSize(.small)")], "a small spinner in the mic slot while dictation starts or the server transcribes",
+        "AK.AI's own.")
+    row("Notice", None, "—",
+        [S(REC, ".appFont(size: Metrics.type(13), weight: .medium)"), S(REC, ".frame(maxWidth: 260)"), S(REC, ".chromeSurface(Capsule())"),
+         S(REC, ".alignmentGuide(.top) { dimension in dimension[.bottom] + 8 }"), xc("Transcribing…", "Распознаю…")],
+        "a chrome capsule 8 above the leading control: type(13) medium, `text` or `danger`, up to 260 wide, 12 × 6; «Распознаю…» while the server transcribes",
+        "AK.AI's own.")
+
+
+def voice_mode():
+    section("Voice mode")
+    status = "Widget _buildStatusIndicator("
+    buttons = "class _CallActionButton extends StatelessWidget {"
+    orb_speaking = "private func speaking(pulse: Double) -> some View {"
+    orb_idle = "private var idle: some View {"
+    voice_action = "class _AdaptiveVoiceAction extends StatelessWidget {"
+    row("Layout", [C(VMO, "class _ExpandedVoicePanel extends ConsumerWidget {"), C(VMO, "color: theme.cardBackground.withValues(alpha: 0.96),", n=1),
+                   C(VCP, "return AdaptiveRouteShell(")],
+        "now an island over the chat, above the composer (status dot, phase, timer, mute / speaker / pause and a red end button); until 4ecb53f8 a full-screen voice-call page",
+        S(VOICE, "struct VoiceScreen: View {"), "a full-screen page",
+        FINDING + "AK.AI keeps the page Conduit replaced in 4ecb53f8. The rows below compare it with that page, read from `4ecb53f8^`.")
+    row("Title", [C(VCP, "title: l10n.voiceCallTitle,"), C(EN, '"voiceCallTitle": "Voice Call",'), C(RU, '"voiceCallTitle": "Голосовой звонок",'),
+                  C(VCP, "icon: Platform.isIOS ? CupertinoIcons.xmark : Icons.close,")],
+        "app bar “Voice Call” / «Голосовой звонок» with an xmark close button",
+        [S(VOICE, 'Text("Voice mode")'), S(VOICE, ".appFont(size: Metrics.type(17), weight: .semibold)"), S(VOICE, ".frame(height: 44)"), xc("Voice mode", "Голосовой режим")],
+        "“Voice mode” / «Голосовой режим», type(17) semibold in a 44 row; no close button, End closes",
+        FINDING + "No close button in the bar.")
+    row("Model and timer", [C(VCP, "selectedModel?.name ?? '',"), C(VCP, "color: textColor.withValues(alpha: 0.7),"), C(VCP, "const SizedBox(height: 8),", n=1),
+                            C(VCP, "color: textColor.withValues(alpha: 0.6),"), C(VCP, "return '$minutes:$seconds';")],
+        "model name bodyLarge 17 at 70%, 8, timer bodySmall 13 at 60%, mm:ss",
+        [S(VOICE, ".foregroundStyle(Palette.ink(0.7, 0.7))"), S(VOICE, ".padding(.top, 8)"), S(VOICE, ".foregroundStyle(Palette.ink(0.6, 0.6))"),
+         S(VOICE, 'return String(format: "%d:%02d:%02d", hours, minutes, rest)')],
+        "level name type(17) at 70%, 8, timer type(13) at 60% with monospaced digits, mm:ss and h:mm:ss past an hour",
+        "Conduit's island also shows hours.")
+    row("Vertical rhythm", [C(VCP, "const SizedBox(height: 40),", n=1), C(VCP, "const SizedBox(height: 40),", n=2), C(VCP, "const SizedBox(height: 24),")],
+        "40 to the indicator, 40 to the phase, 24 to the text",
+        [S(VOICE, ".padding(.top, 40)", n=1), S(VOICE, ".padding(.top, 40)", n=2), S(VOICE, ".padding(.top, 24)")], "40, 40, 24")
+    row("Phase label", [C(VCP, "style: Theme.of(context).textTheme.headlineMedium"), C(VCP, "?.copyWith(fontWeight: FontWeight.w600),"), apple("headlineMediumStyle", 20)],
+        "headlineMedium 20 w600", S(VOICE, ".appFont(size: Metrics.type(20), weight: .semibold)"), "type(20) semibold `text`")
+    row("Phase words", [C(RU, '"voiceCallConnecting": "Подключение...",'), C(RU, '"voiceCallListening": "Слушает",'), C(RU, '"voiceCallProcessing": "Обрабатывает...",'),
+                        C(RU, '"voiceCallSpeaking": "Говорит",')],
+        "«Подключение...», «Слушает», «Обрабатывает...», «Говорит»",
+        [xc("Connecting…", "Подключение…"), xc("Listening…", "Слушаю…"), xc("Thinking…", "Думаю…"), xc("Speaking…", "Говорю…")],
+        "«Подключение…», «Слушаю…», «Думаю…», «Говорю…»",
+        FINDING + "First person, as in the chat's «Думаю…», where Conduit's voice strings are third person.")
+    row("Spoken text", [C(VCP, "constraints: const BoxConstraints(maxHeight: 220),"), C(VCP, "color: textColor.withValues(alpha: 0.82),"), C(VCP, "height: 1.45,")],
+        "chatMessageStyle 17 at 82%, line height 1.45 (24.65), centred, scrolls past 220",
+        [S(VOICE, ".lineSpacing(Metrics.type(17) * 0.16)"), S(VOICE, ".foregroundStyle(Palette.ink(0.82, 0.82))"), S(VOICE, ".lineLimit(7)"),
+         S(VOICE, ".truncationMode(.head)"), S(VOICE, ".frame(maxHeight: 220)")],
+        "type(17) at 82%, +0.16 em (≈ 23), centred, up to 220 and 7 lines, cut at the head so the latest words show",
+        FINDING + "Line height about 23 instead of 24.65, and the text is cut instead of scrolling.")
+    row("Listening bars", [C(VCP, "20.0 +"), C(VCP, "(math.sin(animation * math.pi * 2) * 30.0).abs() +"), C(VCP, "(snapshot.intensity * 4.0);"),
+                           C(VCP, "margin: const EdgeInsets.symmetric(horizontal: 4),"), C(VCP, "width: 8,", n=1, after=status)],
+        "5 bars 8 wide, 4 each side, height 20 + |sin| × 30 + level × 4, radius 4, primary, a 2 s wave",
+        [S(ORB, "let height = 20 + abs(sin(position * .pi * 2)) * 30 + intensity * 4"), S(ORB, ".frame(width: 8, height: height)"), S(ORB, ".padding(.horizontal, 4)", n=1),
+         S(ORB, "RoundedRectangle(cornerRadius: 4, style: .continuous)")],
+        "the same, level from the microphone (0 … 10)")
+    row("Speaking", [C(VCP, "final scale = 1.0 + (_pulseController.value * 0.2);"), C(VCP, "color: primaryColor.withValues(alpha: 0.2),"),
+                     C(VCP, "border: Border.all(color: primaryColor, width: 3),"), C(VCP, "CupertinoIcons.speaker_2_fill,")],
+        "120 circle, primary 20% with a 3 primary ring, speaker 48, pulsing to 1.2× every 1.5 s",
+        [S(ORB, "let scale = 1 + 0.2 * (0.35 * pulse + 0.65 * level)"), S(ORB, ".fill(Palette.primary.opacity(0.2))"),
+         S(ORB, ".overlay(Circle().strokeBorder(Palette.primary, lineWidth: 3))"), S(ORB, 'Image(systemName: "speaker.wave.2.fill")')],
+        "the same circle; the scale mixes the 1.5 s pulse (35%) with the reply's loudness (65%)",
+        FINDING + "The pulse follows the voice's loudness.")
+    row("Connecting", [C(VCP, "width: 34,"), C(VCP, "strokeWidth: 2.5,")], "spinner 34, 2.5 wide, in a 96 box",
+        [S(ORB, ".stroke(Palette.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))"), S(ORB, ".frame(width: 34, height: 34)")],
+        "a ¾ arc 34, 2.5 wide, turning once a second, in a 96 box", "Conduit's is the system spinner, whose arc grows and shrinks.")
+    row("Thinking", [C(VCP, "final alpha = 0.1 + (_pulseController.value * 0.14);"), C(VCP, "color: primaryColor.withValues(alpha: 0.38),"), C(VCP, "width: 1.5,"),
+                     C(VCP, "final scale = 0.7 + (math.sin(phase * math.pi) * 0.5);"), C(VCP, "width: 7,")],
+        "96 circle, primary 10–24%, ring 38% 1.5; three 7 dots, scale 0.7 + 0.5 sin, opacity 0.45 + 0.55 sin",
+        [S(ORB, ".fill(Palette.primary.opacity(0.1 + pulse * 0.14))"), S(ORB, ".overlay(Circle().strokeBorder(Palette.primary.opacity(0.38), lineWidth: 1.5))"),
+         S(ORB, ".scaleEffect(0.7 + curve * 0.5)"), S(ORB, ".frame(width: 7, height: 7)")],
+        "the same")
+    row("Idle microphone", [C(VCP, "color: textColor.withValues(alpha: 0.1),"), C(VCP, "size: 48,", n=2, after=status), C(VCP, "color: textColor.withValues(alpha: 0.5),")],
+        "120 circle textPrimary 10%, mic 48 at 50%",
+        [S(ORB, ".fill(Palette.ink(0.1, 0.1))"), S(ORB, ".font(.system(size: 48))", n=1, after=orb_idle), S(ORB, ".foregroundStyle(Palette.ink(0.5, 0.5))")],
+        "120 circle 10%, mic 48 at 50%",
+        FINDING + "The orb's 48 pt glyphs use a fixed font size, outside `Metrics.type` and the text scale.")
+    row("Page padding", [C(VCP, "padding: const EdgeInsets.symmetric(horizontal: 24),"), C(VCP, "padding: const EdgeInsets.all(24),")], "24 at the sides, 24 around the buttons",
+        [S(VOICE, ".padding(.horizontal, 24)"), S(VOICE, ".padding(24)")], "24, 24")
+    row("Buttons", [C(VCP, "spacing: 20,"), C(VCP, "minSize: const Size(62, 62),"), C(VCP, "child: Icon(icon, color: Colors.white, size: 30),"),
+                    C(VCP, "const SizedBox(height: 8),", n=1, after=buttons), C(VCP, "textTheme.labelMedium?.copyWith(color: color) ??")],
+        "62 filled circles, 20 apart, white glyph 30; label labelMedium 13 w600 in the button's colour, 8 below",
+        [S(VOICE, "HStack(alignment: .top, spacing: 20) {"), S(VOICE, ".scaledFrame(width: Metrics.type(62), height: Metrics.type(62))"), S(VOICE, ".appFont(size: Metrics.type(30))"),
+         S(VOICE, "VStack(spacing: 8) {"), S(VOICE, ".appFont(size: Metrics.type(13), weight: .semibold)"), S(VOICE, "content.chromeSurface(Circle())")],
+        "type(62) glass circles, 20 apart, glyph type(30) in `text`; label type(13) semibold `secondaryText`, 8 below",
+        FINDING + "Glass buttons with `text` glyphs, where Conduit's page filled each one (mute and stop orange) with a white glyph.")
+    row("Mute button", [C(VCP, "? CupertinoIcons.mic_fill", n=1, after="final buttons = <Widget>["), C(VCP, "color: snapshot.isMuted ? successColor : warningColor,"),
+                        C(VMO, "symbol: snapshot.isMuted ? 'mic.slash.fill' : 'mic.fill',")],
+        "page: the action's glyph (mic.slash while live), orange, green when muted; island: the state's glyph (mic.slash when muted)",
+        [S(VOICE, 'systemImage: session.isMuted ? "mic.slash.fill" : "mic.fill",'), S(VOICE, "tint: session.isMuted ? Palette.warning : Palette.text,"),
+         xc("Mute", "Выключить микрофон"), xc("Unmute", "Включить микрофон")],
+        "the state's glyph, `warning` when muted; «Выключить микрофон» / «Включить микрофон»", "AK.AI follows Conduit's current island here.")
+    row("End button", [C(VCP, "icon: CupertinoIcons.phone_down_fill,"), C(VMO, "? Theme.of(context).colorScheme.error", n=1, after="color: destructive"),
+                       C(RU, '"voiceCallEnd": "Завершить звонок",')],
+        "phone.down.fill on the error red, «Завершить звонок»",
+        [S(VOICE, 'VoiceControl(systemImage: "xmark", label: String(localized: "End"), tint: .white, fill: Palette.danger, action: { onEnd() })'), xc("End", "Завершить")],
+        "xmark, white on `danger`, «Завершить»", FINDING + "An xmark instead of phone.down.fill.")
+    row("Error banner", [C(VCP, "margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),"), C(VCP, "padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),"),
+                         C(VCP, "borderRadius: BorderRadius.circular(12),", n=1, after="Widget _buildBanner(BuildContext context, String text) {"),
+                         C(ATH, "tokens.statusError60.withValues(alpha: isDark ? 0.24 : 0.12),"), C(ATH, "onErrorContainer: tokens.neutralOnSurface,")],
+        "16 margins, 12 × 10 padding, radius 12; bodyMedium 16 in onErrorContainer (textPrimary) on errorContainer (error 12% / 24% over the page)",
+        [S(VOICE, ".padding(.horizontal, 16)"), S(VOICE, ".padding(.horizontal, 12)"), S(VOICE, ".padding(.vertical, 10)"),
+         S(VOICE, ".background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.danger.opacity(0.12)))"), S(VOICE, ".foregroundStyle(Palette.danger)")],
+        "16 margins, 12 × 10 padding, radius 12; type(16) in `danger` on `danger` 12%",
+        FINDING + "Red text instead of textPrimary, and 12% in dark mode instead of 24%. The error colours are today's theme; the page predates them.")
+
+
+def connections():
+    section("Connections")
+    header_ss = "class SettingsSectionHeader extends StatelessWidget {"
+    empty = "class _DirectConnectionsEmptyState extends StatelessWidget {"
+    mcp_section = "class _DirectMcpSection extends StatelessWidget {"
+    glyph_c = "class SettingsRowGlyph extends StatelessWidget {"
+    toolbar_button = "class ConduitAdaptiveAppBarTextButton extends StatelessWidget {"
+    cupertino_padding = ("var basePadding =", "? const EdgeInsets.fromLTRB(")
+    grouped = C(EXT, "final (darker, lighter) = page.computeLuminance() <= card.computeLuminance()")
+    page = S(CLK, "static let page = Palette.dynamic(0xF4F4F4, 0x000000)")
+    card = S(CLK, "static let card = Palette.dynamic(0xFFFFFF, 0x141414)")
+    row("Page background · light", [reg("card", "FFF4F4F4"), C(EXT, "Color get groupedBackground => _groupedColors.$1;"), grouped],
+        "groupedBackground: the darker of page and card, card 0xFFF4F4F4", page, "0xF4F4F4")
+    row("Page background · dark", [reg("background", "FF000000", True), C(EXT, "Color get groupedBackground => _groupedColors.$1;"), grouped],
+        "groupedBackground: background 0xFF000000", page, "0x000000")
+    row("Card fill · light", [reg("background", "FFFFFFFF"), C(EXT, "Color get groupedSurface => _groupedColors.$2;"), grouped],
+        "groupedSurface: the lighter, background 0xFFFFFFFF", card, "0xFFFFFF")
+    row("Card fill · dark", [reg("card", "FF141414", True), C(EXT, "Color get groupedSurface => _groupedColors.$2;"), grouped],
+        "groupedSurface: card 0xFF141414", card, "0x141414")
+    row("Section radius", [C(GS, "const double kIOS26InsetGroupedRadius = 26;"), C(GS, "const double kLegacyInsetGroupedRadius = AppBorderRadius.md;"),
+                           C(GS, "RoundedSuperellipseBorder insetGroupedShape() => RoundedSuperellipseBorder(")],
+        "26 continuous on iOS 26, 12 before", [S(CLK, "nativeIOS26 ? 26 : 12"), S(CLK, "RoundedRectangle(cornerRadius: radius, style: .continuous)")],
+        "26 on iOS 26, 12 before and on the Mac, continuous")
+    row("Section gap", C(SPV, "const _sectionGap = SizedBox(height: Spacing.lg);"), "Spacing.lg 24",
+        [S(CLK, "static let sectionGap: CGFloat = 24"), S(CVW, "VStack(alignment: .leading, spacing: ConnectionsLook.sectionGap) {")], "24")
+    row("Page width and insets", [C(PS, "maxWidth: 640,"), C(PS, "Spacing.sm,", n=1, after=cupertino_padding), C(PS, "Spacing.lg,", n=1, after=cupertino_padding)],
+        "at most 640 wide; 16 at the sides, 8 top, 24 bottom",
+        [S(CLK, "static let maxWidth: CGFloat = 640"), S(CLK, "static let pageInset: CGFloat = 16"), S(CLK, "static let pageTop: CGFloat = 8"), S(CLK, "static let pageBottom: CGFloat = 24")],
+        "640; 16, 8, 24")
+    row("Section header", [C(SPS, "? AppTypography.bodySmallStyle", n=1, after=header_ss), C(SPS, "fontWeight: native ? FontWeight.w400 : FontWeight.w600,"),
+                           C(SPS, "color: context.conduitTheme.textSecondary,", n=1, after=header_ss),
+                           C(SPS, "padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),", n=1, after=header_ss), apple("bodySmallStyle", 13)],
+        "bodySmall 13 w400 textSecondary, 4 in from the card edge",
+        [S(CLK, ".appFont(size: ConnectionsLook.smallSize)", n=1), S(CLK, ".foregroundStyle(Palette.secondaryText)", n=1), S(CLK, "static let headerInset: CGFloat = 4")],
+        "type(13) `secondaryText`, 4 in")
+    row("Header to card", C(DC, "const SizedBox(height: Spacing.sm),", n=1, after=mcp_section), "8",
+        [S(CLK, "static let headerGap: CGFloat = 8"), S(CLK, ".padding(.bottom, ConnectionsLook.headerGap)")], "8")
+    row("Footer", [C(GS, "const SizedBox(height: Spacing.xs),", n=1, after="if (hasFooter) ...["), C(GS, "color: theme.textTertiary,", n=1, after="if (hasFooter) ...[")],
+        "4 below the card, bodySmall 13 textTertiary", [S(CLK, "static let footerGap: CGFloat = 4"), S(CLK, ".foregroundStyle(Palette.tertiaryText)")],
+        "4, type(13) `tertiaryText`")
+    row("Row height", [C(UR, "? TouchTarget.comfortable", n=1), C(EXT, "static const double comfortable = 48.0;")], "at least 48",
+        S(CLK, "static let rowHeight = Metrics.type(48)"), "at least type(48)")
+    row("Row padding", [C(UR, "horizontal: Spacing.md,", n=1, after="this.padding = const EdgeInsets.symmetric("),
+                        C(UR, "vertical: Spacing.sm,", n=1, after="this.padding = const EdgeInsets.symmetric(")],
+        "16 × 8", [S(CLK, "static let rowInset: CGFloat = 16"), S(CLK, "static let rowVertical: CGFloat = 8")], "16 × 8")
+    row("Leading glyph", [C(UR, "width: context.usesCupertinoChrome ? 40 : null,"), C(UR, "? Spacing.sm + Spacing.xs", n=1),
+                          C(SR, "size: IconSize.medium,", n=1, after=glyph_c), C(SR, ": theme.iconSecondary;", n=1, after=glyph_c)],
+        "Settings rows: a 20 icon in iconSecondary, centred in a 40 column, 12 before the title",
+        [S(CLK, "static let glyphBox = Metrics.type(40)"), S(CLK, "static let glyphGap: CGFloat = 12"), S(CLK, "static let glyph = Metrics.type(20)"),
+         S(CLK, "var color: Color = Palette.secondaryText")],
+        "type(20) in `secondaryText`, centred in a type(40) column, 12 before the title", "Conduit's MCP server rows have no glyph.")
+    row("Row title and subtitle", [C(UR, "style: AppTypography.bodyMediumStyle.copyWith(", n=1), apple("bodyMediumStyle", 16), C(UR, "const SizedBox(height: Spacing.xxs),", n=1),
+                                   C(UR, "style: AppTypography.bodySmallStyle", n=1)],
+        "bodyMedium 16 w400; subtitle 2 below, bodySmall 13 textSecondary",
+        [S(CLK, "static let titleSize = Metrics.type(16)"), S(CROW, "VStack(alignment: .leading, spacing: 2) {"), S(CLK, "static let smallSize = Metrics.type(13)")],
+        "type(16) `text`; subtitle 2 below, type(13) `secondaryText`")
+    row("Gap before trailing", C(UR, "const SizedBox(width: Spacing.sm),", n=1, after="if (widget.trailing != null) ...["), "8",
+        S(CLK, "static let trailingGap: CGFloat = 8"), "8")
+    row("Separator", [C(GS, "? (isDark ? const Color(0x80545458) : const Color(0x1F3C3C43))"), C(GS, ": (isDark ? const Color(0x99545458) : const Color(0x4A3C3C43));"),
+                      C(GS, "final thickness = modern ? 1.0 : 1 / MediaQuery.devicePixelRatioOf(context);"), C(GS, "end: endIndent ?? (modern ? Spacing.md : 0),")],
+        "iOS 26: 1 pt, 0x3C3C43 12% / 0x545458 50%, 16 in at both ends; before: a hairline at 29% / 60%, 16 in at the start",
+        [S(CLK, "? Palette.dynamic(0x3C3C43, 0x545458, lightAlpha: 0.12, darkAlpha: 0.5)"), S(CLK, ": Palette.dynamic(0x3C3C43, 0x545458, lightAlpha: 0.29, darkAlpha: 0.6)"),
+         S(CLK, ".frame(height: ConnectionsLook.nativeIOS26 ? 1 : 1 / max(displayScale, 1))"), S(CLK, ".padding(.trailing, ConnectionsLook.nativeIOS26 ? ConnectionsLook.rowInset : 0)")],
+        "the same; the Mac takes the hairline", "0x1F = 12%, 0x80 = 50%, 0x4A = 29%, 0x99 = 60%.")
+    row("Row menu", [C(SR, "icon: Icons.more_vert,"), C(SFS, "Icons.more_vert: 'ellipsis',"), C(SR, "iconColor: context.conduitTheme.iconSecondary,"),
+                     C(SR, "size: 40,", n=1, after="Widget? _actionsMenu(BuildContext context) {")],
+        "more_vert (SF ellipsis on iOS) in a 40 button, iconSecondary",
+        [S(CROW, 'Image(systemName: "ellipsis")'), S(CROW, ".appFont(size: Metrics.type(17), weight: .medium)"),
+         S(CROW, ".scaledFrame(width: ConnectionsLook.menuBox, height: ConnectionsLook.menuBox)")],
+        "ellipsis type(17) medium in a type(40) box, `secondaryText`")
+    row("Pending mark", C(SR, "dimension: 18,", n=1, after="Widget? _pendingMark()"), "an 18 spinner while the row's action runs",
+        S(CLK, ".scaledFrame(width: Metrics.type(18), height: Metrics.type(18))"), "a type(18) spinner")
+    row("Row subtitle", [C(DC, "'${servers[index].enabled ? l10n.enabledLabel : l10n.disabledLabel}\\n${_publicEndpoint(servers[index])}',"), C(DC, "subtitleMaxLines: 2,", n=1, after=mcp_section),
+                         C(DC, "showChevron: true,", n=1, after=mcp_section)],
+        "two lines, Enabled / Disabled over the endpoint; a chevron, tap to edit",
+        [S(CROW, 'return "\\(status) · \\(host)"'), S(CROW, ".scaledFrame(width: Metrics.type(7), height: Metrics.type(7))"), S(CROW, "HStack(alignment: .center, spacing: 6) {")],
+        "one line: a type(7) status dot (`success`, `warning`, `danger`, `tertiaryText`), 6, “status · host”; a menu instead of the chevron",
+        DEVIATION + "The status dot and one-line subtitle are AK.AI's.")
+    row("Empty state", [C(DC, "? CupertinoIcons.add_circled", n=1), C(DC, "color: context.conduitTheme.buttonPrimary,", n=1, after=empty),
+                        C(DC, "size: IconSize.medium,", n=1, after=empty), C(RU, '"directMcpEmptyTitle": "MCP-серверов пока нет"')],
+        "a row: title, help, add_circled 20 in buttonPrimary; «MCP-серверов пока нет»",
+        [S(CVW, 'ConnectionsTexts(title: Text("No servers yet"), subtitle: Text("Add a remote MCP server by its https address."))'), S(CVW, 'Image(systemName: "plus.circle")'),
+         S(CVW, ".foregroundStyle(Palette.primary)", n=1, after='Image(systemName: "plus.circle")'), xc("No servers yet", "Серверов пока нет")],
+        "a row with the server glyph: title, help, plus.circle type(20) in `primary`; «Серверов пока нет»")
+    row("Add in the header", [C(DC, "ConduitAdaptiveAppBarTextButton(", n=1), C(TB, "minSize: const Size(0, TouchTarget.minimum),", n=1, after=toolbar_button),
+                              C(TB, ": theme.buttonPrimary,", n=1, after=toolbar_button), C(RU, '"addDirectConnection": "Добавить подключение",')],
+        "a glass text button (iOS 26), 44 tall, label in buttonPrimary: «Добавить подключение»",
+        [S(CVW, 'Text("Add")'), S(CVW, ".appFont(size: ConnectionsLook.smallSize, weight: .semibold)"), S(CVW, ".foregroundStyle(Palette.primary)", n=1, after='Text("Add")'),
+         xc("Add", "Добавить")],
+        "plain “Add” / «Добавить», type(13) semibold `primary`, no glass, no 44 target",
+        FINDING + "Plain 13 pt text without glass or a 44 target.")
+    row("Error card", [C(DC, "return InsetGroupedSection(", n=1, after="class _OpenWebUiDirectConnectionsError extends StatelessWidget {"),
+                       C(DC, "Icon(Icons.sync_problem_outlined, color: theme.error),"), C(DC, "style: theme.bodySmall?.copyWith(color: theme.textSecondary),")],
+        "inset section (padding 16): error glyph 24 in error, 8, message bodySmall 13 textSecondary",
+        [S(CLK, 'Image(systemName: tone == .failure ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")'), S(CLK, "HStack(alignment: .top, spacing: 8) {"),
+         S(CLK, ".appFont(size: Metrics.type(15))"), S(CLK, ".padding(16)")],
+        "card, padding 16: glyph type(20) in `danger` (`success` for notices), 8, message type(15) `text`, detail type(13) `secondaryText`",
+        DEVIATION + "A 15 pt message in `text` with the detail under it, where Conduit has one 13 pt line.")
+    row("Log in button", None, "—",
+        [S(CROW, 'ConnectionsCapsule(title: Text("Log in"))'), S(CLK, ".appFont(size: Metrics.type(14), weight: .semibold)"), S(CLK, ".fill(prominent ? Palette.primary : Palette.control)"),
+         S(CLK, ".padding(.horizontal, 12)"), S(CLK, ".padding(.vertical, 6)"), S(CROW, ".buttonStyle(PressStyle())"), S(COMP, "var scale: CGFloat = 0.96"),
+         S(COMP, ".opacity(configuration.isPressed ? 0.8 : 1)", n=1, after="struct PressStyle: ButtonStyle {"), xc("Log in", "Войти")],
+        "capsule: type(14) semibold `onPrimary` on `primary`, 12 × 6, presses to 0.96 at 80% opacity; «Войти»", "AK.AI's own.")
+    row("Titles", [C(EN, '"directConnectionsTitle": "Direct Connections",'), C(RU, '"directConnectionsTitle": "Прямые подключения",')],
+        "“Direct Connections” / «Прямые подключения»",
+        [S(CVW, '.navigationTitle("Connections")'), xc("Connections", "Подключения"), S(CVW, 'title: Text("From your Claude account"),'),
+         xc("From your Claude account", "Из аккаунта Claude"), S(CVW, 'title: Text("Your servers"),'), xc("Your servers", "Свои серверы")],
+        "“Connections” / «Подключения»; sections «Из аккаунта Claude», «Свои серверы»", DEVIATION + "AK.AI's own sections.")
+
+
+def streaming_fade():
+    section("Streaming fade")
+    row("Chat replies", [C(AMW, "enableStreamingTextFade: false,"), C(AMW, "duration: const Duration(milliseconds: 260),", n=1, after="_streamingContentFadeController = AnimationController("),
+                         C(AMW, "_displayedContent.trim().isEmpty;")],
+        "tokens show the frame they arrive; the reply fades in once, 260 ms easeOutCubic, when its first text arrives",
+        [S(SRV, "static let fade = 0.32"), S(SFD, "label.textRenderer(RevealRenderer(fade: fade, now: context.date.timeIntervalSinceReferenceDate))"),
+         S(SFD, "if #available(iOS 18.0, macOS 15.0, *) {", n=1, after="private struct StreamingFadeModifier: ViewModifier {"),
+         S(SFD, "guard code.utf8.count <= 4096 else { return false }"), S(SFD, "if lines > 60 {")],
+        "every word fades in over 0.32 s, drawn per glyph by a text renderer; iOS 18 and macOS 15 only; code over 4 KB or 60 lines appears without the fade",
+        FINDING + "Conduit turns its per-token fade off in the chat; AK.AI fades each word.")
+    row("Fade curve", [C(CMW, "duration: const Duration(milliseconds: 320),"), C(CMW, "curve: Curves.easeOutCubic,", n=1, after="_streamingTextFadeController = AnimationController(")],
+        "the markdown widget's suffix fade (off in the chat): 320 ms easeOutCubic over the whole new suffix",
+        [S(SRV, "static let fade = 0.32"), S(SRV, "return progress * progress * (3 - 2 * progress)")], "0.32 s smoothstep, word by word",
+        "Same length; AK.AI eases with smoothstep and staggers the words.")
+    row("Pacing", None, "—",
+        [S(SRV, "static let maxLag = 0.45"), S(SRV, "let span = max(0, min(min(max(gap, 0.06), 0.35), now + Self.maxLag - start))")],
+        "a chunk's words start spread over the smoothed gap between chunks (0.06 … 0.35 s), never more than 0.45 s after arrival", "AK.AI's own.")
+    row("Reduce Motion", C(AMW, "if (_disableAnimations || !_uiTreatsAsStreaming) {"), "no fade",
+        [S(SFD, "@Environment(\\.accessibilityReduceMotion) private var reduceMotion"), S(SFD, "guard !reduceMotion else { return nil }")], "no fade")
+
+
 def resolve(loc, files, errors):
     lines = files.get(loc)
     if lines is None:
@@ -920,8 +1493,10 @@ class Files:
         self.cache = {}
 
     def read(self, side, path):
-        if side == "akai" and self.rev:
-            result = subprocess.run(["git", "-C", str(ROOT), "show", f"{self.rev}:{path}"], capture_output=True, text=True)
+        path, _, rev = path.partition("@")
+        rev = rev or (self.rev if side == "akai" else "")
+        if rev:
+            result = subprocess.run(["git", "-C", str(self.roots[side]), "show", f"{rev}:{path}"], capture_output=True, text=True)
             return result.stdout if result.returncode == 0 else None
         file = self.roots[side] / path
         return file.read_text(encoding="utf-8") if file.is_file() else None
@@ -963,7 +1538,7 @@ Generated by `docs/tools/design_mapping.py`; do not edit by hand. Regenerate aft
 python3 docs/tools/design_mapping.py --conduit ~/projects/conduit-fork
 ```
 
-Every row finds its lines by pattern, and the script exits non-zero, listing every pattern that matches no line or more than one, so the line numbers are those of the sources it ran on. `--check` verifies that this file is current; `--rev <commit>` reads the AK.AI sources from a commit instead of the working tree; `--show` prints every matched line. Conduit paths are relative to the Conduit repository (commit `{commit}`), AK.AI paths to this repository. {rows} rows.
+Every row finds its lines by pattern, and the script exits non-zero, listing every pattern that matches no line or more than one, so the line numbers are those of the sources it ran on. `--check` verifies that this file is current; `--rev <commit>` reads the AK.AI sources from a commit instead of the working tree; `--show` prints every matched line. Conduit paths are relative to the Conduit repository (commit `{commit}`), AK.AI paths to this repository; a Conduit path ending in `@<revision>` is code Conduit has since removed, read with `git show <revision>:<path>`. {rows} rows.
 
 Values are light / dark where they differ. “a% / b%” is textPrimary (0xFF000000 light, 0xFFECECEC dark) at that alpha. Sizes are points.
 
@@ -1010,6 +1585,14 @@ def build():
     message_list()
     sidebar()
     recency()
+    phone_drawer()
+    prompt_cards()
+    message_files()
+    file_viewer()
+    dictation()
+    voice_mode()
+    connections()
+    streaming_fade()
     mac()
 
 
