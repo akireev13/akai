@@ -54,6 +54,8 @@ print(fallback)
   shot iphone-voice-muted-dark dark voice-muted on
   shot iphone-settings-voice light settings on
   shot iphone-settings-voice-dark dark settings on
+  shot iphone-markdown light markdown on
+  shot iphone-markdown-top light markdown-top on
   cp "$(xcrun simctl get_app_container "$device" dev.kireyeu.akai data)/Documents/speech-voice-report.txt" "$out/ios-speech-voice-report.txt" || echo "::warning::No iOS speech voice report"
   xcrun simctl shutdown "$device" || true
 fi
@@ -104,6 +106,8 @@ macshot mac-voice-speaking voice-speaking fit Light on
 macshot mac-voice-listening-min voice-listening min Dark on
 macshot mac-settings-voice settings fit Light on
 macshot mac-settings-voice-dark settings fit Dark on
+macshot mac-markdown markdown fit Light on
+macshot mac-markdown-top markdown-top fit Light on
 cp "$containers/speech-voice-report.txt" "$out/mac-speech-voice-report.txt" 2>/dev/null || cp "$HOME/Documents/speech-voice-report.txt" "$out/mac-speech-voice-report.txt" 2>/dev/null || echo "::warning::No Mac speech voice report"
 
 ls -la "$out"

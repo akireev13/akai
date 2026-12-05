@@ -44,7 +44,7 @@ enum DemoMode {
             chats.messages = []
         } else {
             chats.selectedConversation = chats.conversations[0]
-            chats.messages = messages
+            chats.messages = screen.hasPrefix("markdown") ? markdownMessages(full: screen == "markdown") : messages
         }
 
         if screen.hasPrefix("voice") {
@@ -118,6 +118,39 @@ enum DemoMode {
 #if os(macOS)
     @MainActor
     private static func resizeWindow() {
+    private static let markdownAnswer = """
+    # Переезд в Лиссабон
+
+    Переезд проще разбить на три этапа. **Главное** — начать с документов: без них не откроют счёт и не сдадут квартиру на долгий срок.
+
+    ## Документы
+
+    - **NIF** — налоговый номер, оформляется за один день.
+    - Счёт в банке: Millennium или ActivoBank.
+    - Договор аренды минимум на год.
+
+    1. Подать на визу D8 в консульстве.
+    2. Записаться в AIMA сразу после приезда.
+
+    ### Совет
+
+    > Очередь в AIMA занимает два-три месяца, поэтому запись лучше сделать в первую неделю.
+
+    ```bash
+    curl -s https://example.org/slots | jq '.free'
+    ```
+
+    Если хотите, распишу бюджет на первый месяц.
+    """
+
+    private static func markdownMessages(full: Bool) -> [ChatMessage] {
+        let answer = full ? markdownAnswer : String(markdownAnswer.prefix { $0 != "1" })
+        return [
+            ChatMessage(id: "m1", role: "user", content: "Собираюсь переезжать в Лиссабон. С чего начать?"),
+            ChatMessage(id: "m2", role: "assistant", content: answer.trimmingCharacters(in: .whitespacesAndNewlines)),
+        ]
+    }
+
         guard let window = NSApp.windows.first(where: { $0.isVisible }) else { return }
         let visible = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1240, height: 800)
         let size = NSSize(width: min(1240, visible.width), height: min(800, visible.height))
