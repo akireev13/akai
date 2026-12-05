@@ -67,6 +67,20 @@ struct MessageAttachmentsView: View {
 #endif
     }
 
+    private var singleLimit: CGSize {
+        trailing ? CGSize(width: 280, height: 350) : CGSize(width: 500, height: 400)
+    }
+
+    private var tileSize: CGSize {
+        switch (trailing, images.count) {
+        case (true, 2): CGSize(width: 135, height: 180)
+        case (true, 3): CGSize(width: 135, height: 135)
+        case (true, _): CGSize(width: 90, height: 90)
+        case (false, 2): CGSize(width: 245, height: 245)
+        case (false, _): CGSize(width: 160, height: 160)
+        }
+    }
+
     @ViewBuilder
     private var imageStrip: some View {
         if images.count == 1, let image = images.first {
@@ -76,20 +90,18 @@ struct MessageAttachmentsView: View {
             .buttonStyle(.plain)
             .contextMenu { menu(for: image) }
         } else {
-            let side: CGFloat = images.count == 2 ? 245 : 160
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(images) { image in
-                        Button(action: { open(image) }) {
-                            thumbnail(image, side: side)
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu { menu(for: image) }
+            let size = tileSize
+            AttachmentFlow(spacing: trailing ? 4 : 8, maxItemWidth: .infinity, trailing: trailing) {
+                ForEach(images) { image in
+                    Button(action: { open(image) }) {
+                        thumbnail(image, size: size)
                     }
+                    .buttonStyle(.plain)
+                    .contextMenu { menu(for: image) }
+                    .padding(.vertical, trailing ? 0 : 8)
                 }
-                .padding(.vertical, trailing ? 0 : 8)
             }
-            .frame(maxWidth: 520, alignment: trailing ? .trailing : .leading)
+            .frame(maxWidth: trailing ? 280 : .infinity, alignment: trailing ? .trailing : .leading)
         }
     }
 
@@ -108,7 +120,7 @@ struct MessageAttachmentsView: View {
                                 .controlSize(.small)
                         }
                     }
-                    .frame(maxWidth: 500, maxHeight: 400, alignment: trailing ? .trailing : .leading)
+                    .frame(maxWidth: singleLimit.width, maxHeight: singleLimit.height, alignment: trailing ? .trailing : .leading)
             case .failure:
                 placeholder(side: 160, failed: true)
             default:
@@ -118,7 +130,7 @@ struct MessageAttachmentsView: View {
         .padding(.vertical, trailing ? 0 : 8)
     }
 
-    private func thumbnail(_ image: ChatAttachment, side: CGFloat) -> some View {
+    private func thumbnail(_ image: ChatAttachment, size: CGSize) -> some View {
         AsyncImage(url: image.url) { phase in
             switch phase {
             case .success(let picture):
@@ -134,7 +146,7 @@ struct MessageAttachmentsView: View {
                     .controlSize(.small)
             }
         }
-        .frame(width: side, height: side)
+        .frame(width: size.width, height: size.height)
         .background(Palette.containerHighest)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {

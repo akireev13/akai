@@ -1012,8 +1012,9 @@ def message_files():
     user_images = "Widget _buildFileImageLayout(List<dynamic> imageFiles, int imageCount) {"
     flow = S(MAV, "AttachmentFlow(spacing: trailing ? 4 : 8, maxItemWidth: trailing ? 280 : 300, trailing: trailing)")
     user = S(CMV, "MessageAttachmentsView(attachments: attachments, trailing: true)")
-    strip = [S(MAV, "let side: CGFloat = images.count == 2 ? 245 : 160"), S(MAV, "ScrollView(.horizontal, showsIndicators: false) {"),
-             S(MAV, ".frame(maxWidth: 520, alignment: trailing ? .trailing : .leading)")]
+    single = [S(MAV, "trailing ? CGSize(width: 280, height: 350) : CGSize(width: 500, height: 400)"),
+              S(MAV, ".frame(maxWidth: singleLimit.width, maxHeight: singleLimit.height, alignment: trailing ? .trailing : .leading)")]
+    grid = S(MAV, "AttachmentFlow(spacing: trailing ? 4 : 8, maxItemWidth: .infinity, trailing: trailing) {")
     fill = S(FC, ".background(Palette.containerHighest, in: RoundedRectangle(cornerRadius: 12, style: .continuous))")
     row("Card padding", C(EA, "padding: const EdgeInsets.all(Spacing.md),", n=1, after=card), "Spacing.md 16", S(FC, ".padding(16)"), "16")
     row("Card fill", [C(EA, "color: context.conduitTheme.cardBackground,"), C(EXT, "Color get cardBackground => surfaces.card;")],
@@ -1056,18 +1057,23 @@ def message_files():
                        C(UMB, "spacing: Spacing.xs,", n=1, after="Widget _buildUserNonImageFiles(List<dynamic> nonImageFiles) {"),
                        C(UMB, "constraints: const BoxConstraints(maxWidth: 280, maxHeight: 80),")],
         "Wrap to the trailing edge, 4 apart, cards up to 280 wide", [flow, user], "flow to the trailing edge, 4 apart, cards up to 280 wide")
+    cover = C(EIA, "fit: BoxFit.cover,", n=1, after="Widget _buildNetworkImage() {")
     row("Assistant images", [C(AMW, "constraints: const BoxConstraints(maxWidth: 500, maxHeight: 400),", n=1, after=items), C(AMW, "key: const ValueKey('assistant-attachment-grid'),"),
-                             C(AMW, "maxWidth: imageCount == 2 ? 245 : 160,", n=1, after=items)],
-        "one: up to 500 × 400; more: a Wrap, 8 apart, of 245 (two) or 160 (three or more) squares",
-        [S(MAV, ".frame(maxWidth: 500, maxHeight: 400, alignment: trailing ? .trailing : .leading)"), *strip],
-        "one: up to 500 × 400; more: 245 or 160 squares, 8 apart, in one row that scrolls sideways, at most 520 wide",
-        FINDING + "Extra images scroll sideways instead of wrapping onto new rows.")
-    row("User images", [C(UMB, "maxWidth: 280,", n=1, after=user_images), C(UMB, "maxWidth: 135,", n=1, after=user_images),
-                        C(UMB, "maxWidth: imageCount == 3 ? 135 : 90,", n=1, after=user_images)],
-        "one: up to 280 × 350; two: 135 × 180 side by side, 4 apart; more: 135 (three) or 90 squares wrapping within 280, 4 apart",
-        [user, S(MAV, ".frame(maxWidth: 500, maxHeight: 400, alignment: trailing ? .trailing : .leading)"), *strip],
-        "the assistant sizes, aligned to the trailing edge",
-        FINDING + "User images take the assistant sizes (one up to 500 × 400, others 245 / 160 in a scrolling row) instead of Conduit's smaller user grid.")
+                             C(AMW, "runSpacing: Spacing.sm,", n=1, after=items), C(AMW, "maxWidth: imageCount == 2 ? 245 : 160,", n=1, after=items), cover],
+        "one: a 500 × 400 box (narrower in a narrower column), the image cropped to fill it; more: a Wrap, 8 apart both ways, of 245 (two) or 160 (three or more) squares, cropped to fill",
+        [*single, grid, S(MAV, "case (false, 2): CGSize(width: 245, height: 245)"), S(MAV, "case (false, _): CGSize(width: 160, height: 160)"),
+         S(FC, "struct AttachmentFlow: Layout {")],
+        "one: fitted within 500 × 400, not cropped; more: a flow layout that wraps onto new rows, 8 apart both ways, of 245 (two) or 160 (three or more) squares, cropped to fill",
+        FINDING + "A single image is fitted inside the box instead of filling it and cropping.")
+    row("User images", [C(UMB, "maxHeight: 350,", n=1, after=user_images), C(UMB, "maxHeight: 180,", n=1, after=user_images),
+                        C(UMB, "padding: EdgeInsets.only(left: index == 0 ? 0 : Spacing.xs),", n=1, after=user_images),
+                        C(UMB, "constraints: const BoxConstraints(maxWidth: 280),", n=1, after=user_images), C(UMB, "alignment: WrapAlignment.end,", n=1, after=user_images),
+                        C(UMB, "maxWidth: imageCount == 3 ? 135 : 90,", n=1, after=user_images), cover],
+        "one: a 280 × 350 box, the image cropped to fill it; two: 135 × 180 side by side, 4 apart; more: 135 (three) or 90 squares wrapping to the trailing edge within 280, 4 apart",
+        [user, *single, S(MAV, "case (true, 2): CGSize(width: 135, height: 180)"), S(MAV, "case (true, 3): CGSize(width: 135, height: 135)"),
+         S(MAV, "case (true, _): CGSize(width: 90, height: 90)"), grid, S(MAV, ".frame(maxWidth: trailing ? 280 : .infinity, alignment: trailing ? .trailing : .leading)")],
+        "one: fitted within 280 × 350, not cropped; two: 135 × 180, 4 apart; more: 135 (three) or 90 squares in a flow to the trailing edge within 280, 4 apart",
+        FINDING + "A single image is fitted inside the box instead of filling it and cropping.")
     row("Image radius and shadow", [C(EIA, "borderRadius: BorderRadius.circular(AppBorderRadius.md),", n=1, after=wrap),
                                     C(EIA, "color: context.conduitTheme.cardShadow.withValues(alpha: 0.1),"), C(EXT, "Color get cardShadow => shadows.shadowSm.first.color;"),
                                     C(EIA, "blurRadius: 8,", n=1, after=wrap), C(EIA, "offset: const Offset(0, 2),", n=1, after=wrap)],
@@ -1076,8 +1082,8 @@ def message_files():
          S(MAV, ".shadow(color: Color.black.opacity(0.1), radius: 4, y: 2)", n=1), S(MAV, ".shadow(color: Color.black.opacity(0.1), radius: 4, y: 2)", n=2)],
         "radius 12 continuous; black 10%, radius 4, y 2",
         "Flutter blurRadius 8 → SwiftUI radius 4.")
-    row("Image margin", C(EIA, "? const EdgeInsets.symmetric(vertical: Spacing.sm)", n=1, after=wrap), "8 above and below in assistant messages, none in user messages",
-        [S(MAV, ".padding(.vertical, trailing ? 0 : 8)", n=1), S(MAV, ".padding(.vertical, trailing ? 0 : 8)", n=2)], "8 above and below in assistant messages, none in user messages")
+    row("Image margin", C(EIA, "? const EdgeInsets.symmetric(vertical: Spacing.sm)", n=1, after=wrap), "8 above and below each image in assistant messages, none in user messages",
+        [S(MAV, ".padding(.vertical, trailing ? 0 : 8)", n=1), S(MAV, ".padding(.vertical, trailing ? 0 : 8)", n=2)], "8 above and below each image in assistant messages, none in user messages")
     row("Context menu", None, "—",
         [S(MAV, 'Label("Open", systemImage: "eye")'), S(MAV, 'Label("Share or Save", systemImage: "square.and.arrow.up")'), S(MAV, 'Label("Copy Link", systemImage: "link")'),
          xc("Open", "Открыть"), xc("Share or Save", "Поделиться или сохранить"), xc("Copy Link", "Скопировать ссылку")],
