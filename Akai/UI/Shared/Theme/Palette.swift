@@ -25,6 +25,8 @@ enum Palette {
     static let success = dynamic(0x10A37F, 0x10A37F)
     static let warning = dynamic(0xF59E0B, 0xF59E0B)
     static let danger = dynamic(0xE21313, 0xEF4444)
+    static let dangerContainer = dynamic(0xE21313, 0xEF4444, lightAlpha: 0.12, darkAlpha: 0.24)
+    static let orange = dynamic(0xFF9800, 0xFF9800)
     static let selection = ink(0.08, 0.13)
     static let pressed = ink(0.13, 0.19)
     static let inlineCode = ink(0.07, 0.14)

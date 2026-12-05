@@ -52,22 +52,35 @@ struct VoiceScreen: View {
     var model: String
     var onEnd: () -> Void
 
+    @Environment(\.textScale) private var textScale
+    @State private var spokenHeight: CGFloat = 0
+
     var body: some View {
         VStack(spacing: 0) {
             Text("Voice mode")
                 .appFont(size: Metrics.type(17), weight: .semibold)
                 .foregroundStyle(Palette.text)
                 .frame(maxWidth: .infinity)
-                .frame(height: 44)
+                .scaledFrame(height: Metrics.control)
+                .overlay(alignment: .leading) {
+                    Button(action: onEnd) {
+                        ToolbarGlyph(systemImage: "xmark")
+                            .chromeSurface(Circle())
+                    }
+                    .buttonStyle(PressStyle())
+                    .accessibilityLabel(Text("Close"))
+                    .help(Text("Close"))
+                    .padding(.leading, 16)
+                }
 
             if let error = session.errorMessage {
                 Text(error)
                     .appFont(size: Metrics.type(16))
-                    .foregroundStyle(Palette.danger)
+                    .foregroundStyle(Palette.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.danger.opacity(0.12)))
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.dangerContainer))
                     .padding(.horizontal, 16)
                     .padding(.top, 16)
                     .transition(.opacity)
@@ -90,7 +103,7 @@ struct VoiceScreen: View {
                 }
                 .padding(.top, 8)
 
-                VoiceOrb(phase: session.phase, muted: session.isMuted, inputLevel: session.inputLevel, outputLevel: session.outputLevel)
+                VoiceOrb(phase: session.phase, muted: session.isMuted, inputLevel: session.inputLevel)
                     .padding(.top, 40)
 
                 Text(phaseLabel)
@@ -100,14 +113,7 @@ struct VoiceScreen: View {
                     .contentTransition(.opacity)
                     .animation(.easeOut(duration: 0.2), value: phaseLabel)
 
-                Text(spokenText)
-                    .appFont(size: Metrics.type(17))
-                    .lineSpacing(Metrics.type(17) * 0.16)
-                    .foregroundStyle(Palette.ink(0.82, 0.82))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(7)
-                    .truncationMode(.head)
-                    .frame(maxHeight: 220)
+                spokenView
                     .padding(.top, 24)
                     .opacity(spokenText.isEmpty ? 0 : 1)
             }
@@ -127,24 +133,51 @@ struct VoiceScreen: View {
         .animation(.easeOut(duration: 0.2), value: session.isActive)
     }
 
+    private var spokenView: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                Text(spokenText)
+                    .appFont(size: Metrics.type(17))
+                    .lineSpacing(Metrics.type(17) * textScale * 0.257)
+                    .foregroundStyle(Palette.ink(0.82, 0.82))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .id(Self.spokenEnd)
+                    .onGeometryChange(for: CGFloat.self) { geometry in
+                        geometry.size.height
+                    } action: { height in
+                        spokenHeight = height
+                    }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .defaultScrollAnchor(.bottom)
+            .frame(height: min(spokenHeight, 220))
+            .onChange(of: spokenText) {
+                proxy.scrollTo(Self.spokenEnd, anchor: .bottom)
+            }
+        }
+    }
+
+    private static let spokenEnd = "spokenEnd"
+
     private var controls: some View {
         HStack(alignment: .top, spacing: 20) {
             VoiceControl(
                 systemImage: session.isMuted ? "mic.slash.fill" : "mic.fill",
                 label: session.isMuted ? String(localized: "Unmute") : String(localized: "Mute"),
-                tint: session.isMuted ? Palette.warning : Palette.text,
+                color: session.isMuted ? Palette.success : Palette.orange,
                 action: { session.toggleMute() }
             )
 
             if session.isActive {
-                VoiceControl(systemImage: "stop.fill", label: String(localized: "Stop"), tint: Palette.text) {
+                VoiceControl(systemImage: "stop.fill", label: String(localized: "Stop"), color: Palette.orange) {
                     Haptics.shared.mediumTap()
                     session.interrupt()
                 }
                 .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
 
-            VoiceControl(systemImage: "phone.down.fill", label: String(localized: "End"), tint: .white, fill: Palette.danger, action: { onEnd() })
+            VoiceControl(systemImage: "phone.down.fill", label: String(localized: "End"), color: Palette.danger, action: { onEnd() })
                 .keyboardShortcut(.cancelAction)
         }
     }
@@ -201,8 +234,7 @@ struct VoiceScreen: View {
 struct VoiceControl: View {
     var systemImage: String
     var label: String
-    var tint: Color
-    var fill: Color?
+    var color: Color
     var action: () -> Void
 
     var body: some View {
@@ -210,36 +242,18 @@ struct VoiceControl: View {
             VStack(spacing: 8) {
                 Image(systemName: systemImage)
                     .appFont(size: Metrics.type(30))
-                    .foregroundStyle(tint)
+                    .foregroundStyle(.white)
                     .scaledFrame(width: Metrics.type(62), height: Metrics.type(62))
-                    .background {
-                        if let fill {
-                            Circle().fill(fill)
-                        }
-                    }
-                    .modifier(VoiceControlSurface(glass: fill == nil))
+                    .background(Circle().fill(color))
                     .contentShape(Circle())
 
                 Text(label)
                     .appFont(size: Metrics.type(13), weight: .semibold)
-                    .foregroundStyle(Palette.secondaryText)
+                    .foregroundStyle(color)
             }
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(Text(label))
         .help(Text(label))
-    }
-}
-
-private struct VoiceControlSurface: ViewModifier {
-    var glass: Bool
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if glass {
-            content.chromeSurface(Circle())
-        } else {
-            content
-        }
     }
 }

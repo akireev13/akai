@@ -4,7 +4,6 @@ struct VoiceOrb: View {
     var phase: VoiceSession.Phase
     var muted: Bool
     var inputLevel: Float
-    var outputLevel: Float
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -66,9 +65,7 @@ struct VoiceOrb: View {
     }
 
     private func speaking(pulse: Double) -> some View {
-        let level = Double(min(max(outputLevel, 0), 1))
-        let scale = 1 + 0.2 * (0.35 * pulse + 0.65 * level)
-        return Circle()
+        Circle()
             .fill(Palette.primary.opacity(0.2))
             .overlay(Circle().strokeBorder(Palette.primary, lineWidth: 3))
             .overlay(
@@ -77,7 +74,7 @@ struct VoiceOrb: View {
                     .foregroundStyle(Palette.primary)
             )
             .frame(width: 120, height: 120)
-            .scaleEffect(scale)
+            .scaleEffect(1 + pulse * 0.2)
     }
 
     private func starting(spin: Double) -> some View {
