@@ -267,8 +267,13 @@ struct RevealTracker {
     }
 
     private mutating func moveBoundary(at now: Double) {
-        guard text.utf8.count - start > Self.longTail,
-              let cut = Self.boundary(in: tail(from: start), keeping: Self.keptTail) else { return }
+        let tailBytes = text.utf8.count - start
+        guard tailBytes > Self.longTail, units.count > 0 else { return }
+        let unsettled = schedule.total - schedule.firstUnsettled(at: now)
+        let bytesPerUnit = Double(tailBytes) / Double(units.count)
+        let kept = max(Self.keptTail, Int(Double(unsettled) * bytesPerUnit * 1.25) + 200)
+        guard tailBytes - kept > Self.keptTail,
+              let cut = Self.boundary(in: tail(from: start), keeping: kept) else { return }
         let candidate = RevealUnits(plain(tail(from: start + cut)))
         guard candidate.count <= units.count,
               units.codes.suffix(candidate.count).elementsEqual(candidate.codes) else { return }
