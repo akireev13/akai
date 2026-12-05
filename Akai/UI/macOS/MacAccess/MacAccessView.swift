@@ -153,8 +153,6 @@ struct MacAccessView: View {
                     folder: folder,
                     name: access.name(folder),
                     missing: access.missing.contains(folder.id),
-                    sync: access.sync[folder.id],
-                    online: access.isOnline,
                     onReveal: { access.reveal(folder) },
                     onRemove: { pendingRemoval = folder }
                 )
@@ -166,7 +164,7 @@ struct MacAccessView: View {
         } header: {
             Text("Folders").appFont(.headline)
         } footer: {
-            Text("Claude can read, change, move and delete files in these folders; deleted files go to the Trash. The files stay on this Mac: Claude brings over to the server only what a task needs, and syncs a folder only when you ask.")
+            Text("Claude can read, change, move and delete files in these folders; deleted files go to the Trash. The files stay on this Mac: Claude brings over to the server only what a task needs.")
                 .appFont(.footnote)
         }
     }
@@ -424,8 +422,6 @@ struct MacFolderRow: View {
     let folder: MacFolder
     var name: String
     var missing: Bool
-    var sync: MacSyncState?
-    var online: Bool
     var onReveal: () -> Void
     var onRemove: () -> Void
 
@@ -456,10 +452,6 @@ struct MacFolderRow: View {
                         .foregroundStyle(Palette.secondaryText)
                         .lineLimit(1)
                         .truncationMode(.middle)
-
-                    if let line = syncLine {
-                        line
-                    }
                 }
             }
 
@@ -485,35 +477,6 @@ struct MacFolderRow: View {
             .accessibilityLabel(Text("More"))
         }
         .padding(.vertical, 3)
-    }
-
-    private var syncLine: AnyView? {
-        guard let sync else { return nil }
-        switch sync.state {
-        case "running":
-            return AnyView(caption(Text("Syncing…"), symbol: "arrow.triangle.2.circlepath", color: Palette.secondaryText))
-        case "error":
-            return AnyView(caption(Text(verbatim: sync.error ?? String(localized: "Sync failed")), symbol: "exclamationmark.triangle", color: Palette.danger))
-        default:
-            if let date = sync.syncedAt {
-                return AnyView(caption(Text("Synced \(date.formatted(.relative(presentation: .named)))"), symbol: "checkmark.icloud", color: Palette.secondaryText))
-            }
-            return nil
-        }
-    }
-
-    private func caption(_ text: Text, symbol: String, color: Color) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Image(systemName: symbol)
-                .appFont(size: 10)
-                .accessibilityHidden(true)
-            text
-                .lineLimit(2)
-                .truncationMode(.middle)
-        }
-        .appFont(size: 11)
-        .foregroundStyle(color)
-        .padding(.top, 2)
     }
 }
 

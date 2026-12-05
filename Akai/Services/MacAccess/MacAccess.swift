@@ -42,13 +42,6 @@ struct MacFolder: Codable, Identifiable, Hashable {
     }
 }
 
-struct MacSyncState: Equatable {
-    var state: String
-    var syncedAt: Date?
-    var error: String?
-    var serverPath: String?
-}
-
 struct MacActivityItem: Identifiable, Equatable {
     let id = UUID()
     let tool: String
@@ -88,7 +81,6 @@ final class MacAccess {
     private(set) var helperState: MacHelper.State = .missing
     private(set) var state: MacLinkState = .off
     private(set) var refusal: String?
-    private(set) var sync: [String: MacSyncState] = [:]
     private(set) var activity: [MacActivityItem] = []
     private(set) var runs: [MacRunItem] = []
     private(set) var openAtLogin = false
@@ -331,7 +323,6 @@ final class MacAccess {
             url.stopAccessingSecurityScopedResource()
         }
         folders.removeAll { $0.id == folder.id }
-        sync[folder.id] = nil
         missing.remove(folder.id)
         saveFolders()
         refresh()
@@ -432,43 +423,6 @@ final class MacAccess {
         UserDefaults.standard.set(false, forKey: Key.enabled)
         state = .off
         notice = String(localized: "Access was turned off from another device. Turn it on again to let Claude use this Mac.")
-    }
-
-    func ready(_ message: [String: Any]) {
-        guard let list = message["folders"] as? [[String: Any]] else { return }
-        for item in list {
-            guard let id = item["id"] as? String else { continue }
-            var current = sync[id] ?? MacSyncState(state: "idle")
-            if let path = item["server_path"] as? String {
-                current.serverPath = path
-            }
-            if let state = item["sync_state"] as? [String: Any] {
-                apply(state, to: &current)
-            }
-            sync[id] = current
-        }
-    }
-
-    func syncChanged(_ message: [String: Any]) {
-        guard let id = message["folder"] as? String else { return }
-        var current = sync[id] ?? MacSyncState(state: "idle")
-        apply(message, to: &current)
-        if let path = message["server_path"] as? String {
-            current.serverPath = path
-        }
-        sync[id] = current
-    }
-
-    private func apply(_ object: [String: Any], to current: inout MacSyncState) {
-        if let state = object["state"] as? String {
-            current.state = state
-        }
-        if let seconds = (object["synced_at"] as? NSNumber)?.doubleValue {
-            current.syncedAt = Date(timeIntervalSince1970: seconds)
-        }
-        if object.keys.contains("error") {
-            current.error = object["error"] as? String
-        }
     }
 
     func record(tool: String, args: [String: Any], call: String) -> UUID? {
@@ -588,9 +542,6 @@ extension MacAccess {
         ]
         missing = []
         state = .online(since: now.addingTimeInterval(-3 * 3600))
-        sync = [
-            "demo-contracts": MacSyncState(state: "idle", syncedAt: now.addingTimeInterval(-120), error: nil, serverPath: "Mac/MacBook Air Андрея/Договоры"),
-        ]
         runs = [
             MacRunItem(id: "c2", command: "xcodebuild -scheme Shop -destination 'platform=macOS' build", cwd: "Shop", started: now.addingTimeInterval(-40)),
             MacRunItem(id: "c1", command: "git status --short", cwd: "Shop", started: now.addingTimeInterval(-300), finished: now.addingTimeInterval(-299), exit: 0),

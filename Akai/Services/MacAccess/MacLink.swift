@@ -230,7 +230,6 @@ final class MacLink {
                 owner?.linkChanged(.online(since: now))
                 startPinging(task, gen)
             }
-            owner?.ready(object)
         case "error":
             refused = object["code"] as? String
             owner?.linkRefused(object["message"] as? String ?? refused)
@@ -240,8 +239,6 @@ final class MacLink {
             if let id = object["id"] as? String {
                 calls.removeValue(forKey: id)?.cancel()
             }
-        case "sync":
-            owner?.syncChanged(object)
         default:
             break
         }
