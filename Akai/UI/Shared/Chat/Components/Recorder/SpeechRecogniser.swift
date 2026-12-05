@@ -3,220 +3,161 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 21/12/2023.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
-//#if os(iOS)
 import Foundation
-import Speech
+import AVFoundation
 
-actor SpeechRecognizer: ObservableObject {
-    enum RecognizerError: Error {
-        case nilRecognizer
-        case notAuthorizedToRecognize
-        case notPermittedToRecord
-        case recognizerIsUnavailable
-        
-        var message: String {
-            switch self {
-            case .nilRecognizer: return "Can't initialize speech recognizer"
-            case .notAuthorizedToRecognize: return "Not authorized to recognize speech"
-            case .notPermittedToRecord: return "Not permitted to record audio"
-            case .recognizerIsUnavailable: return "Recognizer is unavailable"
-            }
-        }
+@MainActor
+final class SpeechRecognizer: ObservableObject {
+    enum State: Equatable {
+        case idle
+        case starting
+        case recording
+        case transcribing
     }
-    
-    @MainActor var transcript: String = ""
-    
-    private var audioEngine: AVAudioEngine?
-    private var request: SFSpeechAudioBufferRecognitionRequest?
-    private var task: SFSpeechRecognitionTask?
-    var recognizer: SFSpeechRecognizer?
-    private var onUpdate: ((String) -> ())?
-    
-    /**
-     Initializes a new speech recognizer. If this is the first time you've used the class, it
-     requests access to the speech recognizer and the microphone.
-     */
-    func userInit() {
-        if recognizer != nil {
-            return
-        }
-        
-        recognizer = SFSpeechRecognizer()
-        guard recognizer != nil else {
-            transcribe(RecognizerError.nilRecognizer)
-            return
-        }
-        
-        Task {
-            do {
-                
-            
-                let authStatus = SFSpeechRecognizer.authorizationStatus()
-                
-                switch authStatus {
-                case .authorized:
-                   print("authorised")
-                case .denied, .restricted, .notDetermined:
-                    print("denicd")
-                @unknown default:
-                    print("wtf")
-                    break
-                }
-                
-                guard await SFSpeechRecognizer.hasAuthorizationToRecognize() else {
-                    throw RecognizerError.notAuthorizedToRecognize
-                }
-#if os(iOS)
-                guard await AVAudioSession.sharedInstance().hasPermissionToRecord() else {
-                    throw RecognizerError.notPermittedToRecord
-                }
-#endif
-            } catch {
-                transcribe(error)
-            }
-        }
+
+    @Published private(set) var state: State = .idle
+    @Published private(set) var transcript = ""
+    @Published private(set) var notice: String?
+    @Published private(set) var level: Float = 0
+
+    private var io: SpeechAudioIO?
+    private var engine: DictationEngine?
+    private var finishing: Task<Void, Never>?
+    private var noticeTask: Task<Void, Never>?
+    private var activity = VoiceActivityDetector()
+    private var onUpdate: ((String) -> Void)?
+
+    var isActive: Bool {
+        state != .idle
     }
-    
-    private func setUpdateHandler(_ handler: @escaping (_ message: String) -> ()) {
-        onUpdate = handler
+
+    var usesServer: Bool {
+        engine?.kind == .serverBatch
     }
-    
-    @MainActor func startTranscribing(onUpdate: @escaping (_ message: String) -> ()) {
-        Task {
-            await self.setUpdateHandler(onUpdate)
-            await transcribe()
-        }
-    }
-    
-    @MainActor func resetTranscript() {
-        Task {
-            await reset()
-        }
-    }
-    
-    @MainActor func stopTranscribing() {
-        Task {
-            await reset()
-        }
-    }
-    
-    /**
-     Begin transcribing audio.
-     
-     Creates a `SFSpeechRecognitionTask` that transcribes speech to text until you call `stopTranscribing()`.
-     The resulting transcription is continuously written to the published `transcript` property.
-     */
-    private func transcribe() {
-        guard let recognizer, recognizer.isAvailable else {
-            self.transcribe(RecognizerError.recognizerIsUnavailable)
-            return
-        }
-        
+
+    func start(onUpdate: @escaping (String) -> Void) async -> Bool {
+        guard state == .idle else { return false }
+        state = .starting
+        transcript = ""
+        self.onUpdate = onUpdate
+        var made: DictationEngine?
+        var opened: SpeechAudioIO?
         do {
-            let (audioEngine, request) = try Self.prepareEngine()
-            self.audioEngine = audioEngine
-            self.request = request
-            self.task = recognizer.recognitionTask(with: request, resultHandler: { [weak self] result, error in
-                self?.recognitionHandler(audioEngine: audioEngine, result: result, error: error)
-            })
+            let speechAuthorized = try await DictationEngines.prepare()
+            guard state == .starting else { return false }
+            let engine = try DictationEngines.make(speechAuthorized: speechAuthorized)
+            made = engine
+            let io = SpeechAudioIO(voiceProcessing: false, playback: false)
+            opened = io
+            engine.onPartial = { [weak self] text in
+                guard let self, self.state == .recording else { return }
+                self.transcript = text
+                self.onUpdate?(text)
+            }
+            engine.onEnded = { [weak self] result in
+                self?.ended(result)
+            }
+            activity.reset()
+            io.onLevel = { @Sendable [weak self] level, duration in
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        self?.heard(level: level, duration: duration)
+                    }
+                }
+            }
+            try engine.start()
+            io.attach({ @Sendable buffer in
+                engine.append(buffer)
+            }, preroll: false)
+            try io.start()
+            self.engine = engine
+            self.io = io
+            state = .recording
+            return true
         } catch {
-            print("error here")
-            self.reset()
-            self.transcribe(error)
+            made?.cancel()
+            opened?.stop()
+            state = .idle
+            show(error)
+            return false
         }
     }
-    
-    /// Reset the speech recognizer.
-    private func reset() {
-        task?.cancel()
-        audioEngine?.stop()
-        audioEngine = nil
-        request = nil
-        task = nil
-    }
-    
-    private static func prepareEngine() throws -> (AVAudioEngine, SFSpeechAudioBufferRecognitionRequest) {
-        let audioEngine = AVAudioEngine()
-        
-        let request = SFSpeechAudioBufferRecognitionRequest()
-        request.shouldReportPartialResults = true
-        
-#if os(iOS) || os(visionOS)
-        let audioSession = AVAudioSession.sharedInstance()
-        try audioSession.setCategory(.playAndRecord, mode: .measurement, options: .duckOthers)
-        try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
-#endif
-        let inputNode = audioEngine.inputNode
-        
-        let recordingFormat = inputNode.outputFormat(forBus: 0)
-        inputNode.installTap(onBus: 0, bufferSize: 1024, format: recordingFormat) { (buffer: AVAudioPCMBuffer, when: AVAudioTime) in
-            request.append(buffer)
-        }
-        audioEngine.prepare()
-        try audioEngine.start()
-        
-        return (audioEngine, request)
-    }
-    
-    nonisolated private func recognitionHandler(audioEngine: AVAudioEngine, result: SFSpeechRecognitionResult?, error: Error?) {
-        let receivedFinalResult = result?.isFinal ?? false
-        let receivedError = error != nil
-        
-        if receivedFinalResult || receivedError {
-            audioEngine.stop()
-            audioEngine.inputNode.removeTap(onBus: 0)
-        }
-        
-        if let result {
-            transcribe(result.bestTranscription.formattedString)
+
+    private func heard(level: Float, duration: Double) {
+        guard state == .recording else { return }
+        self.level = VoiceActivityDetector.normalized(level)
+        if activity.process(level: level, duration: duration) == .started {
+            engine?.noteSpeech()
         }
     }
-    
-    
-    nonisolated private func transcribe(_ message: String) {
-        Task { @MainActor in
-            transcript = message
-            if !message.isEmpty {
-                await onUpdate?(message)
+
+    private func ended(_ result: Result<String, Error>) {
+        guard state == .recording else { return }
+        if case .success(let text) = result, !text.isEmpty {
+            transcript = text
+            onUpdate?(text)
+        }
+        stopAudio()
+        engine = nil
+        state = .idle
+    }
+
+    func stop() {
+        guard state == .recording, let engine else {
+            if state == .starting {
+                state = .idle
             }
+            return
+        }
+        stopAudio()
+        state = .transcribing
+        finishing = Task { [weak self] in
+            do {
+                let text = try await engine.finish()
+                guard let self, !Task.isCancelled else { return }
+                if !text.isEmpty {
+                    self.transcript = text
+                    self.onUpdate?(text)
+                } else if engine.kind == .serverBatch {
+                    self.show(DictationError.nothingRecognised)
+                }
+            } catch is CancellationError {
+            } catch {
+                self?.show(error)
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.engine = nil
+            self.finishing = nil
+            self.state = .idle
         }
     }
-    nonisolated private func transcribe(_ error: Error) {
-        var errorMessage = ""
-        if let error = error as? RecognizerError {
-            errorMessage += error.message
-        } else {
-            errorMessage += error.localizedDescription
-        }
-        Task { @MainActor [errorMessage] in
-            transcript = "<< \(errorMessage) >>"
+
+    func cancel() {
+        finishing?.cancel()
+        finishing = nil
+        engine?.cancel()
+        engine = nil
+        stopAudio()
+        state = .idle
+    }
+
+    private func stopAudio() {
+        io?.detach()
+        io?.stop()
+        io = nil
+        level = 0
+    }
+
+    private func show(_ error: Error) {
+        notice = error.localizedDescription
+        noticeTask?.cancel()
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.notice = nil
         }
     }
 }
-
-
-extension SFSpeechRecognizer {
-    static func hasAuthorizationToRecognize() async -> Bool {
-        await withCheckedContinuation { continuation in
-            requestAuthorization { status in
-                continuation.resume(returning: status == .authorized)
-            }
-        }
-    }
-}
-
-
-#if os(iOS)
-extension AVAudioSession {
-    func hasPermissionToRecord() async -> Bool {
-        await withCheckedContinuation { continuation in
-            requestRecordPermission { authorized in
-                continuation.resume(returning: authorized)
-            }
-        }
-    }
-}
-#endif
-//#endif

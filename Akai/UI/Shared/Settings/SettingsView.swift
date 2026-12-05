@@ -25,6 +25,8 @@ struct SettingsView: View {
     @State private var signingOut = false
     @State private var claudeError: String?
     @AppStorage(TextScale.storageKey) private var textScale: Double = TextScale.platformDefault
+    @AppStorage(DictationLanguage.storageKey) private var dictationLanguage: DictationLanguage = .automatic
+    @AppStorage(DictationRecognition.storageKey) private var dictationRecognition: DictationRecognition = .device
 
     private var account: AccountStore {
         AccountStore.shared
@@ -38,6 +40,7 @@ struct SettingsView: View {
                 accountSection
                 claudeSection
                 answersSection
+                dictationSection
                 appSection
                 linksSection
                 signOutSection
@@ -234,6 +237,43 @@ struct SettingsView: View {
                 Text("Fable is unavailable until \(until.formatted(date: .omitted, time: .shortened)) — answers come from Opus")
                     .appFont(.footnote)
             }
+        }
+    }
+
+    private var dictationSection: some View {
+        Section {
+            Picker(selection: $dictationLanguage) {
+                Text("Automatic").tag(DictationLanguage.automatic)
+                Text(verbatim: "Русский").tag(DictationLanguage.russian)
+                Text(verbatim: "English").tag(DictationLanguage.english)
+            } label: {
+                Label("Dictation language", systemImage: "globe")
+                    .foregroundStyle(Color(.label))
+            }
+
+            Picker(selection: $dictationRecognition) {
+                Text("On device").tag(DictationRecognition.device)
+                Text("Server").tag(DictationRecognition.server)
+            } label: {
+                Label("Recognition", systemImage: "waveform.badge.mic")
+                    .foregroundStyle(Color(.label))
+            }
+        } header: {
+            Text("Dictation").appFont(.headline)
+        } footer: {
+            Group {
+                if SpeechCapabilities.shared.flag("hub_transcribe") == false {
+                    Text("This server cannot recognise speech, so dictation uses the device.")
+                } else if dictationRecognition == .server {
+                    Text("Recordings go to your AK.AI server and are recognised there.")
+                } else {
+                    Text("Speech is recognised on this device. When it can't be, the recording goes to your AK.AI server.")
+                }
+            }
+            .appFont(.footnote)
+        }
+        .task {
+            await SpeechCapabilities.shared.refresh(AccountStore.shared.client)
         }
     }
 
