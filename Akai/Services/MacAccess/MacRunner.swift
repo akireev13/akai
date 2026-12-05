@@ -95,7 +95,7 @@ enum MacRunner {
         let stdout = MacTailBuffer(limit: keep)
         let stderr = MacTailBuffer(limit: keep)
 
-        var actions: posix_spawn_file_actions_t = nil
+        var actions: posix_spawn_file_actions_t? = nil
         posix_spawn_file_actions_init(&actions)
         defer { posix_spawn_file_actions_destroy(&actions) }
         posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
@@ -103,7 +103,7 @@ enum MacRunner {
         posix_spawn_file_actions_adddup2(&actions, errors.fileHandleForWriting.fileDescriptor, 2)
         posix_spawn_file_actions_addchdir_np(&actions, directory)
 
-        var attributes: posix_spawnattr_t = nil
+        var attributes: posix_spawnattr_t? = nil
         posix_spawnattr_init(&attributes)
         defer { posix_spawnattr_destroy(&attributes) }
         posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT))

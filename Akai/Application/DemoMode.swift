@@ -187,7 +187,7 @@ enum DemoMode {
         let card = ChatPrompt(
             id: "approval-mac",
             kind: .approval,
-            text: "Claude хочет выполнить команду на Маке «MacBook Air Андрея»:\n\nxcodebuild -scheme Shop -destination 'platform=macOS' build\nпапка: /Users/andrei/Projects/Shop",
+            text: "Claude хочет выполнить команду на Маке «MacBook Air Андрея»:\n\nxcodebuild -scheme Shop -destination 'platform=macOS' build\nпапка: Shop",
             choices: ["once", "always", "deny"],
             multiSelect: false,
             runID: "demo",
