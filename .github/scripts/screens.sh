@@ -37,12 +37,19 @@ print(fallback)
     xcrun simctl launch "$device" dev.kireyeu.akai -AkaiDemo "$screen" -AkaiClaude "$claude" -AppleLanguages "(ru)" -AppleLocale ru_RU
     sleep 8
     xcrun simctl io "$device" screenshot "$out/$name.png"
+    for _ in 1 2 3 4; do
+      [ "$(stat -f%z "$out/$name.png")" -gt 80000 ] && break
+      sleep 6
+      xcrun simctl io "$device" screenshot "$out/$name.png"
+    done
   }
 
   shot iphone-chat light chat on
   shot iphone-new light new on
   shot iphone-sidebar light sidebar on
   shot iphone-chat-dark dark chat on
+  shot iphone-sidebar-dark dark sidebar on
+  shot iphone-new-dark dark new on
   shot iphone-new-banner light new off
   shot iphone-voice-listening light voice-listening on
   shot iphone-voice-listening-dark dark voice-listening on
@@ -56,6 +63,7 @@ print(fallback)
   shot iphone-settings-voice-dark dark settings on
   shot iphone-markdown light markdown on
   shot iphone-markdown-top light markdown-top on
+  shot iphone-markdown-dark dark markdown on
   cp "$(xcrun simctl get_app_container "$device" dev.kireyeu.akai data)/Documents/speech-voice-report.txt" "$out/ios-speech-voice-report.txt" || echo "::warning::No iOS speech voice report"
   for language in english russian; do
     xcrun simctl terminate "$device" dev.kireyeu.akai >/dev/null 2>&1 || true
@@ -105,6 +113,7 @@ macshot() {
 }
 
 macshot mac-chat chat fit Light on
+macshot mac-chat-dark chat fit Dark on
 macshot mac-new new fit Dark on
 macshot mac-new-min new min Light off
 macshot mac-chat-min chat min Light off
@@ -114,6 +123,7 @@ macshot mac-settings-voice settings fit Light on
 macshot mac-settings-voice-dark settings fit Dark on
 macshot mac-markdown markdown fit Light on
 macshot mac-markdown-top markdown-top fit Light on
+macshot mac-markdown-dark markdown fit Dark on
 cp "$containers/speech-voice-report.txt" "$out/mac-speech-voice-report.txt" 2>/dev/null || cp "$HOME/Documents/speech-voice-report.txt" "$out/mac-speech-voice-report.txt" 2>/dev/null || echo "::warning::No Mac speech voice report"
 for language in english russian; do
   "$app/Contents/MacOS/Akai" -AkaiDemo settings -AkaiClaude on -AppleLanguages "(ru)" -AppleLocale ru_RU -AkaiLanguage "$language" &
