@@ -623,6 +623,16 @@
         }
       }
     },
+    "Details": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подробности"
+          }
+        }
+      }
+    },
     "Devices": {
       "localizations": {
         "ru": {
@@ -873,6 +883,16 @@
         }
       }
     },
+    "Hide details": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть подробности"
+          }
+        }
+      }
+    },
     "If Claude emails you a sign-in link, copy the link and press “Paste the link from the email”.": {
       "localizations": {
         "ru": {
@@ -919,6 +939,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Последняя активность %@"
+          }
+        }
+      }
+    },
+    "Last page: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последняя страница: %@"
           }
         }
       }

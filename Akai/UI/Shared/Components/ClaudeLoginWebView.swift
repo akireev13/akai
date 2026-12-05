@@ -14,8 +14,10 @@ struct ClaudeLoginProxy: Equatable {
 }
 
 @MainActor
+@Observable
 final class ClaudeLoginController {
-    fileprivate weak var webView: WKWebView?
+    @ObservationIgnored fileprivate weak var webView: WKWebView?
+    private(set) var events: [String] = []
 
     var isReady: Bool {
         webView != nil
@@ -23,6 +25,26 @@ final class ClaudeLoginController {
 
     func load(_ url: URL) {
         webView?.load(URLRequest(url: url))
+    }
+
+    func reset() {
+        events = []
+    }
+
+    fileprivate func record(_ event: String) {
+        events.append(event)
+        if events.count > 16 {
+            events.removeFirst(events.count - 16)
+        }
+    }
+
+    fileprivate static func place(_ url: URL?) -> String {
+        guard let url else { return "-" }
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
+            return (url.scheme ?? "?") + ":"
+        }
+        let path = url.path.count > 60 ? String(url.path.prefix(60)) + "…" : url.path
+        return (url.host ?? "") + path
     }
 }
 
@@ -142,7 +164,7 @@ private struct ClaudeLoginPopupHost: NSViewRepresentable {
 #if os(iOS)
 extension ClaudeLoginWebContainer: UIViewRepresentable {
     func makeCoordinator() -> ClaudeLoginWebCoordinator {
-        ClaudeLoginWebCoordinator(onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading, popup: $popup)
+        ClaudeLoginWebCoordinator(controller: controller, onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading, popup: $popup)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -162,7 +184,7 @@ extension ClaudeLoginWebContainer: UIViewRepresentable {
 #elseif os(macOS)
 extension ClaudeLoginWebContainer: NSViewRepresentable {
     func makeCoordinator() -> ClaudeLoginWebCoordinator {
-        ClaudeLoginWebCoordinator(onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading, popup: $popup)
+        ClaudeLoginWebCoordinator(controller: controller, onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading, popup: $popup)
     }
 
     func makeNSView(context: Context) -> WKWebView {
@@ -188,16 +210,22 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
     private var progress: Binding<Double>
     private var isLoading: Binding<Bool>
     private var popup: Binding<WKWebView?>
+    private weak var controller: ClaudeLoginController?
     private var hasDeliveredCode = false
     private var subscriptions = Set<AnyCancellable>()
 
-    init(onCode: @escaping (String) -> Void, onLoadError: @escaping (Error?) -> Void, progress: Binding<Double>, isLoading: Binding<Bool>, popup: Binding<WKWebView?>) {
+    init(controller: ClaudeLoginController?, onCode: @escaping (String) -> Void, onLoadError: @escaping (Error?) -> Void, progress: Binding<Double>, isLoading: Binding<Bool>, popup: Binding<WKWebView?>) {
         self.onCode = onCode
         self.onLoadError = onLoadError
         self.progress = progress
         self.isLoading = isLoading
         self.popup = popup
+        self.controller = controller
         super.init()
+    }
+
+    private func label(_ webView: WKWebView) -> String {
+        webView === popup.wrappedValue ? "window" : "page"
     }
 
     func update(onCode: @escaping (String) -> Void, onLoadError: @escaping (Error?) -> Void, progress: Binding<Double>, isLoading: Binding<Bool>, popup: Binding<WKWebView?>) {
@@ -313,6 +341,7 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
     private func inspect(_ url: URL?) {
         guard !hasDeliveredCode, let url, let code = Self.authorizationCode(in: url) else { return }
         hasDeliveredCode = true
+        controller?.record("code received at \(ClaudeLoginController.place(url))")
         onCode(code)
     }
 
@@ -331,6 +360,9 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+        if navigationAction.targetFrame?.isMainFrame ?? true {
+            controller?.record("\(label(webView)) → \(ClaudeLoginController.place(navigationAction.request.url))")
+        }
         if let url = navigationAction.request.url, Self.authorizationCode(in: url) != nil {
             inspect(url)
             return .cancel
@@ -347,19 +379,29 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        controller?.record("\(label(webView)) loaded \(ClaudeLoginController.place(webView.url))")
         inspect(webView.url)
         onLoadError(nil)
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        note(error, in: webView)
         report(error)
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        note(error, in: webView)
         report(error)
     }
 
+    private func note(_ error: Error, in webView: WKWebView) {
+        let nsError = error as NSError
+        let url = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL ?? webView.url
+        controller?.record("\(label(webView)) failed \(ClaudeLoginController.place(url)) (\(nsError.domain) \(nsError.code))")
+    }
+
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        controller?.record("\(label(webView)) web process ended, reloading")
         webView.reload()
     }
 
@@ -381,9 +423,11 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
             return nil
         }
         if let existing = popup.wrappedValue {
+            controller?.record("new window reused → \(ClaudeLoginController.place(navigationAction.request.url))")
             existing.load(navigationAction.request)
             return nil
         }
+        controller?.record("new window → \(ClaudeLoginController.place(navigationAction.request.url))")
         let child = WKWebView(frame: webView.bounds, configuration: configuration)
         child.customUserAgent = Self.safariUserAgent
         child.navigationDelegate = self
@@ -399,6 +443,7 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
     }
 
     func webViewDidClose(_ webView: WKWebView) {
+        controller?.record("\(label(webView)) closed itself")
         guard webView === popup.wrappedValue else { return }
         webView.stopLoading()
         popup.wrappedValue = nil

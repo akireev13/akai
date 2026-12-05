@@ -14,6 +14,7 @@ struct ClaudeConnectView: View {
     @State private var pageError: String?
     @State private var relay: ClaudeLoginRelay?
     @State private var webProxy: ClaudeLoginProxy?
+    @State private var showDetails = false
 #if os(iOS)
     @State private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 #endif
@@ -167,17 +168,56 @@ struct ClaudeConnectView: View {
 
     private var codeRow: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button(action: pasteEmailLink) {
-                Label("Paste the link from the email", systemImage: "envelope")
+            HStack {
+                Button(action: pasteEmailLink) {
+                    Label("Paste the link from the email", systemImage: "envelope")
+                        .appFont(size: 13)
+                        .foregroundStyle(Color.accentColor)
+                }
+                .buttonStyle(PlainButtonStyle())
+                .disabled(submitting)
+
+                Spacer()
+
+                Button(action: { withAnimation { showDetails.toggle() } }) {
+                    Group {
+                        if showDetails {
+                            Text("Hide details")
+                        } else {
+                            Text("Details")
+                        }
+                    }
                     .appFont(size: 13)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color(.systemGray))
+                }
+                .buttonStyle(PlainButtonStyle())
             }
-            .buttonStyle(PlainButtonStyle())
-            .disabled(submitting)
+
+            if showDetails {
+                details
+            }
 
             codeField
         }
         .padding()
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(controller.events.suffix(10).enumerated()), id: \.offset) { _, event in
+                Text(verbatim: event)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            if let upstream = relay?.lastFailure {
+                Text(verbatim: "relay: " + upstream)
+                    .lineLimit(2)
+            }
+        }
+        .appFont(size: 11, design: .monospaced)
+        .foregroundStyle(Color(.systemGray))
+        .textSelection(.enabled)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var codeField: some View {
@@ -282,6 +322,7 @@ struct ClaudeConnectView: View {
         loading = true
         reconnect = nil
         pageError = nil
+        controller.reset()
         relay?.stop()
         relay = nil
         webProxy = nil
@@ -434,6 +475,9 @@ struct ClaudeConnectView: View {
         lines.append(details)
         if let upstream = relay?.lastFailure {
             lines.append(String(localized: "Server proxy: \(upstream)"))
+        }
+        if let last = controller.events.last {
+            lines.append(String(localized: "Last page: \(last)"))
         }
         return lines.joined(separator: "\n")
     }
