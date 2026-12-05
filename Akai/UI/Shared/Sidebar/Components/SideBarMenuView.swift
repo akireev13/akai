@@ -13,14 +13,14 @@ import UIKit
 
 enum SidebarMotion {
     static let stiffness: CGFloat = 600
-    static let flickVelocity: CGFloat = 400
+    static let flickVelocity: CGFloat = 300
 
     static var spring: Animation {
         spring(velocity: 0)
     }
 
     static func spring(velocity: CGFloat) -> Animation {
-        .interpolatingSpring(mass: 1, stiffness: stiffness, damping: 2 * stiffness.squareRoot(), initialVelocity: velocity)
+        .interpolatingSpring(mass: 1, stiffness: stiffness, damping: 44, initialVelocity: velocity)
     }
 
     static func settlesOpen(at position: CGFloat, width: CGFloat, velocity: CGFloat) -> Bool {
