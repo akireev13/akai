@@ -41,11 +41,13 @@ final class StreamingRevealCenter {
     func snapshot(id: String, text: String, streaming: Bool, tick: Int) -> RevealSnapshot? {
         let now = Date.now.timeIntervalSinceReferenceDate
         guard var entry = entries[id] else {
-            if streaming {
-                entries = entries.filter { now - $0.value.seen < 300 }
-                entries[id] = Entry(tracker: RevealTracker(text: text, plain: Self.plain), tick: tick, seen: now)
-            }
-            return nil
+            guard streaming else { return nil }
+            entries = entries.filter { now - $0.value.seen < 300 }
+            var tracker = RevealTracker(text: text.utf8.count < 500 ? "" : text, plain: Self.plain)
+            tracker.update(text, at: now)
+            let snapshot = tracker.snapshot(at: now)
+            entries[id] = Entry(tracker: tracker, tick: tick, snapshot: snapshot, seen: now)
+            return snapshot
         }
         let changed = entry.tracker.update(text, at: now)
         if changed || entry.tick != tick || entry.snapshot == nil {
@@ -109,6 +111,19 @@ private enum FadeSource: Equatable {
             return code
         }
     }
+
+    var fades: Bool {
+        guard case .code(let code) = self else { return true }
+        guard code.utf8.count <= 4096 else { return false }
+        var lines = 0
+        for byte in code.utf8 where byte == 10 {
+            lines += 1
+            if lines > 60 {
+                return false
+            }
+        }
+        return true
+    }
 }
 
 private final class FadeMemo {
@@ -140,7 +155,7 @@ private struct StreamingFadeModifier: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if let snapshot, let fade = memo.fade(for: source, in: snapshot) {
+        if let snapshot, source.fades, let fade = memo.fade(for: source, in: snapshot) {
             if #available(iOS 18.0, macOS 15.0, *) {
                 FadingText(label: content, fade: fade)
             } else {

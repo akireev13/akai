@@ -216,19 +216,20 @@ struct RevealSchedule {
 struct RevealTracker {
     static let longTail = 1600
     static let keptTail = 400
+    static let maxTail = 6000
 
     private(set) var text: String
-    private(set) var units: RevealUnits
-    private(set) var schedule: RevealSchedule
+    private(set) var units = RevealUnits("")
+    private(set) var schedule = RevealSchedule()
     private(set) var offset = 0
     private(set) var start = 0
+    private(set) var suspended = true
     private let plain: (String) -> String
 
     init(text: String, plain: @escaping (String) -> String) {
         self.text = text
         self.plain = plain
-        units = RevealUnits(plain(text))
-        schedule = RevealSchedule(total: units.count)
+        resume()
     }
 
     @discardableResult
@@ -236,11 +237,13 @@ struct RevealTracker {
         guard newText != text else { return false }
         let old = text
         text = newText
-        guard newText.utf8.count >= start, newText.utf8.prefix(start).elementsEqual(old.utf8.prefix(start)) else {
+        if newText.utf8.count < start || !newText.utf8.prefix(start).elementsEqual(old.utf8.prefix(start)) {
             start = 0
-            offset = schedule.total
-            units = RevealUnits(plain(newText))
-            schedule.reset(total: offset + units.count)
+            suspend()
+        }
+        if suspended || newText.utf8.count - start > Self.maxTail {
+            suspend()
+            resume()
             return true
         }
         let fresh = RevealUnits(plain(tail(from: start)))
@@ -264,6 +267,45 @@ struct RevealTracker {
         let utf8 = text.utf8
         let index = utf8.index(utf8.startIndex, offsetBy: offset)
         return String(text[index...])
+    }
+
+    private mutating func suspend() {
+        guard !suspended else { return }
+        offset = schedule.total
+        units = RevealUnits("")
+        schedule.reset(total: offset)
+        suspended = true
+    }
+
+    private mutating func resume() {
+        var tailBytes = text.utf8.count - start
+        if tailBytes > Self.longTail {
+            guard Self.hasBlankLine(in: text.utf8.suffix(Self.longTail)),
+                  let cut = Self.boundary(in: tail(from: start), keeping: 0) else { return }
+            start += cut
+            tailBytes -= cut
+            guard tailBytes <= Self.longTail else { return }
+        }
+        units = RevealUnits(plain(tail(from: start)))
+        schedule.reset(total: offset + units.count)
+        suspended = false
+    }
+
+    private static func hasBlankLine(in bytes: Substring.UTF8View) -> Bool {
+        var afterNewline = false
+        var blank = false
+        for byte in bytes {
+            if byte == 10 {
+                if afterNewline, blank {
+                    return true
+                }
+                afterNewline = true
+                blank = true
+            } else if byte != 32, byte != 9, byte != 13 {
+                blank = false
+            }
+        }
+        return false
     }
 
     private mutating func moveBoundary(at now: Double) {
