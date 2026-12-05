@@ -96,26 +96,25 @@ struct ChatMessageView: View {
             }
 
             let textBlocks = blocks
-            if !textBlocks.isEmpty {
-                VStack(alignment: .leading, spacing: MarkdownColours.blockSpacing(textScale)) {
-                    ForEach(textBlocks) { block in
-                        switch block.kind {
-                        case .text(let text, let streaming):
-                            Markdown(text)
-                                .modifier(SelectableText(enabled: message.done))
-                                .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
-                                .markdownTheme(MarkdownColours.assistant(textScale))
-                                .streamingReveal(id: block.id, text: text, streaming: streaming)
-                        case .prompts(let prompts):
-                            VStack(alignment: .leading, spacing: 8) {
-                                ForEach(prompts) { prompt in
-                                    PromptCardView(prompt: prompt, onAnswer: onAnswer)
-                                        .transition(.opacity)
-                                }
+            ForEach(textBlocks) { block in
+                Group {
+                    switch block.kind {
+                    case .text(let text, let streaming):
+                        Markdown(text)
+                            .modifier(SelectableText(enabled: message.done))
+                            .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
+                            .markdownTheme(MarkdownColours.assistant(textScale))
+                            .streamingReveal(id: block.id, text: text, streaming: streaming)
+                    case .prompts(let prompts):
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(prompts) { prompt in
+                                PromptCardView(prompt: prompt, onAnswer: onAnswer)
+                                    .transition(.opacity)
                             }
                         }
                     }
                 }
+                .padding(.top, block.id == textBlocks.first?.id ? 0 : MarkdownColours.blockSpacing(textScale) - 12)
             }
 
             if !attachments.isEmpty {
