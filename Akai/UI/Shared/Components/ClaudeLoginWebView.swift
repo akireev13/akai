@@ -35,6 +35,8 @@ struct ClaudeLoginWebView: View {
 
     @State private var progress: Double = 0
     @State private var isLoading = true
+    @State private var popup: WKWebView?
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ClaudeLoginWebContainer(
@@ -44,8 +46,16 @@ struct ClaudeLoginWebView: View {
             onLoadError: { error in onLoadError(error) },
             onCode: { code in onCode(code) },
             progress: $progress,
-            isLoading: $isLoading
+            isLoading: $isLoading,
+            popup: $popup
         )
+        .overlay {
+            if let popup {
+                popupView(popup)
+                    .transition(.move(edge: .bottom))
+            }
+        }
+        .animation(.easeOut(duration: 0.25), value: popup)
         .id(identity)
         .overlay(alignment: .top) {
             if isLoading {
@@ -58,6 +68,35 @@ struct ClaudeLoginWebView: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: isLoading)
+        .onChange(of: identity) { _, _ in
+            closePopup()
+        }
+    }
+
+    private func popupView(_ webView: WKWebView) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Spacer()
+                Button(action: closePopup) {
+                    Image(systemName: "xmark")
+                        .appFont(size: 15, weight: .semibold)
+                        .foregroundStyle(Color(.label))
+                        .padding(10)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Close"))
+            }
+            .padding(.horizontal, 6)
+            Divider()
+            ClaudeLoginPopupHost(webView: webView)
+        }
+        .background(colorScheme == .dark ? Color(hex: "1C1C1E") : Color.white)
+    }
+
+    private func closePopup() {
+        popup?.stopLoading()
+        popup = nil
     }
 
     private var identity: String {
@@ -75,12 +114,35 @@ private struct ClaudeLoginWebContainer {
     let onCode: (String) -> Void
     @Binding var progress: Double
     @Binding var isLoading: Bool
+    @Binding var popup: WKWebView?
 }
+
+#if os(iOS)
+private struct ClaudeLoginPopupHost: UIViewRepresentable {
+    let webView: WKWebView
+
+    func makeUIView(context: Context) -> WKWebView {
+        webView
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {}
+}
+#elseif os(macOS)
+private struct ClaudeLoginPopupHost: NSViewRepresentable {
+    let webView: WKWebView
+
+    func makeNSView(context: Context) -> WKWebView {
+        webView
+    }
+
+    func updateNSView(_ webView: WKWebView, context: Context) {}
+}
+#endif
 
 #if os(iOS)
 extension ClaudeLoginWebContainer: UIViewRepresentable {
     func makeCoordinator() -> ClaudeLoginWebCoordinator {
-        ClaudeLoginWebCoordinator(onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading)
+        ClaudeLoginWebCoordinator(onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading, popup: $popup)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -90,7 +152,7 @@ extension ClaudeLoginWebContainer: UIViewRepresentable {
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
-        context.coordinator.update(onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading)
+        context.coordinator.update(onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading, popup: $popup)
     }
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: ClaudeLoginWebCoordinator) {
@@ -100,7 +162,7 @@ extension ClaudeLoginWebContainer: UIViewRepresentable {
 #elseif os(macOS)
 extension ClaudeLoginWebContainer: NSViewRepresentable {
     func makeCoordinator() -> ClaudeLoginWebCoordinator {
-        ClaudeLoginWebCoordinator(onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading)
+        ClaudeLoginWebCoordinator(onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading, popup: $popup)
     }
 
     func makeNSView(context: Context) -> WKWebView {
@@ -110,7 +172,7 @@ extension ClaudeLoginWebContainer: NSViewRepresentable {
     }
 
     func updateNSView(_ webView: WKWebView, context: Context) {
-        context.coordinator.update(onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading)
+        context.coordinator.update(onCode: onCode, onLoadError: onLoadError, progress: $progress, isLoading: $isLoading, popup: $popup)
     }
 
     static func dismantleNSView(_ webView: WKWebView, coordinator: ClaudeLoginWebCoordinator) {
@@ -125,27 +187,31 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
     private var onLoadError: (Error?) -> Void
     private var progress: Binding<Double>
     private var isLoading: Binding<Bool>
+    private var popup: Binding<WKWebView?>
     private var hasDeliveredCode = false
     private var subscriptions = Set<AnyCancellable>()
 
-    init(onCode: @escaping (String) -> Void, onLoadError: @escaping (Error?) -> Void, progress: Binding<Double>, isLoading: Binding<Bool>) {
+    init(onCode: @escaping (String) -> Void, onLoadError: @escaping (Error?) -> Void, progress: Binding<Double>, isLoading: Binding<Bool>, popup: Binding<WKWebView?>) {
         self.onCode = onCode
         self.onLoadError = onLoadError
         self.progress = progress
         self.isLoading = isLoading
+        self.popup = popup
         super.init()
     }
 
-    func update(onCode: @escaping (String) -> Void, onLoadError: @escaping (Error?) -> Void, progress: Binding<Double>, isLoading: Binding<Bool>) {
+    func update(onCode: @escaping (String) -> Void, onLoadError: @escaping (Error?) -> Void, progress: Binding<Double>, isLoading: Binding<Bool>, popup: Binding<WKWebView?>) {
         self.onCode = onCode
         self.onLoadError = onLoadError
         self.progress = progress
         self.isLoading = isLoading
+        self.popup = popup
     }
 
     func makeWebView(url: URL, proxy: ClaudeLoginProxy?) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = Self.dataStore(for: proxy)
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.customUserAgent = Self.safariUserAgent
         webView.navigationDelegate = self
@@ -158,6 +224,11 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
 
     func tearDown(_ webView: WKWebView) {
         subscriptions.removeAll()
+        if let child = popup.wrappedValue {
+            child.stopLoading()
+            child.navigationDelegate = nil
+            child.uiDelegate = nil
+        }
         webView.stopLoading()
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
@@ -305,10 +376,32 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if navigationAction.targetFrame == nil {
-            webView.load(navigationAction.request)
+        if let url = navigationAction.request.url, Self.authorizationCode(in: url) != nil {
+            inspect(url)
+            return nil
         }
-        return nil
+        if let existing = popup.wrappedValue {
+            existing.load(navigationAction.request)
+            return nil
+        }
+        let child = WKWebView(frame: webView.bounds, configuration: configuration)
+        child.customUserAgent = Self.safariUserAgent
+        child.navigationDelegate = self
+        child.uiDelegate = self
+        child.publisher(for: \.url)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] url in
+                self?.inspect(url)
+            }
+            .store(in: &subscriptions)
+        popup.wrappedValue = child
+        return child
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        guard webView === popup.wrappedValue else { return }
+        webView.stopLoading()
+        popup.wrappedValue = nil
     }
 }
 
