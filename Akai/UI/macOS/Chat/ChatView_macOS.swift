@@ -20,6 +20,7 @@ struct ChatView: View {
     @State private var message = ""
     @State private var editMessage: ChatMessage?
     @State private var detailWidth: CGFloat = 0
+    @State private var chatAction: ChatMenuAction?
 
     private var composer: some View {
         InputFieldsView(
@@ -107,12 +108,13 @@ struct ChatView: View {
             .toolbar {
                 if hasConversation {
                     ToolbarItem(placement: .primaryAction) {
-                        MoreOptionsMenuView(copyChat: conversationStore.copyChat)
+                        MoreOptionsMenuView(conversationStore: conversationStore, action: $chatAction)
                     }
                 }
             }
             .toolbarBackground(Palette.background, for: .windowToolbar)
             .fileViewerHost(resetOn: conversationStore.selectedConversation?.id)
+            .chatMenuDialogs(conversationStore, action: $chatAction)
         }
         .navigationTitle("")
         .onChange(of: editMessage, initial: false) { _, newMessage in

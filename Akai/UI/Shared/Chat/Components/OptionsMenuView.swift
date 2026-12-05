@@ -3,20 +3,18 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 12/05/2024.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
 import SwiftUI
 
 struct MoreOptionsMenuView: View {
-    var copyChat: (_ json: Bool) -> ()
+    var conversationStore: ConversationStore
+    @Binding var action: ChatMenuAction?
+
     var body: some View {
         Menu {
-            Button(action: { copyChat(false) }) {
-                Label("Copy Chat", systemImage: "doc.on.doc")
-            }
-            Button(action: { copyChat(true) }) {
-                Label("Copy Chat as JSON", systemImage: "curlybraces")
-            }
+            ChatMenuItems(conversationStore: conversationStore, action: $action)
         } label: {
             Label("More", systemImage: "ellipsis")
         }
@@ -25,8 +23,4 @@ struct MoreOptionsMenuView: View {
 #endif
         .help(Text("More"))
     }
-}
-
-#Preview {
-    MoreOptionsMenuView(copyChat: {_ in})
 }

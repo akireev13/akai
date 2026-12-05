@@ -30,6 +30,7 @@ struct ChatView: View {
     @State private var showFileImporter = false
     @State private var fileDropActive = false
     @State private var bottomInset: CGFloat = 0
+    @State private var chatAction: ChatMenuAction?
 
     private var conversationState: ConversationState {
         conversationStore.conversationState
@@ -72,12 +73,7 @@ struct ChatView: View {
                 .accessibilityLabel(Text("New chat"))
 
                 Menu {
-                    Button(action: { conversationStore.copyChat(false) }) {
-                        Label("Copy Chat", systemImage: "doc.on.doc")
-                    }
-                    Button(action: { conversationStore.copyChat(true) }) {
-                        Label("Copy Chat as JSON", systemImage: "curlybraces")
-                    }
+                    ChatMenuItems(conversationStore: conversationStore, action: $chatAction)
                 } label: {
                     ToolbarGlyph(systemImage: "ellipsis")
                 }
@@ -258,4 +254,5 @@ struct ChatView: View {
         .fileViewerHost(resetOn: conversationStore.selectedConversation?.id)
     }
 }
+        .chatMenuDialogs(conversationStore, action: $chatAction)
 #endif
