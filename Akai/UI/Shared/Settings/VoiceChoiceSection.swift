@@ -72,7 +72,7 @@ struct VoiceChoiceSection: View {
 
             Group {
 #if os(macOS)
-                Text("Download voices by going to Settings > Accessibility > Spoken Content > System Voice > Manage Voices.")
+                Text("Download voices by going to System Settings > Accessibility > Spoken Content > System Voice > Manage Voices.")
 #else
                 Text("Download voices by going to Settings > Accessibility > Spoken Content > Voices.")
 #endif
@@ -82,7 +82,7 @@ struct VoiceChoiceSection: View {
             .fixedSize(horizontal: false, vertical: true)
 
             Button(action: openVoiceSettings) {
-                Text("Open Settings")
+                Text(Self.openSettings)
                     .appFont(size: 13)
                     .foregroundStyle(Color.accentColor)
             }
@@ -91,9 +91,11 @@ struct VoiceChoiceSection: View {
     }
 
 #if os(macOS)
+    private static let openSettings: LocalizedStringKey = "Open System Settings"
     private static let sampleIcon: CGFloat = 18
     private static let sampleTarget: CGFloat = 22
 #else
+    private static let openSettings: LocalizedStringKey = "Open Settings"
     private static let sampleIcon: CGFloat = 24
     private static let sampleTarget: CGFloat = 32
 #endif

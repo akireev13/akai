@@ -333,6 +333,16 @@
         }
       }
     },
+    "Allow AK.AI to use the microphone in System Settings.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешите AK.AI доступ к микрофону в Системных настройках."
+          }
+        }
+      }
+    },
     "Allow in this chat": {
       "localizations": {
         "ru": {
@@ -1173,22 +1183,22 @@
         }
       }
     },
-    "Download voices by going to Settings > Accessibility > Spoken Content > System Voice > Manage Voices.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Голоса можно скачать в Настройках → Универсальный доступ → Устный контент → Системный голос → Управление голосами."
-          }
-        }
-      }
-    },
     "Download voices by going to Settings > Accessibility > Spoken Content > Voices.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Голоса можно скачать в Настройках → Универсальный доступ → Устный контент → Голоса."
+          }
+        }
+      }
+    },
+    "Download voices by going to System Settings > Accessibility > Spoken Content > System Voice > Manage Voices.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Голоса можно скачать в Системных настройках → Универсальный доступ → Устный контент → Системный голос → Управление голосами."
           }
         }
       }
@@ -1999,6 +2009,16 @@
         }
       }
     },
+    "Open System Settings": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть Системные настройки"
+          }
+        }
+      }
+    },
     "Open in Default App": {
       "localizations": {
         "ru": {
@@ -2489,6 +2509,16 @@
         }
       }
     },
+    "Settings…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки…"
+          }
+        }
+      }
+    },
     "Share": {
       "localizations": {
         "ru": {
@@ -2675,6 +2705,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Распознавание речи недоступно. Разрешите его в Настройках или выберите распознавание на сервере."
+          }
+        }
+      }
+    },
+    "Speech recognition is unavailable. Allow it in System Settings or choose Server recognition.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Распознавание речи недоступно. Разрешите его в Системных настройках или выберите распознавание на сервере."
           }
         }
       }

@@ -98,7 +98,7 @@ struct DictationLeading<Content: View>: View {
         }
         .alert(speechRecognizer.failure?.title ?? "", isPresented: Binding(get: { speechRecognizer.failure != nil }, set: { if !$0 { speechRecognizer.failure = nil } }), presenting: speechRecognizer.failure) { failure in
             if failure.setting != nil {
-                Button(String(localized: "Open Settings")) {
+                Button(failure.openSettingsTitle) {
                     failure.openSettings()
                 }
                 Button(String(localized: "Cancel"), role: .cancel) {}

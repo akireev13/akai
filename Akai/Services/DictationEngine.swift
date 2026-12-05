@@ -17,11 +17,19 @@ enum DictationError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .microphoneDenied:
+#if os(macOS)
+            return String(localized: "Allow AK.AI to use the microphone in System Settings.")
+#else
             return String(localized: "Allow AK.AI to use the microphone in Settings.")
+#endif
         case .noMicrophone:
             return String(localized: "No microphone is available.")
         case .unavailable:
+#if os(macOS)
+            return String(localized: "Speech recognition is unavailable. Allow it in System Settings or choose Server recognition.")
+#else
             return String(localized: "Speech recognition is unavailable. Allow it in Settings or choose Server recognition.")
+#endif
         case .nothingRecognised:
             return String(localized: "Could not make out any words.")
         }

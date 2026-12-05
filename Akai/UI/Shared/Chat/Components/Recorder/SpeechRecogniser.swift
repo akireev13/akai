@@ -211,6 +211,14 @@ struct DictationFailure: Identifiable, Equatable {
         message = error.localizedDescription
     }
 
+    var openSettingsTitle: String {
+#if os(macOS)
+        String(localized: "Open System Settings")
+#else
+        String(localized: "Open Settings")
+#endif
+    }
+
     func openSettings() {
 #if os(iOS)
         if let url = URL(string: UIApplication.openSettingsURLString) {

@@ -25,7 +25,7 @@ struct Menus: Commands {
 
    var body: some Commands {
        CommandGroup(replacing: .appSettings) {
-           Button("Settings") {
+           Button("Settings…") {
                showSettings?.wrappedValue = true
            }
            .keyboardShortcut(",", modifiers: .command)
