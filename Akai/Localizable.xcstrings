@@ -373,12 +373,32 @@
         }
       }
     },
+    "Always allow in %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всегда разрешать в %@"
+          }
+        }
+      }
+    },
     "Always allowed": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Всегда разрешено"
+          }
+        }
+      }
+    },
+    "Always allowed in %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всегда разрешено в %@"
           }
         }
       }

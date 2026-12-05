@@ -40,6 +40,11 @@ struct ConnectionsView: View {
                 model.notice = nil
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: ConnectionsModel.changed)) { _ in
+            Task {
+                await model.load(fresh: true)
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task {

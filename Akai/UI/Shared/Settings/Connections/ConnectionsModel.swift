@@ -99,6 +99,14 @@ struct ConnectionsFailure: Equatable {
 @MainActor
 @Observable
 final class ConnectionsModel {
+    static let changed = Notification.Name("AkaiConnectionsChanged")
+    private static var stale = false
+
+    static func connectionsChanged() {
+        stale = true
+        NotificationCenter.default.post(name: changed, object: nil)
+    }
+
     private(set) var connections: [HubConnection] = []
     private(set) var loaded = false
     private(set) var loading = false
@@ -141,6 +149,8 @@ final class ConnectionsModel {
         }
         loading = true
         defer { loading = false }
+        let fresh = fresh || Self.stale
+        Self.stale = false
         do {
             let list = try await client.connections(fresh: fresh)
             withAnimation {

@@ -15,6 +15,11 @@ struct PromptCardView: View {
         return known.isEmpty ? ["once", "deny"] : known
     }
 
+    private var service: String? {
+        guard let connection = prompt.connection, !connection.isEmpty else { return nil }
+        return connection.hasPrefix(HubConnection.claudePrefix) ? String(connection.dropFirst(HubConnection.claudePrefix.count)) : connection
+    }
+
     private func approvalTitle(_ choice: String) -> String {
         switch choice {
         case "once":
@@ -22,6 +27,9 @@ struct PromptCardView: View {
         case "session":
             return String(localized: "Allow in this chat")
         case "always":
+            if let service {
+                return String(localized: "Always allow in \(service)")
+            }
             return String(localized: "Always allow")
         default:
             return String(localized: "Deny")
@@ -36,6 +44,9 @@ struct PromptCardView: View {
                 case "deny":
                     return String(localized: "Denied")
                 case "always":
+                    if let service {
+                        return String(localized: "Always allowed in \(service)")
+                    }
                     return String(localized: "Always allowed")
                 default:
                     return String(localized: "Allowed")

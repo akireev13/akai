@@ -567,7 +567,7 @@ final class ConversationStore {
             flush()
             guard let index = assistantIndex(), let promptID = event.promptID, let runID = activeRun?.runID else { break }
             if !messages[index].prompts.contains(where: { $0.id == promptID }) {
-                let prompt = ChatPrompt(id: promptID, kind: name == "approval.request" ? .approval : .clarify, text: event.text ?? "", choices: event.choices, multiSelect: event.multiSelect, runID: runID, anchor: messages[index].content.count)
+                let prompt = ChatPrompt(id: promptID, kind: name == "approval.request" ? .approval : .clarify, text: event.text ?? "", choices: event.choices, multiSelect: event.multiSelect, runID: runID, anchor: messages[index].content.count, connection: event.connection)
                 withAnimation {
                     messages[index].prompts.append(prompt)
                 }
@@ -724,7 +724,7 @@ final class ConversationStore {
     private func restorePrompts(_ pending: [HubPrompt], runID: String) {
         guard let index = assistantIndex() else { return }
         for prompt in pending where !messages[index].prompts.contains(where: { $0.id == prompt.id }) {
-            messages[index].prompts.append(ChatPrompt(id: prompt.id, kind: prompt.kind == .approval ? .approval : .clarify, text: prompt.text, choices: prompt.choices, multiSelect: prompt.multiSelect, runID: runID, anchor: messages[index].content.count))
+            messages[index].prompts.append(ChatPrompt(id: prompt.id, kind: prompt.kind == .approval ? .approval : .clarify, text: prompt.text, choices: prompt.choices, multiSelect: prompt.multiSelect, runID: runID, anchor: messages[index].content.count, connection: prompt.connection))
         }
     }
 
@@ -799,6 +799,9 @@ final class ConversationStore {
                 switch prompt.kind {
                 case .approval:
                     try await client.answerApproval(prompt.runID, promptID: prompt.id, choice: answer)
+                    if answer == "always", prompt.connection != nil {
+                        ConnectionsModel.connectionsChanged()
+                    }
                 case .clarify:
                     try await client.answerClarify(prompt.runID, promptID: prompt.id, answer: answer)
                 }

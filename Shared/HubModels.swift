@@ -326,13 +326,15 @@ struct HubPrompt: Decodable, Hashable {
     var text: String
     var choices: [String]
     var multiSelect: Bool
+    var connection: String?
 
-    init(kind: Kind, id: String, text: String, choices: [String], multiSelect: Bool) {
+    init(kind: Kind, id: String, text: String, choices: [String], multiSelect: Bool, connection: String? = nil) {
         self.kind = kind
         self.id = id
         self.text = text
         self.choices = choices
         self.multiSelect = multiSelect
+        self.connection = connection
     }
 
     init(from decoder: Decoder) throws {
@@ -345,6 +347,7 @@ struct HubPrompt: Decodable, Hashable {
         text = c.string("question") ?? c.string("description") ?? c.string("command") ?? ""
         choices = c.strings("choices") ?? []
         multiSelect = c.bool("multi_select") ?? false
+        connection = c.string("connection")
     }
 }
 
@@ -361,6 +364,7 @@ struct HubRunEvent: Decodable {
     let text: String?
     let choices: [String]
     let multiSelect: Bool
+    let connection: String?
     let sessionID: String?
     let files: [HubFile]
     let file: HubFile?
@@ -398,6 +402,7 @@ struct HubRunEvent: Decodable {
         text = c.string("question") ?? c.string("description") ?? c.string("summary") ?? c.string("command") ?? c.string("message")
         choices = c.strings("choices") ?? []
         multiSelect = c.bool("multi_select") ?? false
+        connection = c.string("connection")
         sessionID = c.string("session_id")
     }
 }

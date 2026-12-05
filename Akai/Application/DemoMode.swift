@@ -47,7 +47,13 @@ enum DemoMode {
             chats.messages = []
         } else {
             chats.selectedConversation = chats.conversations[0]
-            chats.messages = screen.hasPrefix("markdown") ? markdownMessages(full: screen == "markdown") : messages
+            if screen.hasPrefix("markdown") {
+                chats.messages = markdownMessages(full: screen == "markdown")
+            } else if screen == "approval" {
+                chats.messages = messages + approvalMessages
+            } else {
+                chats.messages = messages
+            }
         }
 
         if screen.hasPrefix("voice") {
@@ -152,6 +158,22 @@ enum DemoMode {
 
     Если хотите, распишу бюджет на первый месяц.
     """
+
+    private static var approvalMessages: [ChatMessage] {
+        let card = ChatPrompt(
+            id: "approval-slack",
+            kind: .approval,
+            text: "Claude хочет выполнить действие в Slack: Send Message.\n\nchannel_id: C0123\nmessage: Завтра созвон в 10, ссылка в календаре.",
+            choices: ["once", "always", "deny"],
+            multiSelect: false,
+            runID: "demo",
+            connection: "claude.ai Slack"
+        )
+        return [
+            ChatMessage(id: "m5", role: "user", content: "Напиши команде в Slack, что созвон завтра в 10."),
+            ChatMessage(id: "m6", role: "assistant", content: "Отправлю сообщение в канал команды.", prompts: [card]),
+        ]
+    }
 
     private static func markdownMessages(full: Bool) -> [ChatMessage] {
         let answer = full ? markdownAnswer : String(markdownAnswer.prefix { $0 != "1" })
