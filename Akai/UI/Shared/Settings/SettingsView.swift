@@ -347,6 +347,15 @@ struct SettingsView: View {
 
     private var linksSection: some View {
         Section {
+            if SpeechCapabilities.shared.flag("hub_connections") == true {
+                NavigationLink {
+                    ConnectionsView()
+                } label: {
+                    Label("Connections", systemImage: "puzzlepiece.extension")
+                        .foregroundStyle(Color(.label))
+                }
+            }
+
             NavigationLink {
                 DevicesView()
             } label: {

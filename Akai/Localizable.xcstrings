@@ -1,9 +1,36 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "%@ is added.": {},
-    "%@ is connected.": {},
-    "%@ is removed.": {},
+    "%@ is added.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ добавлен."
+          }
+        }
+      }
+    },
+    "%@ is connected.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ подключён."
+          }
+        }
+      }
+    },
+    "%@ is removed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ удалён."
+          }
+        }
+      }
+    },
     "%@ of %@": {
       "localizations": {
         "ru": {
@@ -14,7 +41,16 @@
         }
       }
     },
-    "%@ will be removed and signed out. Claude will stop using it.": {},
+    "%@ will be removed and signed out. Claude will stop using it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ будет удалён, вход сброшен. Claude перестанет им пользоваться."
+          }
+        }
+      }
+    },
     "%@ will be signed out and will need a new code to sign in again.": {
       "localizations": {
         "ru": {
@@ -77,7 +113,26 @@
         }
       }
     },
-    "A connection with this name already exists. Choose another name.": {},
+    "A connection with this name already exists. Choose another name.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключение с таким именем уже есть. Выберите другое имя."
+          }
+        }
+      }
+    },
+    "A header name has Latin letters, digits and -, for example X-API-Key.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В имени заголовка — латинские буквы, цифры и -, например X-API-Key."
+          }
+        }
+      }
+    },
     "AK.AI account": {
       "localizations": {
         "ru": {
@@ -128,6 +183,16 @@
         }
       }
     },
+    "Access": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ"
+          }
+        }
+      }
+    },
     "Account": {
       "localizations": {
         "ru": {
@@ -148,7 +213,16 @@
         }
       }
     },
-    "Add": {},
+    "Add": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить"
+          }
+        }
+      }
+    },
     "Add a device": {
       "localizations": {
         "ru": {
@@ -159,14 +233,52 @@
         }
       }
     },
-    "Add a remote MCP server by its https address.": {},
-    "Add a server": {},
+    "Add a remote MCP server by its https address.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавьте удалённый MCP-сервер по https-адресу."
+          }
+        }
+      }
+    },
+    "Add a server": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить сервер"
+          }
+        }
+      }
+    },
     "Added from another device": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Добавлено с другого устройства"
+          }
+        }
+      }
+    },
+    "Address": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Адрес"
+          }
+        }
+      }
+    },
+    "Advanced": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дополнительно"
           }
         }
       }
@@ -321,7 +433,16 @@
         }
       }
     },
-    "Can't reach your AK.AI server.": {},
+    "Can't reach your AK.AI server.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет связи с вашим сервером AK.AI."
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "ru": {
@@ -342,7 +463,16 @@
         }
       }
     },
-    "Check again": {},
+    "Check again": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить снова"
+          }
+        }
+      }
+    },
     "Check my text for mistakes and make it clearer": {
       "localizations": {
         "ru": {
@@ -353,7 +483,16 @@
         }
       }
     },
-    "Check the name and the address. The address must start with https:// and lead to a server on the internet.": {},
+    "Check the name and the address. The address must start with https:// and lead to a server on the internet.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте имя и адрес: адрес должен начинаться с https:// и вести на сервер в интернете."
+          }
+        }
+      }
+    },
     "Checking Claude…": {
       "localizations": {
         "ru": {
@@ -364,7 +503,16 @@
         }
       }
     },
-    "Checking connections…": {},
+    "Checking connections…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверяю подключения…"
+          }
+        }
+      }
+    },
     "Claude": {
       "localizations": {
         "ru": {
@@ -495,7 +643,16 @@
         }
       }
     },
-    "Connect Claude in Settings to use the connectors of your Claude account.": {},
+    "Connect Claude in Settings to use the connectors of your Claude account.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключите Claude в настройках, чтобы пользоваться коннекторами своего аккаунта."
+          }
+        }
+      }
+    },
     "Connect your Claude": {
       "localizations": {
         "ru": {
@@ -546,8 +703,26 @@
         }
       }
     },
-    "Connections": {},
-    "Connectors you add at claude.ai show up here.": {},
+    "Connections": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключения"
+          }
+        }
+      }
+    },
+    "Connectors you add at claude.ai show up here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Здесь появятся коннекторы, добавленные на claude.ai."
+          }
+        }
+      }
+    },
     "Continue": {
       "localizations": {
         "ru": {
@@ -698,10 +873,56 @@
         }
       }
     },
-    "Couldn't load connections.": {},
-    "Couldn't remove the server.": {},
-    "Couldn't sign out of the server.": {},
-    "Couldn't start the sign-in.": {},
+    "Couldn't load connections.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось загрузить подключения."
+          }
+        }
+      }
+    },
+    "Couldn't open the sign-in page.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось открыть страницу входа."
+          }
+        }
+      }
+    },
+    "Couldn't remove the server.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось удалить сервер."
+          }
+        }
+      }
+    },
+    "Couldn't sign out of the server.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось выйти из сервера."
+          }
+        }
+      }
+    },
+    "Couldn't start the sign-in.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось начать вход."
+          }
+        }
+      }
+    },
     "Dark": {
       "localizations": {
         "ru": {
@@ -932,7 +1153,36 @@
         }
       }
     },
-    "Error": {},
+    "Enter a name.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите имя."
+          }
+        }
+      }
+    },
+    "Enter the server's address.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите адрес сервера."
+          }
+        }
+      }
+    },
+    "Error": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка"
+          }
+        }
+      }
+    },
     "Every device signed in to your account. Remove the ones you no longer use.": {
       "localizations": {
         "ru": {
@@ -1003,7 +1253,16 @@
         }
       }
     },
-    "From your Claude account": {},
+    "From your Claude account": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Из аккаунта Claude"
+          }
+        }
+      }
+    },
     "Give me ten gift ideas for a friend who loves books": {
       "localizations": {
         "ru": {
@@ -1234,9 +1493,36 @@
         }
       }
     },
-    "Local server": {},
-    "Log in": {},
-    "Log out": {},
+    "Local server": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальный сервер"
+          }
+        }
+      }
+    },
+    "Log in": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Войти"
+          }
+        }
+      }
+    },
+    "Log out": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выйти"
+          }
+        }
+      }
+    },
     "Lost connection to the server.": {
       "localizations": {
         "ru": {
@@ -1287,6 +1573,16 @@
         }
       }
     },
+    "Most servers use HTTP. Change the header only if the server's instructions name another one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Большинство серверов работают по HTTP. Меняйте заголовок, только если инструкция сервера называет другой."
+          }
+        }
+      }
+    },
     "Mute": {
       "localizations": {
         "ru": {
@@ -1303,6 +1599,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Микрофон выключен"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя"
+          }
+        }
+      }
+    },
+    "Name, for example notion": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя, например notion"
           }
         }
       }
@@ -1337,7 +1653,16 @@
         }
       }
     },
-    "New connectors are added and removed at claude.ai → Settings → Connectors.": {},
+    "New connectors are added and removed at claude.ai → Settings → Connectors.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новые коннекторы добавляются и удаляются на claude.ai → Настройки → Коннекторы."
+          }
+        }
+      }
+    },
     "No chats yet": {
       "localizations": {
         "ru": {
@@ -1358,8 +1683,26 @@
         }
       }
     },
-    "No connectors yet": {},
-    "No internet connection.": {},
+    "No connectors yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коннекторов пока нет"
+          }
+        }
+      }
+    },
+    "No internet connection.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет подключения к интернету."
+          }
+        }
+      }
+    },
     "No longer needed": {
       "localizations": {
         "ru": {
@@ -1390,7 +1733,16 @@
         }
       }
     },
-    "No servers yet": {},
+    "No servers yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Серверов пока нет"
+          }
+        }
+      }
+    },
     "Not signed in.": {
       "localizations": {
         "ru": {
@@ -1437,6 +1789,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "На новом устройстве откройте AK.AI и отсканируйте этот QR-код или введите код"
+          }
+        }
+      }
+    },
+    "Only for servers that give you a token. Leave it empty if the server signs you in on its own page. The token is kept on your AK.AI server and is never shown again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только для серверов, которые выдают токен. Оставьте пустым, если сервер просит войти на своей странице. Токен хранится на вашем сервере AK.AI и больше не показывается."
           }
         }
       }
@@ -1711,7 +2073,16 @@
         }
       }
     },
-    "Remote MCP servers added by their https address. Claude finds their tools by itself; a new connection works from the next message.": {},
+    "Remote MCP servers added by their https address. Claude finds their tools by itself; a new connection works from the next message.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалённые MCP-серверы, добавленные по https-адресу. Claude сам находит их инструменты; новое подключение работает со следующего сообщения."
+          }
+        }
+      }
+    },
     "Remove": {
       "localizations": {
         "ru": {
@@ -1732,7 +2103,16 @@
         }
       }
     },
-    "Remove this server?": {},
+    "Remove this server?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить сервер?"
+          }
+        }
+      }
+    },
     "Rename": {
       "localizations": {
         "ru": {
@@ -1923,6 +2303,16 @@
         }
       }
     },
+    "Sign in to %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход в %@"
+          }
+        }
+      }
+    },
     "Sign in to Claude below and press “Authorize”. AK.AI connects by itself.": {
       "localizations": {
         "ru": {
@@ -1953,9 +2343,36 @@
         }
       }
     },
-    "Sign-in needed": {},
-    "Signed in, but the server does not answer.": {},
-    "Signed out of %@.": {},
+    "Sign-in needed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нужен вход"
+          }
+        }
+      }
+    },
+    "Signed in, but the server does not answer.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход выполнен, но сервер не отвечает."
+          }
+        }
+      }
+    },
+    "Signed out of %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполнен выход из %@."
+          }
+        }
+      }
+    },
     "Skip": {
       "localizations": {
         "ru": {
@@ -2096,6 +2513,26 @@
         }
       }
     },
+    "The address is given by the service, for example https://mcp.notion.com/mcp. Only https addresses on the internet work.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Адрес даёт сам сервис, например https://mcp.notion.com/mcp. Подходят только https-адреса в интернете."
+          }
+        }
+      }
+    },
+    "The address must start with https://": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Адрес должен начинаться с https://"
+          }
+        }
+      }
+    },
     "The answer failed. Try again.": {
       "localizations": {
         "ru": {
@@ -2176,7 +2613,16 @@
         }
       }
     },
-    "The server asks every connection, which takes a few seconds.": {},
+    "The server asks every connection, which takes a few seconds.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер опрашивает каждое подключение — это занимает несколько секунд."
+          }
+        }
+      }
+    },
     "The server could not recognise speech.": {
       "localizations": {
         "ru": {
@@ -2227,9 +2673,36 @@
         }
       }
     },
-    "The server took too long to answer. Try again.": {},
-    "The server was not added.": {},
-    "The sign-in did not finish.": {},
+    "The server took too long to answer. Try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер слишком долго не отвечает. Попробуйте ещё раз."
+          }
+        }
+      }
+    },
+    "The server was not added.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер не добавлен."
+          }
+        }
+      }
+    },
+    "The sign-in did not finish.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход не завершился."
+          }
+        }
+      }
+    },
     "The sign-in is valid until %@. Reconnect in advance, it takes a minute.": {
       "localizations": {
         "ru": {
@@ -2240,8 +2713,26 @@
         }
       }
     },
-    "The sign-in page returned an unexpected address. Start it again.": {},
-    "The sign-in took too long or was already used. Start it again.": {},
+    "The sign-in page returned an unexpected address. Start it again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Страница входа вернула неожиданный адрес. Начните заново."
+          }
+        }
+      }
+    },
+    "The sign-in took too long or was already used. Start it again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход занял слишком много времени или уже использован. Начните заново."
+          }
+        }
+      }
+    },
     "Thinking…": {
       "localizations": {
         "ru": {
@@ -2302,8 +2793,26 @@
         }
       }
     },
-    "This connection no longer exists.": {},
-    "This connector comes from your Claude account. Remove it at claude.ai → Settings → Connectors.": {},
+    "This connection no longer exists.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этого подключения больше нет."
+          }
+        }
+      }
+    },
+    "This connector comes from your Claude account. Remove it at claude.ai → Settings → Connectors.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот коннектор из аккаунта Claude. Удалите его на claude.ai → Настройки → Коннекторы."
+          }
+        }
+      }
+    },
     "This device": {
       "localizations": {
         "ru": {
@@ -2354,12 +2863,32 @@
         }
       }
     },
+    "This doesn't look like a token.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не похоже на токен."
+          }
+        }
+      }
+    },
     "This file was deleted.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Этот файл удалён."
+          }
+        }
+      }
+    },
+    "This is not an address on the internet. Example: https://mcp.example.com/mcp": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не адрес в интернете. Пример: https://mcp.example.com/mcp"
           }
         }
       }
@@ -2384,7 +2913,16 @@
         }
       }
     },
-    "This server works with a token and needs no sign-in.": {},
+    "This server works with a token and needs no sign-in.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот сервер работает по токену, вход не нужен."
+          }
+        }
+      }
+    },
     "This sign-in has expired. Start it again.": {
       "localizations": {
         "ru": {
@@ -2435,6 +2973,36 @@
         }
       }
     },
+    "Token": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Токен"
+          }
+        }
+      }
+    },
+    "Token (optional)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Токен (необязательно)"
+          }
+        }
+      }
+    },
+    "Token header": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заголовок токена"
+          }
+        }
+      }
+    },
     "Too many attempts. Wait a few minutes and try again.": {
       "localizations": {
         "ru": {
@@ -2461,6 +3029,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Переведи моё сообщение на естественный английский"
+          }
+        }
+      }
+    },
+    "Transport": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Транспорт"
           }
         }
       }
@@ -2505,7 +3083,16 @@
         }
       }
     },
-    "Unknown": {},
+    "Unknown": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неизвестно"
+          }
+        }
+      }
+    },
     "Unmute": {
       "localizations": {
         "ru": {
@@ -2532,6 +3119,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Снять выделение"
+          }
+        }
+      }
+    },
+    "Up to 40 Latin letters, digits, - or _, starting with a letter or digit.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "До 40 латинских букв, цифр, - или _; начинается с буквы или цифры."
           }
         }
       }
@@ -2686,7 +3283,16 @@
         }
       }
     },
-    "Your servers": {},
+    "Your servers": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свои серверы"
+          }
+        }
+      }
+    },
     "proxy %@:%@": {
       "localizations": {
         "ru": {
