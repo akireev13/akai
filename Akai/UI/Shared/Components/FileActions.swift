@@ -5,20 +5,36 @@ import AppKit
 #endif
 
 enum FileDownloader {
-    static func localCopy(of remote: URL, name: String) async throws -> URL {
-        let fileManager = FileManager.default
-        guard let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first else {
-            throw CocoaError(.fileNoSuchFile)
-        }
-        let directory = caches
-            .appendingPathComponent("Files", isDirectory: true)
-            .appendingPathComponent(folderName(for: remote), isDirectory: true)
-        let destination = directory.appendingPathComponent(sanitizedName(name), isDirectory: false)
-        if fileManager.fileExists(atPath: destination.path) {
-            return destination
-        }
+    static let cacheLimit: Int64 = 500 * 1024 * 1024
 
+    static var cacheRoot: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("Files", isDirectory: true)
+    }
+
+    static func cacheLocation(for remote: URL, name: String, key: String? = nil) -> URL? {
+        cacheRoot?
+            .appendingPathComponent(folderName(for: key ?? remote.absoluteString), isDirectory: true)
+            .appendingPathComponent(sanitizedName(name), isDirectory: false)
+    }
+
+    static func cachedCopy(of remote: URL, name: String, key: String? = nil) -> URL? {
+        guard let destination = cacheLocation(for: remote, name: name, key: key),
+              FileManager.default.fileExists(atPath: destination.path) else { return nil }
+        touch(destination.deletingLastPathComponent())
+        return destination
+    }
+
+    static func localCopy(of remote: URL, name: String, key: String? = nil) async throws -> URL {
+        if let cached = cachedCopy(of: remote, name: name, key: key) {
+            return cached
+        }
         let (temporary, response) = try await URLSession.shared.download(from: remote)
+        return try store(temporary, response: response, for: remote, name: name, key: key)
+    }
+
+    static func store(_ temporary: URL, response: URLResponse?, for remote: URL, name: String, key: String? = nil) throws -> URL {
+        let fileManager = FileManager.default
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             try? fileManager.removeItem(at: temporary)
             throw URLError(
@@ -26,9 +42,16 @@ enum FileDownloader {
                 userInfo: [NSLocalizedDescriptionKey: HTTPURLResponse.localizedString(forStatusCode: http.statusCode)]
             )
         }
-
+        guard let destination = cacheLocation(for: remote, name: name, key: key) else {
+            try? fileManager.removeItem(at: temporary)
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let directory = destination.deletingLastPathComponent()
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         do {
+            if fileManager.fileExists(atPath: destination.path) {
+                try fileManager.removeItem(at: destination)
+            }
             try fileManager.moveItem(at: temporary, to: destination)
         } catch {
             try? fileManager.removeItem(at: temporary)
@@ -37,7 +60,52 @@ enum FileDownloader {
             }
             throw error
         }
+        touch(directory)
+        trimCache(keeping: directory)
         return destination
+    }
+
+    static func touch(_ directory: URL) {
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: directory.path)
+    }
+
+    static func trimCache(keeping kept: URL? = nil) {
+        let fileManager = FileManager.default
+        guard let root = cacheRoot,
+              let folders = try? fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]) else { return }
+        var entries: [(url: URL, date: Date, size: Int64)] = []
+        var total: Int64 = 0
+        for folder in folders {
+            let size = directorySize(folder)
+            let date = (try? folder.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            entries.append((folder, date, size))
+            total += size
+        }
+        guard total > cacheLimit else { return }
+        let keptPath = kept?.standardizedFileURL.path
+        for entry in entries.sorted(by: { $0.date < $1.date }) {
+            if total <= cacheLimit {
+                break
+            }
+            if entry.url.standardizedFileURL.path == keptPath {
+                continue
+            }
+            if (try? fileManager.removeItem(at: entry.url)) != nil {
+                total -= entry.size
+            }
+        }
+    }
+
+    private static func directorySize(_ directory: URL) -> Int64 {
+        guard let enumerator = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey]) else { return 0 }
+        var total: Int64 = 0
+        for case let file as URL in enumerator {
+            let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            if values?.isRegularFile == true {
+                total += Int64(values?.fileSize ?? 0)
+            }
+        }
+        return total
     }
 
     static func previewCopy(of local: URL, name: String, mime: String?) -> URL {
@@ -77,8 +145,8 @@ enum FileDownloader {
         return textExtensions.contains((name as NSString).pathExtension.lowercased())
     }
 
-    private static func folderName(for remote: URL) -> String {
-        let digest = SHA256.hash(data: Data(remote.absoluteString.utf8))
+    private static func folderName(for key: String) -> String {
+        let digest = SHA256.hash(data: Data(key.utf8))
         let hex = digest.map { String(format: "%02x", $0) }.joined()
         return String(hex.prefix(16))
     }
@@ -114,6 +182,7 @@ enum FileSaver {
     static func save(_ local: URL, suggestedName: String) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = suggestedName
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
         if let window = NSApp.keyWindow ?? NSApp.mainWindow {

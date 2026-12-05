@@ -109,6 +109,7 @@ struct ChatView: View {
                 }
             }
             .toolbarBackground(Palette.background, for: .windowToolbar)
+            .fileViewerHost(resetOn: conversationStore.selectedConversation?.id)
         }
         .navigationTitle("")
         .onChange(of: editMessage, initial: false) { _, newMessage in

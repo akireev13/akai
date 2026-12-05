@@ -248,6 +248,7 @@ struct ChatView: View {
                 isFocusedInput = true
             }
         }
+        .fileViewerHost(resetOn: conversationStore.selectedConversation?.id)
     }
 }
 #endif

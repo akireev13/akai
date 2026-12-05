@@ -136,7 +136,7 @@ final class ConversationStore {
                 result.append(ChatMessage(id: row.id, role: "user", content: row.text, attachments: attachments, createdAt: row.createdAt ?? .now))
             case "assistant":
                 let tools = row.toolCalls.map { ToolActivity(id: $0.id, name: $0.name, preview: $0.preview, done: true, failed: false) }
-                result.append(ChatMessage(id: row.id, role: "assistant", content: row.text, tools: tools, createdAt: row.createdAt ?? .now, runID: row.runID))
+                result.append(ChatMessage(id: row.id, role: "assistant", content: row.text, attachments: row.attachments.map { ChatAttachment($0) }, tools: tools, createdAt: row.createdAt ?? .now, runID: row.runID))
             case "tool":
                 guard row.toolFailed, let toolID = row.toolCallID, let index = result.lastIndex(where: { $0.role == "assistant" }) else { continue }
                 if let toolIndex = result[index].tools.firstIndex(where: { $0.id == toolID }) {
@@ -527,7 +527,14 @@ final class ConversationStore {
             if let session = event.sessionID, activeRun?.sessionID == nil {
                 activeRun?.sessionID = session
             }
+        case "file.created":
+            if let file = event.file, let index = assistantIndex() {
+                messages[index].addFiles([file])
+            }
         case "run.completed":
+            if !event.files.isEmpty, let index = assistantIndex() {
+                messages[index].addFiles(event.files)
+            }
             complete(output: event.output, status: "completed")
             return true
         case "run.cancelled", "run.canceled", "run.stopped":

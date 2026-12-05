@@ -9,6 +9,7 @@ import AppKit
 struct MessageAttachmentsView: View {
     var attachments: [ChatAttachment]
     var trailing: Bool = false
+    @Environment(\.fileViewer) private var fileViewer
     @State private var previewURL: URL?
     @State private var loadingID: String?
     @State private var errorText: String?
@@ -17,48 +18,44 @@ struct MessageAttachmentsView: View {
 #endif
 
     private var images: [ChatAttachment] {
-        attachments.filter { $0.isImage && $0.url != nil }
+        attachments.filter { $0.isImage && $0.isAvailable }
     }
 
     private var files: [ChatAttachment] {
-        attachments.filter { !$0.isImage || $0.url == nil }
+        attachments.filter { !$0.isImage || !$0.isAvailable }
+    }
+
+    private var flow: AttachmentFlow {
+        AttachmentFlow(spacing: trailing ? 4 : 8, maxItemWidth: trailing ? 280 : 300, trailing: trailing)
     }
 
     var body: some View {
         VStack(alignment: trailing ? .trailing : .leading, spacing: 8) {
             if !images.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(images) { image in
-                            Button(action: { open(image) }) {
-                                thumbnail(image)
+                imageStrip
+            }
+
+            if !files.isEmpty {
+                flow {
+                    ForEach(files) { file in
+                        Button(action: { open(file) }) {
+                            FileCard(file: file, isLoading: loadingID == file.id)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!file.isAvailable)
+                        .contextMenu {
+                            if file.isAvailable {
+                                menu(for: file)
                             }
-                            .buttonStyle(.plain)
-                            .contextMenu { menu(for: image) }
                         }
                     }
                 }
-                .frame(maxWidth: 520, alignment: trailing ? .trailing : .leading)
-            }
-
-            ForEach(files) { file in
-                Button(action: { open(file) }) {
-                    FileChip(
-                        name: file.name,
-                        detail: detail(for: file),
-                        systemImage: FileChip.icon(forName: file.name, mime: file.mime),
-                        isLoading: loadingID == file.id
-                    )
-                }
-                .buttonStyle(.plain)
-                .disabled(file.url == nil)
-                .contextMenu { menu(for: file) }
             }
 
             if let errorText {
                 Text(errorText)
                     .appFont(size: 12)
-                    .foregroundStyle(Color(.systemRed))
+                    .foregroundStyle(Palette.danger)
             }
         }
         .quickLookPreview($previewURL)
@@ -70,18 +67,58 @@ struct MessageAttachmentsView: View {
 #endif
     }
 
-    private func detail(for file: ChatAttachment) -> String? {
-        var parts: [String] = []
-        if !file.fileExtension.isEmpty {
-            parts.append(file.fileExtension.uppercased())
+    @ViewBuilder
+    private var imageStrip: some View {
+        if images.count == 1, let image = images.first {
+            Button(action: { open(image) }) {
+                singleImage(image)
+            }
+            .buttonStyle(.plain)
+            .contextMenu { menu(for: image) }
+        } else {
+            let side: CGFloat = images.count == 2 ? 245 : 160
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(images) { image in
+                        Button(action: { open(image) }) {
+                            thumbnail(image, side: side)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu { menu(for: image) }
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+            .frame(maxWidth: 520, alignment: trailing ? .trailing : .leading)
         }
-        if let size = file.size {
-            parts.append(FileChip.sizeText(size))
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    private func thumbnail(_ image: ChatAttachment) -> some View {
+    private func singleImage(_ image: ChatAttachment) -> some View {
+        AsyncImage(url: image.url) { phase in
+            switch phase {
+            case .success(let picture):
+                picture
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .shadow(color: Color.black.opacity(0.08), radius: 4, y: 2)
+                    .overlay {
+                        if loadingID == image.id {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
+                    }
+                    .frame(maxWidth: 500, maxHeight: 400, alignment: trailing ? .trailing : .leading)
+            case .failure:
+                placeholder(side: 160, failed: true)
+            default:
+                placeholder(side: 245, failed: false)
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private func thumbnail(_ image: ChatAttachment, side: CGFloat) -> some View {
         AsyncImage(url: image.url) { phase in
             switch phase {
             case .success(let picture):
@@ -91,23 +128,39 @@ struct MessageAttachmentsView: View {
             case .failure:
                 Image(systemName: "photo")
                     .appFont(size: 22)
-                    .foregroundStyle(Color(.systemGray))
+                    .foregroundStyle(Palette.tertiaryText)
             default:
                 ProgressView()
                     .controlSize(.small)
             }
         }
-        .frame(width: 120, height: 120)
-        .background(Color.gray5Custom)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .frame(width: side, height: side)
+        .background(Palette.containerHighest)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.gray4Custom.opacity(0.35), lineWidth: 1)
             if loadingID == image.id {
                 ProgressView()
                     .controlSize(.small)
             }
         }
+        .shadow(color: Color.black.opacity(0.08), radius: 4, y: 2)
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func placeholder(side: CGFloat, failed: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(Palette.containerHighest)
+            .frame(width: side, height: side)
+            .overlay {
+                if failed {
+                    Image(systemName: "photo")
+                        .appFont(size: 22)
+                        .foregroundStyle(Palette.tertiaryText)
+                } else {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+            }
     }
 
     @ViewBuilder
@@ -140,7 +193,7 @@ struct MessageAttachmentsView: View {
         errorText = nil
         Task { @MainActor in
             do {
-                let local = try await FileDownloader.localCopy(of: url, name: file.name)
+                let local = try await FileDownloader.localCopy(of: url, name: file.name, key: file.cacheKey)
                 loadingID = nil
                 action(local)
             } catch {
@@ -151,6 +204,11 @@ struct MessageAttachmentsView: View {
     }
 
     private func open(_ file: ChatAttachment) {
+        guard file.isAvailable else { return }
+        if let fileViewer {
+            fileViewer(file)
+            return
+        }
         download(file) { local in
             previewURL = FileDownloader.previewCopy(of: local, name: file.name, mime: file.mime)
         }

@@ -49,6 +49,40 @@ struct ChatAttachment: Identifiable, Hashable, Codable {
         return ["png", "jpg", "jpeg", "gif", "webp", "heic", "heif"].contains(fileExtension)
     }
 
+    var isAvailable: Bool {
+        url != nil
+    }
+
+    var isDeleted: Bool {
+        url == nil && path != nil
+    }
+
+    var serverPath: String? {
+        if let path, !path.isEmpty {
+            return path
+        }
+        return url.flatMap(SignedFileLink.init)?.path
+    }
+
+    var matchKeys: Set<String> {
+        var keys: Set<String> = []
+        if let serverPath {
+            keys.insert("path:" + serverPath)
+        }
+        if let url {
+            keys.insert("url:" + url.absoluteString)
+        }
+        return keys
+    }
+
+    var cacheKey: String? {
+        guard let url else { return nil }
+        if let size, let link = SignedFileLink(url) {
+            return "\(link.person):\(link.path):\(size)"
+        }
+        return url.absoluteString
+    }
+
     init(id: String = UUID().uuidString, name: String, mime: String? = nil, size: Int64? = nil, url: URL? = nil, path: String? = nil) {
         self.id = id
         self.name = name
@@ -60,6 +94,25 @@ struct ChatAttachment: Identifiable, Hashable, Codable {
 
     init(_ file: HubFile) {
         self.init(id: file.path ?? file.url?.absoluteString ?? UUID().uuidString, name: file.name, mime: file.mime, size: file.size, url: file.url, path: file.path)
+    }
+}
+
+struct SignedFileLink: Equatable {
+    var person: String
+    var path: String
+
+    init?(_ url: URL) {
+        let parts = url.pathComponents
+        guard let index = parts.indices.dropLast(2).first(where: { parts[$0] == "x" && parts[$0 + 1] == "f" }) else { return nil }
+        let token = parts[index + 2]
+        guard let body = token.split(separator: ".", maxSplits: 1).first else { return nil }
+        var base64 = body.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
+        guard let data = Data(base64Encoded: base64), let payload = String(data: data, encoding: .utf8) else { return nil }
+        let fields = payload.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
+        guard fields.count == 3, !fields[2].isEmpty else { return nil }
+        person = String(fields[0])
+        path = String(fields[2])
     }
 }
 
@@ -124,16 +177,32 @@ struct ChatMessage: Identifiable, Hashable, Codable {
     }
 
     var allAttachments: [ChatAttachment] {
-        var seen = Set(attachments.compactMap { $0.url?.absoluteString })
+        var seen = attachments.reduce(into: Set<String>()) { $0.formUnion($1.matchKeys) }
         let names = Set(attachments.map(\.name))
         let extra = linkedFiles.filter { file in
-            if names.contains(file.name) {
+            let keys = file.matchKeys
+            if !keys.isDisjoint(with: seen) {
                 return false
             }
-            guard let link = file.url?.absoluteString else { return true }
-            return seen.insert(link).inserted
+            if file.serverPath == nil, names.contains(file.name) {
+                return false
+            }
+            seen.formUnion(keys)
+            return true
         }
         return attachments + extra
+    }
+
+    mutating func addFiles(_ files: [HubFile]) {
+        for file in files {
+            let item = ChatAttachment(file)
+            guard item.isAvailable || item.serverPath != nil else { continue }
+            if let index = attachments.firstIndex(where: { !$0.matchKeys.isDisjoint(with: item.matchKeys) }) {
+                attachments[index] = item
+            } else {
+                attachments.append(item)
+            }
+        }
     }
 
     var openPrompts: [ChatPrompt] {

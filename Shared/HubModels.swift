@@ -328,10 +328,27 @@ struct HubRunEvent: Decodable {
     let choices: [String]
     let multiSelect: Bool
     let sessionID: String?
+    let files: [HubFile]
+    let file: HubFile?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: DynamicKey.self)
         event = (c.string("type") ?? c.string("event") ?? "").lowercased()
+        let data = try? c.nestedContainer(keyedBy: DynamicKey.self, forKey: DynamicKey("data"))
+        var files = c.decode("files", as: [Lenient<HubFile>].self)?.compactMap(\.value) ?? []
+        if files.isEmpty, let data {
+            files = data.decode("files", as: [Lenient<HubFile>].self)?.compactMap(\.value) ?? []
+        }
+        self.files = files
+        if event == "file.created" {
+            if c.string("path") != nil || c.string("url") != nil {
+                file = try? HubFile(from: decoder)
+            } else {
+                file = c.decode("data", as: HubFile.self).flatMap { $0.path != nil || $0.url != nil ? $0 : nil }
+            }
+        } else {
+            file = nil
+        }
         seq = c.int("seq")
         delta = c.string("delta") ?? c.string("text")
         output = c.string("output")
