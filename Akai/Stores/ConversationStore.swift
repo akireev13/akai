@@ -29,7 +29,8 @@ final class ConversationStore {
     private var reasoningStartedAt: Date?
     private var pendingReasoningSeconds = 0
     private var startRequest: Task<HubRunStarted, Error>?
-    private let throttler = Throttler(delay: 0.1)
+    private var flushScheduled = false
+    private var lastFlush = Date.distantPast
 
     private struct ActiveRun {
         let runID: String
@@ -41,6 +42,14 @@ final class ConversationStore {
 
     init() {
         conversations = ChatCache.loadConversations()
+#if DEBUG
+        if UserDefaults.standard.bool(forKey: "AkaiStream") {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(6))
+                await self?.replayDemoStream()
+            }
+        }
+#endif
     }
 
     private var account: AccountStore {
@@ -590,15 +599,21 @@ final class ConversationStore {
     }
 
     private func scheduleFlush() {
-        throttler.throttle { [weak self] in
-            Task { @MainActor in
-                self?.flush()
+        guard !flushScheduled else { return }
+        flushScheduled = true
+        let wait = max(0, 0.08 - Date.now.timeIntervalSince(lastFlush))
+        Task { @MainActor [weak self] in
+            if wait > 0 {
+                try? await Task.sleep(for: .seconds(wait))
             }
+            self?.flushScheduled = false
+            self?.flush()
         }
     }
 
     private func flush() {
         guard !pendingText.isEmpty || !pendingReasoning.isEmpty || pendingReasoningSeconds > 0 else { return }
+        lastFlush = .now
         guard let index = assistantIndex() else {
             pendingText = ""
             pendingReasoning = ""
@@ -777,3 +792,65 @@ final class ConversationStore {
         }
     }
 }
+
+#if DEBUG
+extension ConversationStore {
+    private static let demoAnswer = """
+Если в субботу весь день дождь, план почти не ломается: Хельсинки хорошо приспособлен к плохой погоде, и многие места даже уютнее в серый день.
+
+**Утро.** Начните с Атенеума: там собрана главная коллекция финской живописи, и два-три часа пролетают незаметно. Рядом Киасма, если хочется современного искусства, а между ними можно перебежать под зонтом за пару минут.
+
+**День.** Обедайте на крытом рынке Хаканиеми: суп из лосося, свежий хлеб и кофе с булочкой. Потом спуститесь в Amos Rex — выставки там прямо под площадью, и дождь сверху только добавляет атмосферы.
+
+- Библиотека Oodi открыта до вечера, с третьего этажа отличный вид на город.
+- Храм в скале хорош именно в пасмурную погоду: свет из-под купола мягкий и ровный.
+- Если устанете, в Löyly можно греться в сауне и смотреть на море через стекло.
+
+**Вечер.** Ужин в Kappeli на Эспланаде: старый павильон со стеклянными стенами, где дождь стучит прямо над головой. Бронируйте столик заранее, в выходные там людно.
+"""
+
+    private static let demoChunks = [9, 15, 4, 4, 19, 16, 7, 11, 16, 10, 18, 2, 5, 4, 5, 4, 5, 4, 11, 5, 2, 3, 6, 4, 2, 2, 10, 6, 4, 12]
+
+    func replayDemoStream() async {
+        let history = messages
+        var long: [ChatMessage] = []
+        for round in 0..<6 {
+            for message in history {
+                long.append(ChatMessage(id: "demo-\(round)-\(message.id)", role: message.role, content: message.content))
+            }
+        }
+        messages = long
+        try? await Task.sleep(for: .seconds(1))
+        let user = ChatMessage(id: "demo-user", role: "user", content: "А если весь день будет дождь?")
+        let assistant = ChatMessage(id: "demo-assistant", role: "assistant", content: "", done: false)
+        withAnimation {
+            messages.append(user)
+            messages.append(assistant)
+            conversationState = .loading
+        }
+        activeRun = ActiveRun(runID: "demo", assistantID: assistant.id, sessionID: nil)
+        try? await Task.sleep(for: .seconds(1.2))
+        let characters = Array(Self.demoAnswer)
+        var position = 0
+        var step = 0
+        while position < characters.count {
+            let length = Self.demoChunks[step % Self.demoChunks.count]
+            let piece = String(characters[position..<min(position + length, characters.count)])
+            position += length
+            step += 1
+            if let event = Self.demoEvent(["event": "message.delta", "delta": piece]) {
+                _ = apply(event)
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        if let event = Self.demoEvent(["event": "run.completed", "output": Self.demoAnswer]) {
+            _ = apply(event)
+        }
+    }
+
+    private static func demoEvent(_ fields: [String: String]) -> HubRunEvent? {
+        guard let data = try? JSONSerialization.data(withJSONObject: fields) else { return nil }
+        return try? JSONDecoder().decode(HubRunEvent.self, from: data)
+    }
+}
+#endif

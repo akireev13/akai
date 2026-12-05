@@ -35,7 +35,9 @@ struct ChatMessageView: View {
     }
 
     private var content: String {
-        message.isUser ? message.content : message.visibleContent
+        guard !message.isUser else { return message.content }
+        let text = message.visibleContent
+        return message.done ? text : StreamingText.settled(text)
     }
 
     private var attachments: [ChatAttachment] {
@@ -86,9 +88,7 @@ struct ChatMessageView: View {
 
             if !content.isEmpty {
                 Markdown(content)
-#if os(macOS)
-                    .textSelection(.enabled)
-#endif
+                    .modifier(SelectableText(enabled: message.done))
                     .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
                     .markdownTheme(MarkdownColours.assistant(textScale))
                     .streamingReveal(id: message.id, text: content, streaming: !message.done)
@@ -114,7 +114,10 @@ struct ChatMessageView: View {
             }
 
             if showLoader {
-                ThinkingRow()
+                if content.isEmpty || message.tools.contains(where: { !$0.done }) {
+                    ThinkingRow()
+                        .transition(.opacity)
+                }
             } else if !content.isEmpty {
                 actions
             }
@@ -255,5 +258,50 @@ struct ThinkingRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct SelectableText: ViewModifier {
+    var enabled: Bool
+
+    func body(content: Content) -> some View {
+#if os(macOS)
+        if enabled {
+            content.textSelection(.enabled)
+        } else {
+            content
+        }
+#else
+        content
+#endif
+    }
+}
+
+enum StreamingText {
+    static func settled(_ text: String) -> String {
+        let lineStart = text.lastIndex(of: "\n").map { text.index(after: $0) } ?? text.startIndex
+        let line = text[lineStart...]
+        guard isBareMarker(line) else { return text }
+        var kept = text[..<lineStart]
+        while kept.last == "\n" {
+            kept.removeLast()
+        }
+        return String(kept)
+    }
+
+    private static func isBareMarker(_ line: Substring) -> Bool {
+        let trimmed = line.drop { $0 == " " || $0 == "\t" }
+        guard !trimmed.isEmpty else { return false }
+        if trimmed.allSatisfy({ $0 == "#" || $0 == " " }) || trimmed.allSatisfy({ $0 == ">" || $0 == " " }) {
+            return true
+        }
+        let body = trimmed.trimmingCharacters(in: .whitespaces)
+        if ["-", "*", "+"].contains(body) {
+            return true
+        }
+        if body.count <= 4, let last = body.last, last == "." || last == ")", body.dropLast().allSatisfy(\.isNumber), body.count > 1 {
+            return true
+        }
+        return false
     }
 }

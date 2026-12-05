@@ -19,6 +19,7 @@ struct MessageListView: View {
     var onAnswer: (ChatPrompt, String) -> Void
     var onRegenerate: (ChatMessage) -> Void
     @State private var messageSelected: ChatMessage?
+    @State private var following = true
     @Environment(\.windowWidth) private var windowWidth
     @StateObject private var speechSynthesizer = SpeechSynthesizer.shared
 
@@ -88,15 +89,17 @@ struct MessageListView: View {
                                 }
                             })
 
-                            ChatMessageView(
+                            MessageRow(
                                 message: message,
                                 showLoader: conversationState == .loading && messages.last?.id == message.id,
                                 canRegenerate: message.id == lastAssistantID && conversationState != .loading,
                                 bubbleWidth: windowWidth > 0 ? min(windowWidth * 0.78, 640) : 640,
+                                editing: editMessage?.id == message.id,
                                 editMessage: $editMessage,
                                 onAnswer: onAnswer,
                                 onRegenerate: onRegenerate
                             )
+                            .equatable()
                             .frame(maxWidth: Metrics.column)
                             .padding(.horizontal, 16)
                             .frame(maxWidth: .infinity)
@@ -110,16 +113,21 @@ struct MessageListView: View {
                     .padding(.top, 16)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .modifier(FollowTracker(following: $following))
                 .onAppear {
                     scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
                 }
                 .onChange(of: messages.count) { _, _ in
+                    following = true
                     withAnimation {
                         scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
                     }
                 }
                 .onChange(of: messages.last?.content) {
-                    scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
+                    guard following else { return }
+                    withAnimation(.easeOut(duration: 0.25)) {
+                        scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
+                    }
                 }
                 .onChange(of: messages.last?.prompts.count) {
                     withAnimation {
@@ -140,6 +148,69 @@ struct MessageListView: View {
                     insertion: AnyTransition.opacity.combined(with: .scale(scale: 0.7, anchor: .top)),
                     removal: AnyTransition.opacity.combined(with: .scale(scale: 0.7, anchor: .top)))
                 )
+        }
+    }
+}
+
+private struct MessageRow: View, Equatable {
+    let message: ChatMessage
+    let showLoader: Bool
+    let canRegenerate: Bool
+    let bubbleWidth: CGFloat
+    let editing: Bool
+    @Binding var editMessage: ChatMessage?
+    let onAnswer: (ChatPrompt, String) -> Void
+    let onRegenerate: (ChatMessage) -> Void
+
+    static func == (lhs: MessageRow, rhs: MessageRow) -> Bool {
+        lhs.message == rhs.message && lhs.showLoader == rhs.showLoader && lhs.canRegenerate == rhs.canRegenerate
+            && lhs.bubbleWidth == rhs.bubbleWidth && lhs.editing == rhs.editing
+    }
+
+    var body: some View {
+        ChatMessageView(
+            message: message,
+            showLoader: showLoader,
+            canRegenerate: canRegenerate,
+            bubbleWidth: bubbleWidth,
+            editMessage: $editMessage,
+            onAnswer: onAnswer,
+            onRegenerate: onRegenerate
+        )
+    }
+}
+
+private struct FollowTracker: ViewModifier {
+    @Binding var following: Bool
+    @State private var nearBottom = true
+    @State private var userScrolled = false
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18, macOS 15, *) {
+            content
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    let visibleBottom = geometry.contentOffset.y + geometry.containerSize.height - geometry.contentInsets.bottom
+                    return geometry.contentSize.height - visibleBottom < 120
+                } action: { _, near in
+                    nearBottom = near
+                    if near {
+                        following = true
+                    }
+                }
+                .onScrollPhaseChange { _, phase in
+                    switch phase {
+                    case .interacting:
+                        userScrolled = true
+                        following = false
+                    case .idle where userScrolled:
+                        userScrolled = false
+                        following = nearBottom
+                    default:
+                        break
+                    }
+                }
+        } else {
+            content
         }
     }
 }
