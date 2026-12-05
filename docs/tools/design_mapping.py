@@ -707,6 +707,12 @@ def markdown():
         [S(MDK, ".padding(.horizontal, 12)"), S(MDK, ".padding(.vertical, 9)", n=1, after=table_cell)], "12 × 9")
     row("Table spacing", C(MDS, "tableSpacing: Spacing.md,"), "16", [S(MDK, "static let rule: CGFloat = 1.8"), S(MDK, ".markdownMargin(top: 0, bottom: rule)")],
         "1.8 em (31 at 17) below", DEVIATION + "Follows Claude's answer text, converted to SF by x-height (docs/claude-reference.md). Claude doubles the gap after a table.")
+    row("Wide tables", [C(TBL, "scrollDirection: Axis.horizontal,"), C(TBL, "minWidth: constraints.maxWidth,")],
+        "a table wider than the column scrolls sideways inside it",
+        [S(MDK, "ViewThatFits(in: .horizontal) {"), S(MDK, "ScrollView(.horizontal) {", n=1, after="private struct TableScroll"),
+         S(MDK, "let width = proposal.width ?? table.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width")],
+        "laid out in the column as before when its narrowest layout (each column as wide as its longest word) fits; otherwise that layout scrolls sideways inside the column",
+        "Claude puts tables in a sideways-scrolling `.prose-scroll` box; neither app lets a table widen the chat.")
     row("Thematic break", [C(BLK, "top: Spacing.xs,", n=1, after="Widget _renderHorizontalRule() {"), C(BLK, "bottom: style.paragraphSpacing + Spacing.xs,"),
                            C(BLK, "child: Container(height: BorderWidth.thin, color: style.dividerColor),")],
         "0.5 line in dividerColor; 20 above (previous block's 16 + 4) and 20 below",
