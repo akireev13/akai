@@ -193,7 +193,7 @@ private struct AudioControls: View {
                     .background(Circle().fill(Palette.primary))
                     .contentShape(Circle())
             }
-            .buttonStyle(PrimaryDiscStyle())
+            .buttonStyle(PressStyle())
             .accessibilityLabel(playback.isPlaying ? Text("Pause") : Text("Play"))
             .padding(.top, 8)
         }

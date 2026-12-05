@@ -843,7 +843,16 @@
         }
       }
     },
-    "Could not play this file.": {},
+    "Could not play this file.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось воспроизвести файл."
+          }
+        }
+      }
+    },
     "Could not send what you said. Try again.": {
       "localizations": {
         "ru": {
