@@ -113,6 +113,7 @@ struct ChatMessageView: View {
 #endif
                     .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
                     .markdownTheme(MarkdownColours.assistant(textScale))
+                    .streamingReveal(id: message.id, text: content, streaming: !message.done)
             }
 
             if !attachments.isEmpty {

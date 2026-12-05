@@ -46,6 +46,7 @@ struct MarkdownColours {
 
     private static func heading(_ configuration: BlockConfiguration, size: CGFloat, color: Color = Palette.text) -> some View {
         configuration.label
+            .streamingFade(configuration.content)
             .relativeLineSpacing(.em(0.125))
             .markdownMargin(top: 12, bottom: 8)
             .markdownTextStyle {
@@ -91,6 +92,7 @@ struct MarkdownColours {
         }
         .paragraph { configuration in
             configuration.label
+                .streamingFade(configuration.content)
                 .fixedSize(horizontal: false, vertical: true)
                 .relativeLineSpacing(.em(0.22))
                 .markdownMargin(top: 0, bottom: 16)

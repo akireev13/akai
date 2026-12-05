@@ -58,6 +58,7 @@ struct CodeBlockView: View {
 
             ScrollView(.horizontal) {
                 configuration.label
+                    .streamingFade(code: configuration.content)
                     .fixedSize(horizontal: false, vertical: true)
                     .relativeLineSpacing(.em(0.27))
                     .markdownTextStyle {
