@@ -905,7 +905,7 @@ def mac():
         S(MAC, "ModelPill(accountStore: accountStore, chrome: false)"), "no chrome",
         DEVIATION + "The Mac toolbar uses native toolbar items, so no chrome around the model pill.")
     row("Chat title", [C(TB, "const double _kConduitTitledPillTitleSize = 15;"), C(TB, "fontWeight: FontWeight.w600,", n=1, after="TextStyle _titledPillTitleStyle(TextStyle base, double size) => base.copyWith(")],
-        "15 w600, inside the pill, only when scrolled", S(MAC, ".appFont(size: Metrics.type(15), weight: .semibold)"), "type(15) semibold, toolbar centre, always",
+        "15 w600, inside the pill, only when scrolled", S(MAC, ".appFont(size: Metrics.type(15), weight: .semibold)"), "type(15) semibold, toolbar centre, when a chat is open and the detail is at least 520 wide",
         DEVIATION + "Mac title in the toolbar centre; Conduit shows the title only when scrolled.")
     row("Composer bottom gap", [C(CP, ": const EdgeInsets.only(bottom: Spacing.sm),")], "max(safe area, 8): 8 without a safe area",
         S(MAC, ".padding(.bottom, 8)", n=1, after=rx(r"^\s*composer$")), "8")
@@ -986,9 +986,8 @@ def prompt_cards():
                           C(CC, ": AdaptiveButtonStyle.prominentGlass", n=1, after="final textStyle = AppTypography.standard.copyWith(")],
         "16 below the text; compact ConduitButton: 44 pill, 16 side padding, 16 w600, buttonPrimary / buttonPrimaryText, prominent glass on iOS 26",
         [S(UAV, ".padding(.top, 12)"), S(UAV, ".padding(.horizontal, 16)", n=1, after="Text(actionTitle)"), S(UAV, ".scaledFrame(height: Metrics.control)"),
-         S(UAV, ".background(Palette.primary, in: Capsule())")],
-        "12 + the stack's 4 = 16 below the text; type(44) capsule, 16 side padding, type(16) semibold `onPrimary` on `primary`",
-        FINDING + "A solid capsule on iOS 26 too, where Conduit's is prominent glass.")
+         S(UAV, ".modifier(ProminentCapsule())"), S(UAV, "content.glassEffect(.regular.tint(Palette.primary).interactive(), in: Capsule())")],
+        "12 + the stack's 4 = 16 below the text; type(44) capsule, 16 side padding, type(16) semibold `onPrimary`; `primary`-tinted glass on iOS 26, solid `primary` before")
     row("Placement", [C(MCI, "padding: const EdgeInsets.only(bottom: Spacing.xs),", n=1, after="if (widget.attachedOverlay != null)")],
         "inside the composer column, 4 above the shell",
         [S(IOS, "VStack(spacing: 8) {", n=1, after=".safeAreaInset(edge: .bottom, spacing: 0) {"), S(IOS, ".padding(.bottom, -4)", n=2), S(UAV, ".padding(.horizontal, 16)", n=2, after=banner)],
@@ -1013,7 +1012,8 @@ def message_files():
     flow = S(MAV, "AttachmentFlow(spacing: trailing ? 4 : 8, maxItemWidth: trailing ? 280 : 300, trailing: trailing)")
     user = S(CMV, "MessageAttachmentsView(attachments: attachments, trailing: true)")
     single = [S(MAV, "trailing ? CGSize(width: 280, height: 350) : CGSize(width: 500, height: 400)"),
-              S(MAV, ".frame(maxWidth: singleLimit.width, maxHeight: singleLimit.height, alignment: trailing ? .trailing : .leading)")]
+              S(MAV, ".frame(maxWidth: singleLimit.width)"), S(MAV, ".frame(height: singleLimit.height)"),
+              S(MAV, ".scaledToFill()", n=1, after="private func singleImage(_ image: ChatAttachment) -> some View {")]
     grid = S(MAV, "AttachmentFlow(spacing: trailing ? 4 : 8, maxItemWidth: .infinity, trailing: trailing) {")
     fill = S(FC, ".background(Palette.containerHighest, in: RoundedRectangle(cornerRadius: 12, style: .continuous))")
     row("Card padding", C(EA, "padding: const EdgeInsets.all(Spacing.md),", n=1, after=card), "Spacing.md 16", S(FC, ".padding(16)"), "16")
@@ -1063,8 +1063,7 @@ def message_files():
         "one: a 500 × 400 box (narrower in a narrower column), the image cropped to fill it; more: a Wrap, 8 apart both ways, of 245 (two) or 160 (three or more) squares, cropped to fill",
         [*single, grid, S(MAV, "case (false, 2): CGSize(width: 245, height: 245)"), S(MAV, "case (false, _): CGSize(width: 160, height: 160)"),
          S(FC, "struct AttachmentFlow: Layout {")],
-        "one: fitted within 500 × 400, not cropped; more: a flow layout that wraps onto new rows, 8 apart both ways, of 245 (two) or 160 (three or more) squares, cropped to fill",
-        FINDING + "A single image is fitted inside the box instead of filling it and cropping.")
+        "one: a 500 × 400 box (narrower in a narrower column), the image cropped to fill it; more: a flow layout that wraps onto new rows, 8 apart both ways, of 245 (two) or 160 (three or more) squares, cropped to fill")
     row("User images", [C(UMB, "maxHeight: 350,", n=1, after=user_images), C(UMB, "maxHeight: 180,", n=1, after=user_images),
                         C(UMB, "padding: EdgeInsets.only(left: index == 0 ? 0 : Spacing.xs),", n=1, after=user_images),
                         C(UMB, "constraints: const BoxConstraints(maxWidth: 280),", n=1, after=user_images), C(UMB, "alignment: WrapAlignment.end,", n=1, after=user_images),
@@ -1072,8 +1071,7 @@ def message_files():
         "one: a 280 × 350 box, the image cropped to fill it; two: 135 × 180 side by side, 4 apart; more: 135 (three) or 90 squares wrapping to the trailing edge within 280, 4 apart",
         [user, *single, S(MAV, "case (true, 2): CGSize(width: 135, height: 180)"), S(MAV, "case (true, 3): CGSize(width: 135, height: 135)"),
          S(MAV, "case (true, _): CGSize(width: 90, height: 90)"), grid, S(MAV, ".frame(maxWidth: trailing ? 280 : .infinity, alignment: trailing ? .trailing : .leading)")],
-        "one: fitted within 280 × 350, not cropped; two: 135 × 180, 4 apart; more: 135 (three) or 90 squares in a flow to the trailing edge within 280, 4 apart",
-        FINDING + "A single image is fitted inside the box instead of filling it and cropping.")
+        "one: a 280 × 350 box, the image cropped to fill it; two: 135 × 180, 4 apart; more: 135 (three) or 90 squares in a flow to the trailing edge within 280, 4 apart")
     row("Image radius and shadow", [C(EIA, "borderRadius: BorderRadius.circular(AppBorderRadius.md),", n=1, after=wrap),
                                     C(EIA, "color: context.conduitTheme.cardShadow.withValues(alpha: 0.1),"), C(EXT, "Color get cardShadow => shadows.shadowSm.first.color;"),
                                     C(EIA, "blurRadius: 8,", n=1, after=wrap), C(EIA, "offset: const Offset(0, 2),", n=1, after=wrap)],
@@ -1192,9 +1190,8 @@ def dictation():
                                  C(MCI, "duration: context.motionDuration(const Duration(milliseconds: 160)),", n=1, after=mic),
                                  C(MCI, "final scale = Tween<double>(begin: 0.94, end: 1).animate(")],
         "the stop button replaces the plus at once; the mic glyph's own switch fades from 94% over 160 ms",
-        [S(REC, ".transition(.opacity.combined(with: .scale(scale: 0.94)))"), S(REC, ".animation(.easeOut(duration: 0.16), value: speechRecognizer.state)")],
-        "fades in from 94% over 0.16 s, the mic glyph's values",
-        FINDING + "Conduit swaps the plus for the stop button without a transition.")
+        [S(REC, ".transition(.identity)", n=1), S(REC, ".transition(.identity)", n=2)],
+        "the stop button replaces the plus at once, no transition either way")
     row("Stop label", [C(MCI, "message: AppLocalizations.of(context)!.stopRecording,"), C(EN, '"stopRecording": "Stop Recording",'), C(RU, '"stopRecording": "Остановить запись",')],
         "“Stop Recording” / «Остановить запись»", [S(REC, '.help(Text("Stop dictation"))'), xc("Stop dictation", "Остановить диктовку")],
         "“Stop dictation” / «Остановить диктовку»", DEVIATION + "Named after dictation.")
@@ -1404,10 +1401,10 @@ def connections():
     row("Add in the header", [C(DC, "ConduitAdaptiveAppBarTextButton(", n=1), C(TB, "minSize: const Size(0, TouchTarget.minimum),", n=1, after=toolbar_button),
                               C(TB, ": theme.buttonPrimary,", n=1, after=toolbar_button), C(RU, '"addDirectConnection": "Добавить подключение",')],
         "a glass text button (iOS 26), 44 tall, label in buttonPrimary: «Добавить подключение»",
-        [S(CVW, 'Text("Add")'), S(CVW, ".appFont(size: ConnectionsLook.smallSize, weight: .semibold)"), S(CVW, ".foregroundStyle(Palette.primary)", n=1, after='Text("Add")'),
-         xc("Add", "Добавить")],
-        "plain “Add” / «Добавить», type(13) semibold `primary`, no glass, no 44 target",
-        FINDING + "Plain 13 pt text without glass or a 44 target.")
+        [S(CVW, 'Text("Add")'), S(CVW, ".appFont(size: Metrics.type(17))", n=1, after='Text("Add")'), S(CVW, ".foregroundStyle(Palette.primary)", n=1, after='Text("Add")'),
+         S(CVW, ".scaledFrame(height: Metrics.control)", n=1, after='Text("Add")'), S(CVW, ".modifier(GlassCapsule())"), xc("Add", "Добавить")],
+        "“Add” / «Добавить», type(17) `primary`, 44 tall, 14 side padding, interactive glass capsule on iOS 26",
+        DEVIATION + "Shorter label: the screen is already about connections.")
     row("Error card", [C(DC, "return InsetGroupedSection(", n=1, after="class _OpenWebUiDirectConnectionsError extends StatelessWidget {"),
                        C(DC, "Icon(Icons.sync_problem_outlined, color: theme.error),"), C(DC, "style: theme.bodySmall?.copyWith(color: theme.textSecondary),")],
         "inset section (padding 16): error glyph 24 in error, 8, message bodySmall 13 textSecondary",
