@@ -252,7 +252,7 @@ struct ChatView: View {
             }
         }
         .fileViewerHost(resetOn: conversationStore.selectedConversation?.id)
+        .chatMenuDialogs(conversationStore, action: $chatAction)
     }
 }
-        .chatMenuDialogs(conversationStore, action: $chatAction)
 #endif
