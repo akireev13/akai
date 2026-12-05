@@ -96,16 +96,18 @@ struct DictationLeading<Content: View>: View {
                     .transition(.identity)
             }
         }
-        .overlay(alignment: .topLeading) {
-            if let text = noticeText {
-                DictationNotice(text: text, isError: speechRecognizer.notice != nil)
-                    .fixedSize()
-                    .alignmentGuide(.top) { dimension in dimension[.bottom] + 8 }
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
-                    .allowsHitTesting(false)
+        .alert(speechRecognizer.failure?.title ?? "", isPresented: Binding(get: { speechRecognizer.failure != nil }, set: { if !$0 { speechRecognizer.failure = nil } }), presenting: speechRecognizer.failure) { failure in
+            if failure.setting != nil {
+                Button(String(localized: "Open Settings")) {
+                    failure.openSettings()
+                }
+                Button(String(localized: "Cancel"), role: .cancel) {}
+            } else {
+                Button(String(localized: "OK"), role: .cancel) {}
             }
+        } message: { failure in
+            Text(failure.message)
         }
-        .animation(.easeOut(duration: 0.18), value: noticeText)
         .onChange(of: speechRecognizer.state) { _, state in
             let recording = state == .recording
             if isRecording != recording {
@@ -120,16 +122,6 @@ struct DictationLeading<Content: View>: View {
         .onDisappear {
             speechRecognizer.cancel()
         }
-    }
-
-    private var noticeText: String? {
-        if let notice = speechRecognizer.notice {
-            return notice
-        }
-        if speechRecognizer.state == .transcribing, speechRecognizer.usesServer {
-            return String(localized: "Transcribing…")
-        }
-        return nil
     }
 }
 
@@ -149,23 +141,6 @@ struct DictationStopButton: View {
         .buttonStyle(.plain)
         .help(Text("Stop dictation"))
         .accessibilityLabel(Text("Stop dictation"))
-    }
-}
-
-struct DictationNotice: View {
-    var text: String
-    var isError: Bool
-
-    var body: some View {
-        Text(text)
-            .appFont(size: Metrics.type(13), weight: .medium)
-            .foregroundStyle(isError ? Palette.danger : Palette.text)
-            .lineLimit(2)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: 260)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .chromeSurface(Capsule())
     }
 }
 

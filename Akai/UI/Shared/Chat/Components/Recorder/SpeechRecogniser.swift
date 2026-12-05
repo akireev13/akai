@@ -8,6 +8,11 @@
 
 import Foundation
 import AVFoundation
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
 @MainActor
 final class SpeechRecognizer: ObservableObject {
@@ -20,13 +25,12 @@ final class SpeechRecognizer: ObservableObject {
 
     @Published private(set) var state: State = .idle
     private(set) var transcript = ""
-    @Published private(set) var notice: String?
+    @Published var failure: DictationFailure?
     private(set) var level: Float = 0
 
     private var io: SpeechAudioIO?
     private var engine: DictationEngine?
     private var finishing: Task<Void, Never>?
-    private var noticeTask: Task<Void, Never>?
     private var activity = VoiceActivityDetector()
     private var onUpdate: ((String) -> Void)?
 
@@ -142,8 +146,6 @@ final class SpeechRecognizer: ObservableObject {
                 if !text.isEmpty {
                     self.transcript = text
                     self.onUpdate?(text)
-                } else if engine.kind != .appleSpeech {
-                    self.show(DictationError.nothingRecognised)
                 }
             } catch is CancellationError {
             } catch {
@@ -173,12 +175,52 @@ final class SpeechRecognizer: ObservableObject {
     }
 
     private func show(_ error: Error) {
-        notice = error.localizedDescription
-        noticeTask?.cancel()
-        noticeTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
-            guard !Task.isCancelled else { return }
-            self?.notice = nil
+        if case DictationError.nothingRecognised = error {
+            return
         }
+        failure = DictationFailure(error)
+    }
+}
+
+struct DictationFailure: Identifiable, Equatable {
+    enum Setting: Equatable {
+        case microphone
+        case speechRecognition
+    }
+
+    let id = UUID()
+    let title: String
+    let message: String
+    let setting: Setting?
+
+    init(_ error: Error) {
+        switch error {
+        case DictationError.microphoneDenied:
+            title = String(localized: "Microphone access is off")
+            setting = .microphone
+        case DictationError.unavailable:
+            title = String(localized: "Dictation is unavailable")
+            setting = .speechRecognition
+        case DictationError.noMicrophone:
+            title = String(localized: "Dictation is unavailable")
+            setting = nil
+        default:
+            title = String(localized: "Could not transcribe")
+            setting = nil
+        }
+        message = error.localizedDescription
+    }
+
+    func openSettings() {
+#if os(iOS)
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url)
+        }
+#elseif os(macOS)
+        let pane = setting == .speechRecognition ? "Privacy_SpeechRecognition" : "Privacy_Microphone"
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") {
+            NSWorkspace.shared.open(url)
+        }
+#endif
     }
 }
