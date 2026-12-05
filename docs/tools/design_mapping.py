@@ -560,7 +560,7 @@ def user_bubble():
     row("Space below", C(UMB, "margin: const EdgeInsets.only(bottom: Spacing.lg, left: Spacing.xxl),"), "Spacing.lg 24",
         S(MLV, ".padding(.bottom, message.isUser ? 24 : 16)"), "24")
     row("Text", [C(UMB, "style: AppTypography.chatMessageStyle.copyWith("), C(UMB, "color: theme.chatBubbleUserText,"), apple("bodyLargeStyle", 17)],
-        "chatMessageStyle 17, chatBubbleUserText", [S(MDK, "FontSize((Metrics.userMessageSize * scale).rounded())"), S(MDK, "ForegroundColor(Palette.text)", n=1, after="static func user(")],
+        "chatMessageStyle 17, chatBubbleUserText", [S(MDK, "let size = (Metrics.userMessageSize * scale).rounded()"), S(MDK, "ForegroundColor(Palette.text)", n=1, after="static func user(")],
         "`userMessageSize` 17, `text`")
     row("Attachments to bubble", C(UMB, "if (hasText) const SizedBox(height: Spacing.xs),"), "Spacing.xs 4 (also above a bubble without attachments)",
         [S(CMV, "VStack(alignment: .trailing, spacing: 4) {"), S(CMV, ".padding(.top, attachments.isEmpty ? 4 : 0)")], "4, also above a bubble without attachments")
@@ -575,7 +575,7 @@ def assistant():
     row("No bubble, space below", C(AMW, "margin: const EdgeInsets.only(bottom: 16),"), "no fill, bottom 16",
         S(MLV, ".padding(.bottom, message.isUser ? 24 : 16)"), "no fill, bottom 16")
     row("Text", [C(MDS, "final chatBody = AppTypography.chatMessageStyle;"), C(MDS, "color: theme.textPrimary,", n=1, after="final bodyStyle = chatBody.copyWith(")],
-        "chatMessageStyle 17, textPrimary", [S(MDK, "FontSize((Metrics.messageSize * scale).rounded())", n=1, after="static func assistant("), S(MDK, "ForegroundColor(Palette.text)", n=1, after="static func assistant(")],
+        "chatMessageStyle 17, textPrimary", [S(MDK, "let size = (Metrics.messageSize * scale).rounded()", n=1, after="static func assistant("), S(MDK, "ForegroundColor(Palette.text)", n=1, after="static func assistant(")],
         "`messageSize` 17, `text`")
     row("Action targets", [C(AMW, "static const double _footerActionTarget = 44;"), C(AMW, "size: _footerActionTarget,", n=1)], "44",
         S(CMV, ".scaledFrame(width: Metrics.control, height: Metrics.control)"), "type(44)")
@@ -642,17 +642,20 @@ def markdown():
     section("Markdown")
     table_cell = ".tableCell { configuration in"
     row("Body size and leading", [C(MDS, "static const double readingLineHeight = 24;"), C(MDS, "height: readingLineHeight / bodyFontSize,")], "17 / 24",
-        [S(MDK, "FontSize((Metrics.messageSize * scale).rounded())", n=1, after="static func assistant("), S(MDK, ".relativeLineSpacing(.em(0.22))")], "17, +0.22 em (SF 17 line ≈ 20.3 + 3.7 ≈ 24)")
-    for level, size, style, text_style in (
-        (1, 24, "displaySmallStyle", "textTheme.displaySmall,"),
-        (2, 22, "headlineLargeStyle", "textTheme.headlineLarge,"),
-        (3, 20, "headlineMediumStyle", "textTheme.headlineMedium,"),
-        (4, 17, "headlineSmallStyle", "textTheme.headlineSmall,"),
-        (5, 17, "titleLargeStyle", "textTheme.titleLarge,"),
-        (6, 15, "titleMediumStyle", "textTheme.titleMedium,"),
+        [S(MDK, "let size = (Metrics.messageSize * scale).rounded()", n=1, after="static func assistant("), S(MDK, "static let line: CGFloat = 0.34"),
+         S(MDK, ".relativeLineSpacing(.em(Rhythm.line))", n=1, after=".paragraph { configuration in")],
+        "17, +0.34 em (SF 17 line ≈ 20.3 + 5.8 ≈ 26)",
+        DEVIATION + "Follows Claude's answer text, converted to SF by x-height (docs/claude-reference.md). Claude: 15 px on 21 px lines, which Russian gets in Georgia.")
+    for level, size, style, text_style, top, leading in (
+        (1, 24, "displaySmallStyle", "textTheme.displaySmall,", "2.39", "0.17"),
+        (2, 22, "headlineLargeStyle", "textTheme.headlineLarge,", "1.98", "0.23"),
+        (3, 20, "headlineMediumStyle", "textTheme.headlineMedium,", "1.7", "0.23"),
+        (4, 17, "headlineSmallStyle", "textTheme.headlineSmall,", "1.7", "0.23"),
+        (5, 17, "titleLargeStyle", "textTheme.titleLarge,", "1.7", "0.23"),
+        (6, 15, "titleMediumStyle", "textTheme.titleMedium,", "1.7", "0.23"),
     ):
         colour = "textSecondary" if level == 6 else "textPrimary"
-        swift = f"heading(configuration, size: {size}, color: secondaryText)" if level == 6 else f"heading(configuration, size: {size})"
+        swift = f"heading(configuration, size: {size}, body: size, top: {top}, lineSpacing: {leading}" + (", color: secondaryText)" if level == 6 else ")")
         akai_value = f"{size} semibold, `secondaryText`" if level == 6 else f"{size} semibold"
         conduit = [C(MDS, text_style), apple(style, size)]
         if level == 6:
@@ -660,12 +663,23 @@ def markdown():
         row(f"H{level}", conduit, f"{size} w600 {colour}", S(MDK, swift, n=1, after=f".heading{level} {{ configuration in"), akai_value,
             "Weight: `resolveHeadingStyle` sets w600." if level == 1 else ("h6 colour is textSecondary on both." if level == 6 else ""))
     row("Heading weight and leading", C(MDS, "return themedStyle?.copyWith(color: color, fontWeight: FontWeight.w600) ??"), "w600; line heights 1.25–1.33 from the type scale",
-        [S(MDK, "FontWeight(.semibold)", n=1, after="private static func heading("), S(MDK, ".relativeLineSpacing(.em(0.125))")], "semibold; +0.125 em on every level",
-        "Approximation: one extra leading for all heading levels.")
+        [S(MDK, "FontWeight(.semibold)", n=1, after="private static func heading("), S(MDK, ".relativeLineSpacing(.em(lineSpacing))")], "semibold; +0.17 em on H1, +0.23 em on H2–H6",
+        DEVIATION + "Follows Claude's answer text, converted to SF by x-height (docs/claude-reference.md). Claude's heading lines are 1.25 for `#` and 1.3 below.")
     row("Heading spacing", [C(MDS, "headingTopSpacing: Spacing.md - Spacing.xs,"), C(MDS, "headingBottomSpacing: Spacing.sm,")], "top 12, bottom 8",
-        S(MDK, ".markdownMargin(top: 12, bottom: 8)"), "top 12, bottom 8")
-    row("Paragraph spacing", C(MDS, "paragraphSpacing: Spacing.md,"), "16", S(MDK, ".markdownMargin(top: 0, bottom: 16)", n=1, after=".paragraph { configuration in"), "16")
-    row("List item spacing", C(MDS, "listItemSpacing: Spacing.xs + Spacing.xxs,"), "6", S(MDK, ".markdownMargin(top: 6)"), "6")
+        [S(MDK, ".markdownMargin(top: (top * body).rounded(), bottom: (Rhythm.afterHeading * body).rounded())"), S(MDK, "static let afterHeading: CGFloat = 0.89")],
+        "above H1 2.39 em, H2 1.98 em, H3–H6 1.7 em (41 / 34 / 29 at 17); below 0.89 em (15)",
+        DEVIATION + "Follows Claude's answer text, converted to SF by x-height (docs/claude-reference.md). A heading keeps more room above it than a paragraph and less below.")
+    row("Paragraph spacing", C(MDS, "paragraphSpacing: Spacing.md,"), "16",
+        [S(MDK, "static let block: CGFloat = 1.16"), S(MDK, ".markdownMargin(top: 0, bottom: block)", n=1, after=".paragraph { configuration in"),
+         S(CMV, "VStack(alignment: .leading, spacing: MarkdownColours.blockSpacing(textScale)) {")],
+        "1.16 em (20 at 17); the same gap between Markdown parts and question cards",
+        DEVIATION + "Follows Claude's answer text, converted to SF by x-height (docs/claude-reference.md).")
+    row("List item spacing", C(MDS, "listItemSpacing: Spacing.xs + Spacing.xxs,"), "6",
+        [S(MDK, "static let item: CGFloat = 0.61"), S(MDK, ".markdownMargin(top: (Rhythm.item * size).rounded())")], "0.61 em (10 at 17)",
+        DEVIATION + "Follows Claude's answer text, converted to SF by x-height (docs/claude-reference.md).")
+    row("After a list", None, "—",
+        [S(MDK, "static let afterList: CGFloat = 1.98"), S(MDK, ".markdownMargin(bottom: (Rhythm.afterList * size).rounded())")], "1.98 em (34 at 17)",
+        DEVIATION + "Follows Claude's answer text, converted to SF by x-height (docs/claude-reference.md). Claude doubles the gap after a list.")
     row("Inline code size", [C(MDS, "static const double inlineCodeScale = 0.88;"), C(MDS, "fontSize: bodyFontSize * inlineCodeScale,")], "0.88 × 17, monospace",
         [S(MDK, "FontSize(.em(0.88))"), S(MDK, "FontFamilyVariant(.monospaced)", n=1, after=".code {")], "0.88 em, monospaced")
     row("Inline code chip", C(MDS, "alpha: dark ? 0.14 : 0.07,"), "7% / 14%", S(MDK, "BackgroundColor(Palette.inlineCode)"), "`inlineCode` 7% / 14%")
@@ -679,9 +693,11 @@ def markdown():
         "textSecondary; text 17 from the bar's left edge (3 + 14), no trailing padding",
         [S(MDK, ".markdownTextStyle { ForegroundColor(secondaryText) }"), S(MDK, ".padding(.leading, 14)")],
         "`secondaryText`; text 14 after the 3 pt bar (17 from its left edge), no trailing padding")
-    row("Blockquote spacing", C(MDS, "blockquoteSpacing: Spacing.md,"), "16", S(MDK, ".markdownMargin(top: 0, bottom: 16)", n=1, after=".blockquote { configuration in"), "16")
+    row("Blockquote spacing", C(MDS, "blockquoteSpacing: Spacing.md,"), "16", S(MDK, ".markdownMargin(top: 0, bottom: block)", n=1, after=".blockquote { configuration in"),
+        "1.16 em (20 at 17), the paragraph gap", DEVIATION + "Follows Claude's answer text, converted to SF by x-height (docs/claude-reference.md).")
     row("Table text", [C(MDS, "static const double tableFontSize = 15;"), C(MDS, "static const double tableLineHeight = 20;")], "15 / 20",
-        [S(MDK, "FontSize(.em(15.0 / 17))"), S(MDK, ".relativeLineSpacing(.em(0.15))")], "15, +0.15 em (≈ 20)")
+        [S(MDK, "FontSize(.em(15.0 / 17))"), S(MDK, ".relativeLineSpacing(.em(Rhythm.line))", n=1, after=table_cell)], "15, +0.34 em (≈ 23), the body leading",
+        DEVIATION + "Follows Claude's answer text, converted to SF by x-height (docs/claude-reference.md).")
     row("Table header", [C(MDS, "fontWeight: FontWeight.w600,", n=1, after="tableHeader: tableBase.copyWith("), C(MDS, "alpha: dark ? 0.08 : 0.04,")],
         "w600 on 4% / 8%", [S(MDK, "FontWeight(.semibold)", n=1, after=table_cell), S(MDK, "static let tableHeader = Palette.ink(0.04, 0.08)")], "semibold on 4% / 8%")
     row("Table radius", C(MDS, "tableRadius: AppBorderRadius.md,"), "12", S(MDK, ".clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))"), "12")
@@ -689,11 +705,13 @@ def markdown():
         [S(MDK, "static let tableRule = Palette.ink(0.11, 0.20)"), S(MDK, ".markdownTableBorderStyle(.init(color: tableRule))")], "11% / 20%")
     row("Table cell padding", [C(TBL, "horizontal: Spacing.md - Spacing.xs,"), C(TBL, "vertical: Spacing.sm + 1,")], "12 × 9",
         [S(MDK, ".padding(.horizontal, 12)"), S(MDK, ".padding(.vertical, 9)", n=1, after=table_cell)], "12 × 9")
-    row("Table spacing", C(MDS, "tableSpacing: Spacing.md,"), "16", S(MDK, ".markdownMargin(top: 0, bottom: 16)", n=1, after=".table { configuration in"), "16")
+    row("Table spacing", C(MDS, "tableSpacing: Spacing.md,"), "16", [S(MDK, "static let rule: CGFloat = 1.8"), S(MDK, ".markdownMargin(top: 0, bottom: rule)")],
+        "1.8 em (31 at 17) below", DEVIATION + "Follows Claude's answer text, converted to SF by x-height (docs/claude-reference.md). Claude doubles the gap after a table.")
     row("Thematic break", [C(BLK, "top: Spacing.xs,", n=1, after="Widget _renderHorizontalRule() {"), C(BLK, "bottom: style.paragraphSpacing + Spacing.xs,"),
                            C(BLK, "child: Container(height: BorderWidth.thin, color: style.dividerColor),")],
         "0.5 line in dividerColor; 20 above (previous block's 16 + 4) and 20 below",
-        [S(MDK, ".overlay(divider)"), S(MDK, ".markdownMargin(top: 20, bottom: 20)")], "`Divider()` in `divider`; margins 20 / 20 (MarkdownUI collapses the top one with the paragraph's 16)")
+        [S(MDK, ".overlay(divider)"), S(MDK, ".markdownMargin(top: rule, bottom: rule)")], "`Divider()` in `divider`; 1.8 em (31 at 17) above and below",
+        DEVIATION + "Follows Claude's answer text, converted to SF by x-height (docs/claude-reference.md).")
 
 
 def code_block():
@@ -705,7 +723,8 @@ def code_block():
         "0.5 at 7% / 10%", [S(MDK, "static let border = Palette.ink(0.07, 0.10)"), S(CBV, ".stroke(MarkdownColours.border, lineWidth: 0.5)")], "0.5 at 7% / 10%")
     row("Radius", [C(MDS, "codeBlockRadius: AppBorderRadius.md,"), C(EXT, "static const double md = 12.0;")], "12",
         S(CBV, ".clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))"), "12 continuous")
-    row("Spacing below", C(MDS, "codeBlockSpacing: Spacing.md,"), "16", S(CBV, ".markdownMargin(top: 0, bottom: 16)"), "16")
+    row("Spacing below", C(MDS, "codeBlockSpacing: Spacing.md,"), "16", S(MDK, ".markdownMargin(top: 0, bottom: block)", n=1, after=".codeBlock { configuration in"),
+        "1.16 em (20 at 17), the paragraph gap", DEVIATION + "Follows Claude's answer text, converted to SF by x-height (docs/claude-reference.md).")
     row("Header height", C(MDC, "static const double height = 36;"), "36", S(CBV, ".frame(height: 36)"), "36")
     row("Header leading padding", C(MDC, header), "12", S(CBV, ".padding(.leading, 12)", n=1), "12")
     row("Header rule", C(MDC, "width: BorderWidth.thin,", n=1, after=header), "0.5 in the border colour",
@@ -730,7 +749,8 @@ def code_block():
          S(CBV, 'Text("Copied")'), xc("Copied", "Скопировано")],
         "“Copied” / «Скопировано» (type(13)) 6 before the checkmark, for 1.2 s")
     row("Code text", [C(CST, "static const double fontSize = 13;"), C(CST, "static const double lineHeight = 19;")], "13 / 19 monospace",
-        [S(CBV, "FontSize(.em(13.0 / 17))"), S(CBV, ".relativeLineSpacing(.em(0.27))"), S(CBV, "FontFamilyVariant(.monospaced)")], "13, +0.27 em (≈ 19), monospaced")
+        [S(CBV, "FontSize(.em(13.0 / 17))"), S(CBV, ".relativeLineSpacing(.em(0.31))"), S(CBV, "FontFamilyVariant(.monospaced)")], "13, +0.31 em (≈ 19.5), monospaced",
+        DEVIATION + "Follows Claude's code lines, 1.5 (docs/claude-reference.md).")
     row("Code padding", [C(MDC, "static const double padding = Spacing.md - Spacing.xs;"), C(MDC, "static const double trailingPadding = Spacing.md;"),
                          C(MDC, "static const double verticalPadding = Spacing.sm + Spacing.xxs;")],
         "leading 12, trailing 16 (scrolling lines), vertical 10",

@@ -1,4 +1,4 @@
-# Claude app reference: top bar and composer
+# Claude app reference: top bar, composer and answer text
 
 What Claude's own apps show, measured from public screenshots on 2026-12-05, and what AK.AI took from them. Sizes are points, read off the images, so they are approximate (±2). No Anthropic artwork or logos are used in AK.AI.
 
@@ -43,3 +43,39 @@ The model menu lists the models with a checkmark on the current one.
 - **iPhone header:** no title and no model picker; sidebar button in a 44 glass circle on the left; new chat and «···» in one glass capsule on the right with 4 inside each end (44 + 44 + 8 = 96 wide, near Claude's 104).
 - **Composer, both platforms:** text on top (16 from the shell edge, 14 from the top), controls row under it at every length: «+» on the left; on the right the model name as compact secondary text with a chevron (type(15), chevron type(11), 4 apart, 10 side insets, a 30-tall capsule fill on hover on the Mac), the mic, the send / voice disc. The row has 8 side and 4 bottom insets; the shell keeps `ComposerShape` (radius 24 at this height, like the iPhone app). The mic stays while typing, as in Claude's composer, so the model name does not jump.
 - **Not taken:** the model name sits on the right on both platforms (Andrei's choice; Claude's iPhone app puts it on the left beside «+»); AK.AI keeps its own glyphs, monochrome palette and 44 touch targets, with no filled circles behind «+» and the mic.
+
+## Answer text
+
+Read on 2026-12-05 from claude.ai's public static assets: the stylesheet `https://assets-proxy.anthropic.com/claude-ai/v2/assets/v1/c6a992d55-Yo76p-v2.css` and the scripts a public `claude.ai/share/…` page loads, plus the reply font files from the same host. The Mac and Windows apps show the same web UI. Checked against the desktop shot “Works inside your files…” above.
+
+**What Claude shows.** A reply is a `.prose` block at prose size `base` (the `chat-classic` chat): 15 px text on 21 px lines (1.4), with the desktop root at 16 px. Margins sit only on top of a block, the first block has none, and every gap is a multiple of one flow unit, 0.75 em (11.25 px):
+
+| Between | Rule | px at 15 |
+|---|---|---|
+| lines of a paragraph | line-height 1.4 | 21 |
+| paragraphs; a paragraph and a list, quote, code block or table | flow | 11.25 |
+| list items; a nested list under its item | flow × 0.333 | 3.75 |
+| after a list, around a divider, after a table | flow × 2 | 22.5 |
+| above a heading (`#` renders as h2) | `#` flow × 2.5, `##` × 2, `###` and below × 1.667 | 28 / 22.5 / 19 |
+| under a heading | flow × 0.667 | 7.5 |
+| code block lines | 13 px on 20 px (1.5) | |
+
+The reply face is Anthropic Serif (x-height 0.54 em). It has no Cyrillic and its metric-matched fallbacks cover only Latin, so a Russian reply is set in plain Georgia, x-height 0.481 em: 7.2 px of x-height on a 21 px line. SF's x-height is 0.526 em, so at the same em values AK.AI's Russian text looked denser than Claude's.
+
+The desktop shot (sans reply face, 1 em ≈ 34 px at 3840 wide) agrees: lines 53 px apart (1.55 em), list items 72 (2.1 em), paragraph to list 81 (2.36 em). It is an older build (January 2026): roomier list items, no extra gap after a list.
+
+**What AK.AI uses.** The same rules, converted to SF by x-height: each Claude distance, baseline to baseline, × 0.526 / 0.481 = 1.094, minus SF's own line height (1.193 em), because SwiftUI's line spacing and block margins are added to the font's line box while CSS line-height is the whole box. Values are em of the reply size (17 at the default text size on iPhone and Mac) and follow the text size setting. A heading's top is the paragraph gap plus Claude's extra (h-space − 1) × flow, converted the same way.
+
+| | Claude (baseline to baseline) | AK.AI | At 17 (before) |
+|---|---|---|---|
+| line spacing | 1.4 em | +0.34 em, line 1.53 em | +5.8 (+3.7) |
+| paragraph gap; also quotes, code blocks and question cards between Markdown parts | 2.15 em | 1.16 em | 20 (16) |
+| list items | 1.65 em | 0.61 em | 10 (6) |
+| after a list | 2.9 em | 1.98 em | 34 (16) |
+| above H1 / H2 / H3–H6 | `#` / `##` / `###` | 2.39 / 1.98 / 1.7 em | 41 / 34 / 29 (16) |
+| under a heading | | 0.89 em | 15 (8) |
+| around a divider, after a table | | 1.8 em | 31 (20 / 16) |
+| code lines | 1.5 | +0.31 em of the 13 pt code, 1.5 | 19.5 (19) |
+| heading lines | 1.25 for `#`, 1.3 below | +0.17 em on H1, +0.23 em below | |
+
+User bubbles and the reasoning text share the theme and follow the same rules. Not taken: Claude's heading sizes (`#` at 1.375 em or less) and its list and quote indents; AK.AI keeps headings at 24 / 22 / 20 and its own indents. MarkdownUI uses the larger of two neighbouring margins, which gives Claude's top-only margins for these values; in a loose list (blank lines between items) it keeps the paragraph gap between items, where Claude uses the item gap.
