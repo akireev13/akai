@@ -221,11 +221,14 @@ struct ConnectionsView: View {
             if !items.isEmpty {
                 Button(action: openAdd) {
                     Text("Add")
-                        .appFont(size: ConnectionsLook.smallSize, weight: .semibold)
+                        .appFont(size: Metrics.type(17))
                         .foregroundStyle(Palette.primary)
-                        .contentShape(Rectangle())
+                        .padding(.horizontal, 14)
+                        .scaledFrame(height: Metrics.control)
+                        .modifier(GlassCapsule())
+                        .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
                 .accessibilityLabel(Text("Add a server"))
             }
         } content: {

@@ -90,13 +90,12 @@ struct DictationLeading<Content: View>: View {
                     Haptics.shared.selection()
                     speechRecognizer.stop()
                 }
-                .transition(.opacity.combined(with: .scale(scale: 0.94)))
+                .transition(.identity)
             } else {
                 content
-                    .transition(.opacity)
+                    .transition(.identity)
             }
         }
-        .animation(.easeOut(duration: 0.16), value: speechRecognizer.state)
         .overlay(alignment: .topLeading) {
             if let text = noticeText {
                 DictationNotice(text: text, isError: speechRecognizer.notice != nil)

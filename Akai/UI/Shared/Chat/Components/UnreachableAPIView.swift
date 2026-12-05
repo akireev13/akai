@@ -77,7 +77,7 @@ struct ClaudeBannerView: View {
                     .lineLimit(1)
                     .padding(.horizontal, 16)
                     .scaledFrame(height: Metrics.control)
-                    .background(Palette.primary, in: Capsule())
+                    .modifier(ProminentCapsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(PressStyle())
@@ -109,4 +109,24 @@ struct ClaudeBannerView: View {
 
 #Preview {
     UnreachableAPIView()
+}
+
+struct ProminentCapsule: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, macOS 26, *) {
+            content.glassEffect(.regular.tint(Palette.primary).interactive(), in: Capsule())
+        } else {
+            content.background(Palette.primary, in: Capsule())
+        }
+    }
+}
+
+struct GlassCapsule: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, macOS 26, *) {
+            content.glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            content
+        }
+    }
 }
