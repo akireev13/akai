@@ -121,6 +121,7 @@ CBV = "Akai/UI/Shared/Chat/Components/ChatMessages/CodeBlockView.swift"
 CL = "Akai/UI/Shared/Chat/Components/ChatMessages/CodeLanguage.swift"
 ECV = "Akai/UI/Shared/Chat/Components/EmptyConversaitonView.swift"
 MLV = "Akai/UI/Shared/Chat/Components/MessageListVIew.swift"
+OMV = "Akai/UI/Shared/Chat/Components/OptionsMenuView.swift"
 REC = "Akai/UI/Shared/Chat/Components/Recorder/RecordingView.swift"
 IOS = "Akai/UI/iOS/ChatView_iOS.swift"
 MAC = "Akai/UI/macOS/Chat/ChatView_macOS.swift"
@@ -377,9 +378,9 @@ def composer():
     row("Inner horizontal inset", C(MCI, "static const double _composerHorizontalInset = Spacing.sm;"), "Spacing.sm 8",
         S(COMP, ".padding(.horizontal, 8)"), "8")
     row("Control size", C(MCI, "static const double _composerControlSize = TouchTarget.minimum;"), "44",
-        S(COMP, "(Metrics.control * scale).rounded()"), "`Metrics.control` × scale = 44")
+        S(COMP, ".scaledFrame(width: Metrics.control, height: Metrics.control)", n=1, after="struct ComposerIcon: View {"), "`Metrics.control` = type(44)")
     row("Gap between controls", C(MCI, "const SizedBox(width: Spacing.xs),", n=2, after=compact), "Spacing.xs 4",
-        S(COMP, "var spacing: CGFloat = 4"), "4")
+        [S(COMP, "Spacer(minLength: 4)"), S(COMP, "HStack(spacing: 0) {")], "at least 4 between the plus and the model picker; none between the model picker, mic and send")
     row("Text size", [C(MCI, "AppTypography.chatMessageStyle.copyWith(", n=1, after="TextStyle _composerInputTextStyle(bool isRecording) =>"), apple("bodyLargeStyle", 17)],
         "chatMessageStyle 17, w400", [S(IOS, ".appFont(size: Metrics.composerSize)"), S(MIN, ".appFont(size: Metrics.composerSize)")], "`Metrics.composerSize` = type(17)")
     row("Unfocused text alpha", C(MCI, "textLabel.withValues(alpha: 0.88),"), "0.88, 1 when focused",
@@ -390,25 +391,27 @@ def composer():
         "Same wording with the product name.")
     row("Placeholder colour", [C(MCI, "final Color placeholderColor = context.conduitTheme.textSecondary"), C(MCI, ".withValues(alpha: 0.5);")],
         "textSecondary 50%", S(COMP, ".foregroundStyle(Palette.secondaryText.opacity(0.5))"), "`secondaryText` 50%")
-    row("Compact/expanded switch", [C(MCI, "final isMultiline = lineCount > 1;"), C(MCI, "!_isMultiline &&")], "expanded when the text needs more than one line",
-        [S(COMP, "expandable && height(of: subviews[1], width: compactFieldWidth(width, mic: subviews.count == 4)) > control * 0.7"), S(IOS, "expandable: !message.isEmpty,"), S(MIN, "expandable: !message.isEmpty,")],
-        "expanded when the field is taller than 0.7 × 44 (one 17 pt line is about 22, two about 44); never while empty",
-        "Both measure at the compact field width.")
-    row("Compact row: text start", [C(MCI, "contentPadding: const EdgeInsets.symmetric(", n=1, after=compact), C(MCI, "vertical: Spacing.xs,", n=1, after=compact)],
-        "44 + 4, no horizontal text padding: 48 from the inset",
-        S(COMP, "at: CGPoint(x: bounds.minX + control + spacing, y: bounds.midY - fieldHeight / 2),"), "44 + 4 = 48 from the inset")
-    row("Compact row: mic and send", [C(MCI, "alignment: AlignmentDirectional.centerEnd,", n=1, after=mic), C(MCI, "static const double _composerTrailingAccessoryInset ="),
-                                      C(MCI, "showMic: !_isRecording && !_hasText && voiceAvailable && !isGenerating,")],
+    row("Layout", [C(MCI, "final isMultiline = lineCount > 1;"), C(MCI, "!_isMultiline &&")], "one compact row (plus, field, mic, send) until the text needs a second line, then the field above the controls",
+        [S(COMP, "VStack(alignment: .leading, spacing: 6) {"), S(COMP, "HStack(spacing: 0) {")],
+        "always two rows: the field on top, the controls row under it (plus; model picker, mic, send), also while empty",
+        DEVIATION + "Andrei: the field on top and a controls row under it at every length, like Claude's composer (docs/claude-reference.md).")
+    row("Field position", [C(MCI, "padding: const EdgeInsets.fromLTRB(", n=1, after=expanded), C(MCI, "horizontal: Spacing.sm,", n=1, after=expanded),
+                           C(MCI, "vertical: Spacing.xs,", n=1, after=expanded)],
+        "expanded: field padding 8 on all sides, text padding 8 h / 4 v: text 12 from the top, 16 from the shell edge",
+        S(COMP, ".padding(EdgeInsets(top: 14, leading: 8, bottom: 0, trailing: 8))"), "8 inside the 8 inset (16 from the shell edge), 14 from the top",
+        DEVIATION + "14 from the top, as in Claude's composer.")
+    row("Controls row", [C(MCI, "padding: const EdgeInsets.fromLTRB(", n=1, after=expanded), C(MCI, "vertical: Spacing.xs,", n=1, after=expanded)],
+        "expanded: 12 between the text and the control row, controls flush with the shell's bottom inset",
+        [S(COMP, "VStack(alignment: .leading, spacing: 6) {"), S(COMP, ".padding(.bottom, 4)")],
+        "6 below the field, 4 above the shell's bottom edge, inside the 8 side inset",
+        DEVIATION + "The 4 bottom inset puts the send disc 10 from the shell edge, as in Claude's composer.")
+    row("Mic and send", [C(MCI, "alignment: AlignmentDirectional.centerEnd,", n=1, after=mic), C(MCI, "static const double _composerTrailingAccessoryInset ="),
+                         C(MCI, "showMic: !_isRecording && !_hasText && voiceAvailable && !isGenerating,")],
         "mic glyph right-aligned in its 44 box with a 6 pt end inset, no gap before the send disc; mic hidden while there is text, while dictating and during a reply",
-        [S(COMP, "subviews[2].place(at: CGPoint(x: bounds.maxX - control * 2, y: rowY), proposal: square)"), S(COMP, "send.place(at: CGPoint(x: bounds.maxX - control, y: rowY), proposal: square)"),
-         S(COMP, ".frame(maxWidth: .infinity, alignment: trailingInset == nil ? .center : .trailing)"), S(REC, 'ComposerIcon(systemImage: "mic", trailingInset: 6)'),
-         S(IOS, "showsMic: message.isEmpty && !isRecording,"), S(MIN, "showsMic: message.isEmpty && !isRecording,"), S(COMP, "if showsMic && conversationStore.conversationState != .loading {")],
-        "mic glyph right-aligned in its 44 box with a 6 pt end inset, no gap before the send disc; mic hidden while there is text, while dictating and during a reply")
-    row("Expanded layout", [C(MCI, "padding: const EdgeInsets.fromLTRB(", n=1, after=expanded), C(MCI, "horizontal: Spacing.sm,", n=1, after=expanded),
-                            C(MCI, "vertical: Spacing.xs,", n=1, after=expanded)],
-        "field padding 8 on all sides, text padding 8 h / 4 v: text 12 from the top, 16 from the shell edge, 12 above the control row",
-        [S(COMP, "at: CGPoint(x: bounds.minX + 8, y: bounds.minY + 12),"), S(COMP, "return CGSize(width: width, height: 12 + height(of: subviews[1], width: width - 16) + 12 + control)")],
-        "field 8 inside the 8 inset (16 from the edge), 12 from the top, 12 above the control row")
+        [S(COMP, ".frame(maxWidth: .infinity, alignment: trailingInset == nil ? .center : .trailing)"), S(REC, 'ComposerIcon(systemImage: "mic", trailingInset: 6)'),
+         S(IOS, "showsMic: !isRecording,"), S(MIN, "showsMic: !isRecording,"), S(COMP, "if showsMic && conversationStore.conversationState != .loading {")],
+        "mic glyph right-aligned in its 44 box with a 6 pt end inset, no gap before the send disc; mic hidden while dictating and during a reply, kept while there is text",
+        DEVIATION + "The mic stays while typing, as in Claude's composer, so the model picker beside it does not jump.")
     row("Plus glyph and size", [C(MCI, "overflowIcon = isIOS ? CupertinoIcons.add : Icons.add;"), C(MCI, "const double _cupertinoComposerOverflowIconExtent = IconSize.large;"),
                                 C(EXT, "static const double large = 24.0;", n=1, after="class IconSize {")],
         "CupertinoIcons.add, IconSize.large 24", [S(IOS, 'ComposerIcon(systemImage: "plus", color: Palette.text.opacity(0.7))'), S(COMP, ".appFont(size: Metrics.type(24))")],
@@ -477,37 +480,37 @@ def primary_disc():
 
 
 def model_pill():
-    section("Model pill")
+    section("Model picker")
     untitled = "const horizontalInset = 13.0;"
-    row("Branch", C(CP, "showsTitle: _headerShowsTitle,"), "chat page always uses the titled selector",
-        S(MSV, "struct ModelPill: View {"), "one layout", "AK.AI's values below follow Conduit's titled branch, without the title.")
+    row("Placement", C(CP, "showsTitle: _headerShowsTitle,"), "titled selector in the top bar, beside the sidebar button",
+        S(COMP, "ModelMenu(accountStore: accountStore)"), "composer controls row, right side, before the mic and the send disc",
+        DEVIATION + "Andrei: the model picker leaves the top bar for the composer, like Claude's apps (docs/claude-reference.md).")
     row("Side insets", [C(TB, "const double _kConduitTitledPillInset = 14;"), C(TB, untitled)], "titled 14 (untitled 13)",
-        S(MSV, ".padding(.horizontal, 14)"), "14")
+        S(MSV, ".padding(.horizontal, 10)"), "10", DEVIATION + "Compact text in the composer row.")
     row("Width", [C(TB, "width.clamp(math.min(96.0, widget.maxWidth), widget.maxWidth);"), C(TB, "const double kConduitAdaptiveToolbarMaxModelSelectorWidth = 320;")],
-        "96 … 320", S(MSV, ".frame(minWidth: 96, maxWidth: 320)"), "96 … 320")
-    row("Height", C(TB, "double baseExtent = TouchTarget.minimum,"), "44", S(MSV, ".scaledFrame(height: Metrics.control)"), "type(44)")
+        "96 … 320", S(MSV, ".fixedSize()"), "the label's width", DEVIATION + "No minimum width in the composer row.")
+    row("Height", C(TB, "double baseExtent = TouchTarget.minimum,"), "44",
+        [S(MSV, ".scaledFrame(height: Metrics.control)"), S(MSV, ".scaledFrame(height: Metrics.type(30))")], "type(44) target, type(30) hover capsule")
     row("Label", [C(TB, "fontSize: 17,", n=1, after="const TextStyle _kConduitNativeModelTitleStyle = TextStyle("),
                   C(TB, "fontWeight: FontWeight.w400,", n=1, after="const TextStyle _kConduitNativeModelTitleStyle = TextStyle(")],
-        "17 w400 textPrimary", [S(MSV, ".appFont(size: Metrics.type(17))"), S(MSV, ".foregroundStyle(Palette.text)", n=1)], "type(17) regular `text`")
+        "17 w400 textPrimary", [S(MSV, ".appFont(size: Metrics.type(15))"), S(MSV, ".foregroundStyle(Palette.secondaryText)")], "type(15) regular `secondaryText`",
+        DEVIATION + "Andrei: compact secondary text with a chevron, as in Claude's composer.")
     row("Chevron size", C(TB, "const double kConduitModelSelectorChevronExtent = 13;"), "chevron_down 13",
-        [S(MSV, 'Image(systemName: "chevron.down")', n=2), S(MSV, ".appFont(size: Metrics.type(13), weight: .semibold)")], "chevron.down type(13) semibold")
+        [S(MSV, 'Image(systemName: "chevron.down")'), S(MSV, ".appFont(size: Metrics.type(11), weight: .semibold)")], "chevron.down type(11) semibold",
+        DEVIATION + "Scaled down with the 15 pt label.")
     row("Chevron colour", [C(TB, "color: style.color ?? theme.textPrimary,"), C(TB, "color: context.conduitTheme.iconSecondary,", n=1, after=untitled)],
-        "titled: label colour textPrimary (untitled: iconSecondary)", S(MSV, ".foregroundStyle(Palette.text)", n=2), "`text`, the label colour")
+        "titled: label colour textPrimary (untitled: iconSecondary)", S(MSV, ".foregroundStyle(Palette.secondaryText)"), "`secondaryText`, the label colour")
     row("Label–chevron gap", [C(TB, "double chevronGapAt(double size) => size < 12 ? 3.0 : 6.0;"), C(TB, "const SizedBox(width: Spacing.xs),", n=1, after=untitled)],
-        "titled 6 at 13 pt (untitled 4)", S(MSV, "HStack(spacing: 6) {"), "6")
-    row("Glass capsule", C(TB, "final borderRadius = BorderRadius.circular(height / 2);", n=1, after="Widget buildConduitAdaptiveToolbarPillSurface({"),
-        "glass, radius height / 2", S(MSV, "content.chromeSurface(Capsule())"), "`chromeSurface(Capsule())`")
+        "titled 6 at 13 pt (untitled 4)", S(MSV, "HStack(spacing: 4) {"), "4")
+    row("Surface", C(TB, "final borderRadius = BorderRadius.circular(height / 2);", n=1, after="Widget buildConduitAdaptiveToolbarPillSurface({"),
+        "glass, radius height / 2", [S(MSV, ".background(Capsule().fill(hovering ? Palette.selection : .clear))"), S(MSV, ".onHover { hovering = $0 }")],
+        "none; a `selection` capsule while the pointer is over it (Mac)", DEVIATION + "Plain text inside the composer's glass, as in Claude's composer.")
+    row("Menu", C(CP, "showsTitle: _headerShowsTitle,"), "the selector's model list",
+        [S(MSV, "ModelMenuContent(accountStore: accountStore)"), S(MSV, 'Label(level.title, systemImage: "checkmark")')], "the levels, a checkmark on the current one")
     row("Chat title in the pill (iOS)", [C(TB, "const double _kConduitTitledPillTitleSize = 15;"), C(TB, "const double _kConduitTitledPillSubtitleSize = 12;")],
-        "scrolled: title 15 w600 (−0.23 tracking, down to 13) over the model at 12 in textSecondary with a 9 chevron 3 apart; spring stiffness 600, critically damped",
-        [S(MSV, ".appFont(size: Metrics.type(15), weight: .semibold)"), S(MSV, ".tracking(-0.23)"), S(MSV, ".minimumScaleFactor(13.0 / 15.0)"), S(MSV, ".appFont(size: Metrics.type(12))"),
-         S(MSV, ".appFont(size: Metrics.type(9), weight: .semibold)"), S(MSV, "HStack(spacing: 3) {"), S(MSV, ".animation(.interpolatingSpring(stiffness: 600, damping: 49), value: title)"),
-         S(IOS, "ModelPill(accountStore: accountStore, title: headerShowsTitle ? conversationStore.selectedConversation?.name : nil)")],
-        "the same sizes and spring (damping 49 = 2√600); title and model line cross-fade instead of Conduit's morph",
-        DEVIATION + "Cross-fade with a slight scale instead of the model line morphing into the subtitle.")
+        "scrolled: title 15 w600 over the model at 12 in textSecondary", None, "—", DEVIATION + "Andrei: no chat title in the header.")
     row("Pill title trigger", [C(CP, "if (currentlyShowing) return scrolledFromTop > 8.0;"), C(CP, "if (!contentOverflowsViewport) return false;"), C(CP, "return scrolledFromTop > 20.0;", n=1, after="if (!contentOverflowsViewport) return false;")],
-        "shows past 20 pt of scroll when the content overflows; hides back at 8 pt",
-        [S(MLV, "return showing ? scrolled > 8 : overflows && scrolled > 20"), S(MLV, "if #available(iOS 18, macOS 15, *), enabled {")],
-        "the same thresholds; iOS 18+ (`onScrollGeometryChange`), none on iOS 17")
+        "shows past 20 pt of scroll when the content overflows; hides back at 8 pt", None, "—", DEVIATION + "No title, so no trigger.")
 
 
 def top_bar():
@@ -522,6 +525,10 @@ def top_bar():
     row("More menu", C(CP, "iosSymbol: 'ellipsis',"), "ellipsis", S(IOS, 'ToolbarGlyph(systemImage: "ellipsis")'), "ellipsis")
     row("Trailing actions", C(CP, "key: const ValueKey('chat-toolbar-actions'),"), "one glass capsule (action cluster)",
         S(IOS, ".chromeSurface(Capsule())"), "one `chromeSurface(Capsule())`")
+    row("Trailing capsule insets", None, "— (system bar button group)", S(IOS, ".padding(.horizontal, 4)"), "4 at each end: 44 + 44 + 8 = 96 wide",
+        DEVIATION + "Andrei asked for proper insets; Claude's iPhone capsule is about 104 wide for the same two glyphs (docs/claude-reference.md).")
+    row("Title and model", C(CP, "showsTitle: _headerShowsTitle,"), "model selector beside the sidebar button, with the chat title once scrolled", None, "—",
+        DEVIATION + "Andrei: neither in the header; the model picker is in the composer.")
     row("Glyph size", [C(TB, "const double kConduitNativeSingleActionSymbolExtent = 17;"),
                        C(TB, "final iconExtent = conduitScaledIconExtent(context, IconSize.appBar);", n=1), C(EXT, "static const double appBar = 24.0;")],
         "17 with glass, IconSize.appBar 24 otherwise", [S(COMP, "return 17"), S(COMP, "return 24")], "17 on iOS/macOS 26, 24 before")
@@ -897,12 +904,13 @@ def mac():
     section("Mac")
     row("Sidebar width", [C(SL, "const double minimumSidebarTabletWidth = 320.0;"), C(SL, "const double defaultSidebarTabletWidth = 320.0;"), C(SL, "const double maximumSidebarTabletWidth = 480.0;")],
         "320 … 480, default 320", S(MAC, ".navigationSplitViewColumnWidth(min: 320, ideal: 320, max: 480)"), "320 … 480, ideal 320")
-    row("Model pill in the toolbar", C(TB, "Widget buildConduitAdaptiveToolbarPillSurface({"), "glass pill",
-        S(MAC, "ModelPill(accountStore: accountStore, chrome: false)"), "no chrome",
-        DEVIATION + "The Mac toolbar uses native toolbar items, so no chrome around the model pill.")
+    row("Toolbar", C(TB, "Widget buildConduitAdaptiveToolbarPillSurface({"), "glass model pill and the action cluster in the bar",
+        [S(MAC, "ToolbarItem(placement: .primaryAction) {"), S(OMV, 'Label("More", systemImage: "ellipsis")'), S(OMV, ".menuIndicator(.hidden)")],
+        "only «···» (Copy Chat, Copy Chat as JSON), a system toolbar item sized by macOS, while a chat is open",
+        DEVIATION + "Andrei: no model pill, title or new-chat button in the Mac toolbar; new chat is in the sidebar, the model picker in the composer.")
+    row("New chat shortcut", None, "—", S(MAC, '.keyboardShortcut(KeyEquivalent("n"), modifiers: .command)'), "⌘N, without a toolbar button")
     row("Chat title", [C(TB, "const double _kConduitTitledPillTitleSize = 15;"), C(TB, "fontWeight: FontWeight.w600,", n=1, after="TextStyle _titledPillTitleStyle(TextStyle base, double size) => base.copyWith(")],
-        "15 w600, inside the pill, only when scrolled", S(MAC, ".appFont(size: Metrics.type(15), weight: .semibold)"), "type(15) semibold, toolbar centre, when a chat is open and the detail is at least 520 wide",
-        DEVIATION + "Mac title in the toolbar centre; Conduit shows the title only when scrolled.")
+        "15 w600, inside the pill, only when scrolled", None, "—", DEVIATION + "Andrei: no chat title in the Mac toolbar.")
     row("Composer bottom gap", [C(CP, ": const EdgeInsets.only(bottom: Spacing.sm),")], "max(safe area, 8): 8 without a safe area",
         S(MAC, ".padding(.bottom, 8)", n=1, after=rx(r"^\s*composer$")), "8")
 

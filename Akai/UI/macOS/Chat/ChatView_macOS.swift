@@ -97,26 +97,18 @@ struct ChatView: View {
                 detailWidth = width
             }
             .background(Palette.background)
+            .background {
+                Button("New Chat", action: onNewConversationTap)
+                    .keyboardShortcut(KeyEquivalent("n"), modifiers: .command)
+                    .opacity(0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
             .toolbar {
-                ToolbarItem(placement: .navigation) {
-                    ModelPill(accountStore: accountStore, chrome: false)
-                }
-
-                if hasConversation && detailWidth >= 520 {
-                    ToolbarItem(placement: .principal) {
-                        Text(conversationStore.selectedConversation?.name ?? String(localized: "New chat"))
-                            .appFont(size: Metrics.type(15), weight: .semibold)
-                            .foregroundStyle(Palette.text)
-                            .lineLimit(1)
+                if hasConversation {
+                    ToolbarItem(placement: .primaryAction) {
+                        MoreOptionsMenuView(copyChat: conversationStore.copyChat)
                     }
-                }
-
-                ToolbarItemGroup(placement: .automatic) {
-                    ToolbarView(
-                        accountStore: accountStore,
-                        onNewConversationTap: onNewConversationTap,
-                        copyChat: conversationStore.copyChat
-                    )
                 }
             }
             .toolbarBackground(Palette.background, for: .windowToolbar)

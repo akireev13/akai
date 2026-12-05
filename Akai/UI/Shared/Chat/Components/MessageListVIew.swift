@@ -18,9 +18,7 @@ struct MessageListView: View {
     @Binding var editMessage: ChatMessage?
     var onAnswer: (ChatPrompt, String) -> Void
     var onRegenerate: (ChatMessage) -> Void
-    var onHeaderTitle: ((Bool) -> Void)? = nil
     @State private var messageSelected: ChatMessage?
-    @State private var headerShowsTitle = false
     @Environment(\.windowWidth) private var windowWidth
     @StateObject private var speechSynthesizer = SpeechSynthesizer.shared
 
@@ -112,13 +110,6 @@ struct MessageListView: View {
                     .padding(.top, 16)
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .modifier(HeaderTitleTracker(showsTitle: $headerShowsTitle, enabled: onHeaderTitle != nil))
-                .onChange(of: headerShowsTitle) { _, shows in
-                    onHeaderTitle?(shows)
-                }
-                .onDisappear {
-                    onHeaderTitle?(false)
-                }
                 .onAppear {
                     scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
                 }
@@ -149,26 +140,6 @@ struct MessageListView: View {
                     insertion: AnyTransition.opacity.combined(with: .scale(scale: 0.7, anchor: .top)),
                     removal: AnyTransition.opacity.combined(with: .scale(scale: 0.7, anchor: .top)))
                 )
-        }
-    }
-}
-
-private struct HeaderTitleTracker: ViewModifier {
-    @Binding var showsTitle: Bool
-    var enabled: Bool
-
-    func body(content: Content) -> some View {
-        if #available(iOS 18, macOS 15, *), enabled {
-            let showing = showsTitle
-            content.onScrollGeometryChange(for: Bool.self) { geometry in
-                let scrolled = geometry.contentOffset.y + geometry.contentInsets.top
-                let overflows = geometry.contentSize.height > geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom
-                return showing ? scrolled > 8 : overflows && scrolled > 20
-            } action: { _, shows in
-                showsTitle = shows
-            }
-        } else {
-            content
         }
     }
 }

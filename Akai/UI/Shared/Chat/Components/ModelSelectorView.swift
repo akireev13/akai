@@ -41,72 +41,36 @@ struct ModelMenuContent: View {
     }
 }
 
-struct ModelPill: View {
+struct ModelMenu: View {
     var accountStore: AccountStore
-    var chrome: Bool = true
-    var title: String? = nil
+    @State private var hovering = false
 
     var body: some View {
         Menu {
             ModelMenuContent(accountStore: accountStore)
         } label: {
-            ZStack {
-                if let title {
-                    VStack(spacing: 0) {
-                        Text(title)
-                            .appFont(size: Metrics.type(15), weight: .semibold)
-                            .tracking(-0.23)
-                            .foregroundStyle(Palette.text)
-                            .lineLimit(1)
-                            .minimumScaleFactor(13.0 / 15.0)
-                        HStack(spacing: 3) {
-                            Text(accountStore.levelTitle)
-                                .appFont(size: Metrics.type(12))
-                                .lineLimit(1)
-                            Image(systemName: "chevron.down")
-                                .appFont(size: Metrics.type(9), weight: .semibold)
-                        }
-                        .foregroundStyle(Palette.secondaryText)
-                    }
-                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
-                } else {
-                    HStack(spacing: 6) {
-                        Text(accountStore.levelTitle)
-                            .appFont(size: Metrics.type(17))
-                            .foregroundStyle(Palette.text)
-                            .lineLimit(1)
-                        Image(systemName: "chevron.down")
-                            .appFont(size: Metrics.type(13), weight: .semibold)
-                            .foregroundStyle(Palette.text)
-                    }
-                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
-                }
+            HStack(spacing: 4) {
+                Text(accountStore.levelTitle)
+                    .appFont(size: Metrics.type(15))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .appFont(size: Metrics.type(11), weight: .semibold)
             }
-            .animation(.interpolatingSpring(stiffness: 600, damping: 49), value: title)
-            .padding(.horizontal, 14)
+            .foregroundStyle(Palette.secondaryText)
+            .padding(.horizontal, 10)
+            .scaledFrame(height: Metrics.type(30))
+            .background(Capsule().fill(hovering ? Palette.selection : .clear))
             .scaledFrame(height: Metrics.control)
-            .frame(minWidth: 96, maxWidth: 320)
-            .modifier(PillChrome(enabled: chrome))
-            .contentShape(Capsule())
+            .contentShape(Rectangle())
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
 #if os(macOS)
         .menuIndicator(.hidden)
+        .onHover { hovering = $0 }
 #endif
         .fixedSize()
+        .help(Text("Model"))
         .accessibilityLabel(Text("Model"))
-    }
-}
-
-private struct PillChrome: ViewModifier {
-    var enabled: Bool
-
-    func body(content: Content) -> some View {
-        if enabled {
-            content.chromeSurface(Capsule())
-        } else {
-            content
-        }
     }
 }

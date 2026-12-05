@@ -1,13 +1,11 @@
 import SwiftUI
 
 struct ComposerView<Field: View, Attach: View, Mic: View>: View {
-    @Environment(\.textScale) private var scale
     var conversationStore: ConversationStore
     var accountStore: AccountStore
     var canSend: Bool
     var onSend: () -> Void
     var onVoice: (() -> Void)?
-    var expandable: Bool
     var showsMic: Bool
     var recording: Bool
     private let field: Field
@@ -20,7 +18,6 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
         canSend: Bool,
         onSend: @escaping () -> Void,
         onVoice: (() -> Void)? = nil,
-        expandable: Bool = true,
         showsMic: Bool = true,
         recording: Bool = false,
         @ViewBuilder field: () -> Field,
@@ -32,16 +29,11 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
         self.canSend = canSend
         self.onSend = onSend
         self.onVoice = onVoice
-        self.expandable = expandable
         self.showsMic = showsMic
         self.recording = recording
         self.field = field()
         self.attach = attach()
         self.mic = mic()
-    }
-
-    private var control: CGFloat {
-        (Metrics.control * scale).rounded()
     }
 
     var body: some View {
@@ -50,15 +42,22 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
                 AttachmentTrayView(items: conversationStore.draft, onRemove: conversationStore.removeAttachment)
             }
 
-            ComposerLayout(control: control, expandable: expandable) {
-                attach
+            VStack(alignment: .leading, spacing: 6) {
                 field
-                if showsMic && conversationStore.conversationState != .loading {
-                    mic
+                    .padding(EdgeInsets(top: 14, leading: 8, bottom: 0, trailing: 8))
+
+                HStack(spacing: 0) {
+                    attach
+                    Spacer(minLength: 4)
+                    ModelMenu(accountStore: accountStore)
+                    if showsMic && conversationStore.conversationState != .loading {
+                        mic
+                    }
+                    sendButton
                 }
-                sendButton
             }
             .padding(.horizontal, 8)
+            .padding(.bottom, 4)
             .chromeSurface(ComposerShape(), shadow: true)
         }
     }
@@ -94,63 +93,6 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
             .keyboardShortcut(.return, modifiers: .command)
             .help(Text("Send"))
             .accessibilityLabel(Text("Send"))
-        }
-    }
-}
-
-struct ComposerLayout: Layout {
-    var control: CGFloat
-    var expandable: Bool = true
-    var spacing: CGFloat = 4
-
-    private func height(of field: LayoutSubview, width: CGFloat) -> CGFloat {
-        field.sizeThatFits(ProposedViewSize(width: max(width, 1), height: nil)).height
-    }
-
-    private func compactFieldWidth(_ width: CGFloat, mic: Bool) -> CGFloat {
-        max(width - control * (mic ? 3 : 2) - spacing * 2, 1)
-    }
-
-    private func expanded(_ subviews: Subviews, width: CGFloat) -> Bool {
-        expandable && height(of: subviews[1], width: compactFieldWidth(width, mic: subviews.count == 4)) > control * 0.7
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let minimum = control * 4 + spacing * 2
-        guard subviews.count >= 3, let width = proposal.width, width.isFinite, width >= minimum else {
-            let width = proposal.width.map { $0.isFinite ? max($0, minimum) : $0 } ?? minimum
-            return CGSize(width: width, height: control)
-        }
-        guard expanded(subviews, width: width) else {
-            return CGSize(width: width, height: control)
-        }
-        return CGSize(width: width, height: 12 + height(of: subviews[1], width: width - 16) + 12 + control)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count >= 3 else { return }
-        let hasMic = subviews.count == 4
-        let attach = subviews[0], field = subviews[1], send = subviews[subviews.count - 1]
-        let square = ProposedViewSize(width: control, height: control)
-        let rowY = bounds.maxY - control
-        attach.place(at: CGPoint(x: bounds.minX, y: rowY), proposal: square)
-        send.place(at: CGPoint(x: bounds.maxX - control, y: rowY), proposal: square)
-        if hasMic {
-            subviews[2].place(at: CGPoint(x: bounds.maxX - control * 2, y: rowY), proposal: square)
-        }
-        if expandable && bounds.height > control + 1 {
-            let width = max(bounds.width - 16, 1)
-            field.place(
-                at: CGPoint(x: bounds.minX + 8, y: bounds.minY + 12),
-                proposal: ProposedViewSize(width: width, height: height(of: field, width: width))
-            )
-        } else {
-            let width = compactFieldWidth(bounds.width, mic: hasMic)
-            let fieldHeight = min(height(of: field, width: width), control)
-            field.place(
-                at: CGPoint(x: bounds.minX + control + spacing, y: bounds.midY - fieldHeight / 2),
-                proposal: ProposedViewSize(width: width, height: fieldHeight)
-            )
         }
     }
 }

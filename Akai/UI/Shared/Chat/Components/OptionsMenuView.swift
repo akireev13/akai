@@ -11,25 +11,18 @@ struct MoreOptionsMenuView: View {
     var copyChat: (_ json: Bool) -> ()
     var body: some View {
         Menu {
-            Button(action: {copyChat(false)}) {
-                Text("Copy Chat")
+            Button(action: { copyChat(false) }) {
+                Label("Copy Chat", systemImage: "doc.on.doc")
             }
-            Button(action: {copyChat(true)}) {
-                Text("Copy Chat as JSON")
+            Button(action: { copyChat(true) }) {
+                Label("Copy Chat as JSON", systemImage: "curlybraces")
             }
         } label: {
-            Image(systemName: "ellipsis")
-                .appFont(size: Metrics.type(17))
-                .foregroundStyle(Palette.text)
-                .scaledFrame(width: 28, height: 28)
-                .contentShape(Rectangle())
+            Label("More", systemImage: "ellipsis")
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
 #if os(macOS)
         .menuIndicator(.hidden)
 #endif
-        .fixedSize()
         .help(Text("More"))
     }
 }

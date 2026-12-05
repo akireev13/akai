@@ -30,7 +30,6 @@ struct ChatView: View {
     @State private var showFileImporter = false
     @State private var fileDropActive = false
     @State private var bottomInset: CGFloat = 0
-    @State private var headerShowsTitle = false
 
     private var conversationState: ConversationState {
         conversationStore.conversationState
@@ -63,8 +62,6 @@ struct ChatView: View {
             .chromeSurface(Circle())
             .accessibilityLabel(Text("Chats"))
 
-            ModelPill(accountStore: accountStore, title: headerShowsTitle ? conversationStore.selectedConversation?.name : nil)
-
             Spacer(minLength: 8)
 
             HStack(spacing: 0) {
@@ -86,6 +83,7 @@ struct ChatView: View {
                 }
                 .accessibilityLabel(Text("More"))
             }
+            .padding(.horizontal, 4)
             .chromeSurface(Capsule())
         }
     }
@@ -129,8 +127,7 @@ struct ChatView: View {
             canSend: canSend,
             onSend: onMessageSubmit,
             onVoice: voiceAction,
-            expandable: !message.isEmpty,
-            showsMic: message.isEmpty && !isRecording,
+            showsMic: !isRecording,
             recording: isRecording,
             field: {
                 TextField("", text: $message, prompt: ComposerPrompt.text, axis: .vertical)
@@ -163,8 +160,7 @@ struct ChatView: View {
                     conversationState: conversationState,
                     editMessage: $editMessage,
                     onAnswer: conversationStore.answer,
-                    onRegenerate: conversationStore.regenerate,
-                    onHeaderTitle: { headerShowsTitle = $0 }
+                    onRegenerate: conversationStore.regenerate
                 )
                 if conversationStore.isLoadingMessages && conversationStore.messages.isEmpty {
                     ProgressView()

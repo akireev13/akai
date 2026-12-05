@@ -60,8 +60,7 @@ struct InputFieldsView: View {
             canSend: canSend,
             onSend: { sendMessage() },
             onVoice: VoiceMode.enabled ? { withAnimation { AppStore.shared.appState = .voice } } : nil,
-            expandable: !message.isEmpty,
-            showsMic: message.isEmpty && !isRecording,
+            showsMic: !isRecording,
             recording: isRecording,
             field: {
                 TextField("", text: $message.animation(.easeOut(duration: 0.2)), prompt: ComposerPrompt.text, axis: .vertical)
@@ -109,7 +108,7 @@ struct InputFieldsView: View {
         )
         .overlay {
             if fileDropActive {
-                DragAndDrop(cornerRadius: 22)
+                DragAndDrop(cornerRadius: 24)
             }
         }
         .animation(.default, value: fileDropActive)
