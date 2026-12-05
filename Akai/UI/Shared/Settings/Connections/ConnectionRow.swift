@@ -1,0 +1,167 @@
+import SwiftUI
+
+struct ConnectionRow: View {
+    let connection: HubConnection
+    var busy: Bool
+    var onLogin: () -> Void
+    var onLogout: (() -> Void)? = nil
+    var onRemove: (() -> Void)? = nil
+
+    private var hasMenu: Bool {
+        onLogout != nil || onRemove != nil
+    }
+
+    private var hasMenuItems: Bool {
+        guard !busy else { return false }
+        return connection.status == .needsAuth || connection.status == .failed || hasMenu
+    }
+
+    var body: some View {
+        if hasMenuItems {
+            row.contextMenu {
+                menuItems
+            }
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
+        ConnectionsRowFrame {
+            ConnectionsGlyph(systemImage: connection.source == .claude ? "puzzlepiece.extension" : "server.rack")
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: connection.title)
+                    .appFont(size: ConnectionsLook.titleSize)
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+
+                HStack(alignment: .center, spacing: 6) {
+                    Circle()
+                        .fill(Self.color(for: connection.status))
+                        .scaledFrame(width: Metrics.type(7), height: Metrics.type(7))
+                        .accessibilityHidden(true)
+
+                    Text(subtitle)
+                        .appFont(size: ConnectionsLook.smallSize)
+                        .foregroundStyle(Palette.secondaryText)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+
+                if connection.status == .failed, let error = connection.error {
+                    Text(verbatim: error)
+                        .appFont(size: ConnectionsLook.smallSize)
+                        .foregroundStyle(Palette.danger)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+
+            trailing
+        }
+    }
+
+    @ViewBuilder
+    private var trailing: some View {
+        if busy {
+            ConnectionsPending()
+                .padding(.leading, ConnectionsLook.trailingGap)
+        } else {
+            HStack(spacing: 0) {
+                if connection.status == .needsAuth {
+                    Button(action: onLogin) {
+                        ConnectionsCapsule(title: Text("Log in"))
+                    }
+                    .buttonStyle(PrimaryDiscStyle())
+                    .accessibilityHint(Text(connection.source == .claude ? "Opens claude.ai in the browser" : "Opens the server's sign-in page"))
+                }
+
+                if hasMenu {
+                    Menu {
+                        menuItems
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .appFont(size: Metrics.type(17), weight: .medium)
+                            .foregroundStyle(Palette.secondaryText)
+                            .scaledFrame(width: ConnectionsLook.menuBox, height: ConnectionsLook.menuBox)
+                            .contentShape(Rectangle())
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+#if os(macOS)
+                    .menuIndicator(.hidden)
+#endif
+                    .fixedSize()
+                    .accessibilityLabel(Text("More"))
+                }
+            }
+            .padding(.leading, ConnectionsLook.trailingGap)
+        }
+    }
+
+    @ViewBuilder
+    private var menuItems: some View {
+        if !busy {
+            if connection.status == .needsAuth || connection.status == .failed {
+                Button(action: onLogin) {
+                    Label("Log in", systemImage: "person.badge.key")
+                }
+            }
+
+            if let onLogout, connection.status == .connected {
+                Button(action: onLogout) {
+                    Label("Log out", systemImage: "rectangle.portrait.and.arrow.right")
+                }
+            }
+
+            if let onRemove {
+                Button(role: .destructive, action: onRemove) {
+                    Label("Remove", systemImage: "trash")
+                }
+            }
+        }
+    }
+
+    private var subtitle: String {
+        let status = Self.title(for: connection.status)
+        if let host = connection.host {
+            return "\(status) · \(host)"
+        }
+        if connection.source == .own && connection.transport == "stdio" {
+            return "\(status) · \(String(localized: "Local server"))"
+        }
+        return status
+    }
+
+    static func title(for status: HubConnection.Status) -> String {
+        switch status {
+        case .connected:
+            return String(localized: "Connected")
+        case .needsAuth:
+            return String(localized: "Sign-in needed")
+        case .failed:
+            return String(localized: "Error")
+        case .pending:
+            return String(localized: "Connecting…")
+        case .unknown:
+            return String(localized: "Unknown")
+        }
+    }
+
+    static func color(for status: HubConnection.Status) -> Color {
+        switch status {
+        case .connected:
+            return Palette.success
+        case .needsAuth:
+            return Palette.warning
+        case .failed:
+            return Palette.danger
+        case .pending, .unknown:
+            return Palette.tertiaryText
+        }
+    }
+}
