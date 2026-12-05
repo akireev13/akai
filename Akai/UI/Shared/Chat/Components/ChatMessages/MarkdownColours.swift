@@ -8,6 +8,11 @@
 
 import SwiftUI
 import MarkdownUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 struct MarkdownColours {
     static let text = Palette.text
@@ -172,6 +177,7 @@ struct MarkdownColours {
                         BackgroundColor(nil)
                     }
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(minWidth: longestWord(configuration.content.renderPlainText(), size: size * 15 / 17, limit: 16 * size), alignment: .leading)
                     .padding(.vertical, 9)
                     .padding(.horizontal, 12)
                     .relativeLineSpacing(.em(Rhythm.line))
@@ -182,6 +188,18 @@ struct MarkdownColours {
                     .markdownMargin(top: rule, bottom: rule)
             }
     }
+}
+
+private func longestWord(_ text: String, size: CGFloat, limit: CGFloat) -> CGFloat {
+#if canImport(UIKit)
+    let fonts = [UIFont.systemFont(ofSize: size, weight: .semibold), UIFont.monospacedSystemFont(ofSize: size * 0.88, weight: .regular)]
+#elseif canImport(AppKit)
+    let fonts = [NSFont.systemFont(ofSize: size, weight: .semibold), NSFont.monospacedSystemFont(ofSize: size * 0.88, weight: .regular)]
+#endif
+    let widest = text.split(whereSeparator: \.isWhitespace).map { word in
+        fonts.map { (String(word) as NSString).size(withAttributes: [.font: $0]).width }.max() ?? 0
+    }.max() ?? 0
+    return min(widest.rounded(.up) + 1, limit)
 }
 
 private struct TableScroll<Content: View>: View {
