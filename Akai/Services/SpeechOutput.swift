@@ -29,6 +29,7 @@ final class ServerSpeechOutput: SpeechOutput {
     private let client: HubClient
     private let io: SpeechAudioIO
     private let format: String
+    private let voice: SpeechVoice
     private var task: Task<Void, Never>?
     private var captions = SpeechCaptions()
     private var pending = 0
@@ -41,6 +42,7 @@ final class ServerSpeechOutput: SpeechOutput {
         self.client = client
         self.io = io
         self.format = format
+        self.voice = SpeechVoices.shared.voice
     }
 
     func begin(runID: String) {
@@ -54,7 +56,7 @@ final class ServerSpeechOutput: SpeechOutput {
 
     private func stream(_ runID: String) async {
         do {
-            for try await event in client.speechEvents(runID: runID, format: format) {
+            for try await event in client.speechEvents(runID: runID, format: format, voice: voice) {
                 if Task.isCancelled || stopped {
                     return
                 }

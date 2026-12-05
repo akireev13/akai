@@ -13,7 +13,7 @@ struct SidebarView: View {
     var accountStore: AccountStore
     var onConversationTap: (_ conversation: Conversation) -> ()
     var onNewConversationTap: () -> ()
-    @State var showSettings = false
+    @State var showSettings = SettingsDemo.opensSettings
     @State private var searchText = ""
     @State private var searching = false
     @FocusState private var searchFocused: Bool

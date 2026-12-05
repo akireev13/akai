@@ -32,6 +32,8 @@ class SpeechSynthesizerDelegate: NSObject, AVSpeechSynthesizerDelegate {
     static let shared = SpeechSynthesizer()
     private let synthesizer = AVSpeechSynthesizer()
     private let delegate = SpeechSynthesizerDelegate()
+    private let reader = ServerSpeechReader()
+    private var request = 0
     
     @Published var isSpeaking = false
     @Published var voices: [AVSpeechSynthesisVoice] = []
@@ -60,9 +62,50 @@ class SpeechSynthesizerDelegate: NSObject, AVSpeechSynthesizerDelegate {
     var lastCancelation: (()->Void)? = {}
     
     func speak(text: String, onFinished: @escaping () -> Void = {}) async {
+        request += 1
+        let current = request
+        if let client = AccountStore.shared.client, await Self.serverSpeaks(client), current == request {
+            read(text, client: client, onFinished: onFinished)
+            return
+        }
+        guard current == request else { return }
+        if reader.isActive {
+            reader.stop()
+            lastCancelation?()
+        }
+        speakOnDevice(text: text, onFinished: onFinished)
+    }
+
+    private static func serverSpeaks(_ client: HubClient) async -> Bool {
+        await SpeechCapabilities.shared.refresh(client)
+        return SpeechCapabilities.shared.flag("hub_speech") == true && SpeechVoices.shared.available != false
+    }
+
+    private func read(_ text: String, client: HubClient, onFinished: @escaping () -> Void) {
+        if reader.isActive {
+            lastCancelation?()
+        }
+        synthesizer.stopSpeaking(at: .immediate)
+        lastCancelation = onFinished
+        withAnimation {
+            isSpeaking = true
+        }
+        reader.read(text, client: client, voice: SpeechVoices.shared.voice) { [weak self] played in
+            guard let self else { return }
+            if played || !self.speakOnDevice(text: text, onFinished: onFinished) {
+                withAnimation {
+                    self.isSpeaking = false
+                }
+                onFinished()
+            }
+        }
+    }
+
+    @discardableResult
+    private func speakOnDevice(text: String, onFinished: @escaping () -> Void) -> Bool {
         guard let voiceIdentifier = getVoiceIdentifier(for: text) else {
             print("could not find identifier")
-            return
+            return false
         }
         
         print("selected", voiceIdentifier)
@@ -94,13 +137,15 @@ class SpeechSynthesizerDelegate: NSObject, AVSpeechSynthesizerDelegate {
         utterance.voice = AVSpeechSynthesisVoice(identifier: voiceIdentifier)
         utterance.rate = 0.5
         synthesizer.speak(utterance)
-
+        return true
     }
     
     func stopSpeaking() async {
+        request += 1
         withAnimation {
             isSpeaking = false
         }
+        reader.stop()
         lastCancelation?()
         synthesizer.stopSpeaking(at: .immediate)
     }

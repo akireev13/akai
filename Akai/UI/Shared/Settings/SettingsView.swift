@@ -41,6 +41,7 @@ struct SettingsView: View {
                 claudeSection
                 answersSection
                 dictationSection
+                VoiceChoiceSection(voiceIdentifier: $voiceIdentifier, voices: voices)
                 appSection
                 linksSection
                 signOutSection
@@ -313,35 +314,6 @@ struct SettingsView: View {
                     .foregroundStyle(Color(.label))
             }
 #endif
-
-            VStack(alignment: .leading, spacing: 8) {
-                Picker(selection: $voiceIdentifier) {
-                    ForEach(voices, id: \.self.identifier) { voice in
-                        Text(voice.prettyName).tag(voice.identifier)
-                    }
-                } label: {
-                    Label("Voice", systemImage: "waveform")
-                        .foregroundStyle(Color(.label))
-                }
-
-                Group {
-#if os(macOS)
-                    Text("Download voices by going to Settings > Accessibility > Spoken Content > System Voice > Manage Voices.")
-#else
-                    Text("Download voices by going to Settings > Accessibility > Spoken Content > Voices.")
-#endif
-                }
-                .appFont(size: 13)
-                .foregroundStyle(Color(.systemGray))
-                .fixedSize(horizontal: false, vertical: true)
-
-                Button(action: openVoiceSettings) {
-                    Text("Open Settings")
-                        .appFont(size: 13)
-                        .foregroundStyle(Color.accentColor)
-                }
-                .buttonStyle(PlainButtonStyle())
-            }
         }
     }
 
@@ -435,19 +407,6 @@ struct SettingsView: View {
             await signOut()
             signingOut = false
         }
-    }
-
-    private func openVoiceSettings() {
-#if os(macOS)
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess?SpeakableItems") {
-            NSWorkspace.shared.open(url)
-        }
-#else
-        let url = URL(string: "App-Prefs:root=General&path=ACCESSIBILITY")
-        if let url = url, UIApplication.shared.canOpenURL(url) {
-            UIApplication.shared.open(url, options: [:], completionHandler: nil)
-        }
-#endif
     }
 
     private static func schemeTitle(_ scheme: AppColorScheme) -> Text {
