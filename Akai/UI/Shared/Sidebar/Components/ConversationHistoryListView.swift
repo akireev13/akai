@@ -170,6 +170,7 @@ struct ConversationHistoryList: View {
                 Label("Delete", systemImage: "trash")
             }
         })
+        .id("\(conversation.id)|\(conversation.pinned)|\(conversation.name)")
     }
 }
 

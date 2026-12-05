@@ -34,6 +34,10 @@ enum DemoMode {
             Conversation(id: "c6", title: "Перевод письма в банк", updatedAt: now - 5 * 24 * hour),
             Conversation(id: "c7", title: "Почему небо голубое", updatedAt: now - 9 * 24 * hour),
         ]
+        let pinned = (UserDefaults.standard.string(forKey: "AkaiPinned") ?? "").split(separator: ",").map(String.init)
+        for index in chats.conversations.indices where pinned.contains(chats.conversations[index].id) {
+            chats.conversations[index].pinned = true
+        }
 
         if screen == "new" {
             chats.selectedConversation = nil
