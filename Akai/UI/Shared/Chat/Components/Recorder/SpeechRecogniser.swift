@@ -46,6 +46,7 @@ final class SpeechRecognizer: ObservableObject {
         var made: DictationEngine?
         var opened: SpeechAudioIO?
         do {
+            await SpeechSynthesizer.shared.stopSpeaking()
             let speechAuthorized = try await DictationEngines.prepare()
             guard state == .starting else { return false }
             let engine = try DictationEngines.make(speechAuthorized: speechAuthorized)
@@ -65,6 +66,13 @@ final class SpeechRecognizer: ObservableObject {
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
                         self?.heard(level: level, duration: duration)
+                    }
+                }
+            }
+            io.onFailure = { @Sendable [weak self] error in
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        self?.audioFailed(error)
                     }
                 }
             }
@@ -96,13 +104,26 @@ final class SpeechRecognizer: ObservableObject {
 
     private func ended(_ result: Result<String, Error>) {
         guard state == .recording else { return }
-        if case .success(let text) = result, !text.isEmpty {
-            transcript = text
-            onUpdate?(text)
+        switch result {
+        case .success(let text):
+            if !text.isEmpty {
+                transcript = text
+                onUpdate?(text)
+            }
+        case .failure(let error):
+            if !(error is CancellationError) {
+                show(error)
+            }
         }
         stopAudio()
         engine = nil
         state = .idle
+    }
+
+    private func audioFailed(_ error: Error) {
+        guard state == .recording else { return }
+        cancel()
+        show(error)
     }
 
     func stop() {

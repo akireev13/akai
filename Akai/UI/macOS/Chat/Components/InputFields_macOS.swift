@@ -29,6 +29,9 @@ struct InputFieldsView: View {
 
     @MainActor private func sendMessage() {
         guard canSend, conversationStore.send(text: message, editing: editMessage) else { return }
+        if speechRecognizer.isActive {
+            speechRecognizer.cancel()
+        }
         withAnimation {
             isRecording = false
             editMessage = nil

@@ -28,6 +28,7 @@ final class ConversationStore {
     private var pendingReasoning = ""
     private var reasoningStartedAt: Date?
     private var pendingReasoningSeconds = 0
+    private var startRequest: Task<HubRunStarted, Error>?
     private let throttler = Throttler(delay: 0.1)
 
     private struct ActiveRun {
@@ -370,7 +371,15 @@ final class ConversationStore {
         runTask?.cancel()
         runTask = Task {
             do {
-                let started = try await client.startRun(input: text, sessionID: sessionID, attachments: attachments.compactMap(\.path), model: level, history: history, voice: voice)
+                let request = Task {
+                    try await client.startRun(input: text, sessionID: sessionID, attachments: attachments.compactMap(\.path), model: level, history: history, voice: voice)
+                }
+                startRequest = request
+                let started = try await request.value
+                if startRequest == request {
+                    startRequest = nil
+                }
+                if Task.isCancelled { return }
                 let session = started.sessionID ?? sessionID
                 activeRun = ActiveRun(runID: started.runID, assistantID: assistant.id, sessionID: session)
                 if let index = messages.firstIndex(where: { $0.id == assistant.id }) {
@@ -676,6 +685,18 @@ final class ConversationStore {
             activeRun = run
             complete(output: nil, status: "cancelled")
         } else {
+            if let index = messages.lastIndex(where: { !$0.isUser && !$0.done }) {
+                messages[index].done = true
+                messages[index].stopped = true
+            }
+            if let request = startRequest, let client {
+                startRequest = nil
+                Task {
+                    if let started = try? await request.value {
+                        try? await client.stopRun(started.runID)
+                    }
+                }
+            }
             withAnimation {
                 conversationState = .completed
             }

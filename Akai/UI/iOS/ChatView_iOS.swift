@@ -44,6 +44,9 @@ struct ChatView: View {
     private func onMessageSubmit() {
         Haptics.shared.mediumTap()
         guard conversationStore.send(text: message, editing: editMessage) else { return }
+        if speechRecognizer.isActive {
+            speechRecognizer.cancel()
+        }
         withAnimation {
             isFocusedInput = false
             editMessage = nil

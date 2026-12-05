@@ -31,6 +31,11 @@ struct Voice: View {
             .onDisappear {
                 session.end()
             }
+            .onChange(of: session.needsChat) { _, needsChat in
+                if needsChat {
+                    end()
+                }
+            }
     }
 
     private func end() {

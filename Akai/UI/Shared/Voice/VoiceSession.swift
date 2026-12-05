@@ -25,6 +25,7 @@ final class VoiceSession {
     private(set) var outputLevel: Float = 0
     private(set) var errorMessage: String?
     private(set) var startedAt = Date()
+    private(set) var needsChat = false
 
     private let conversations: ConversationStore
     @ObservationIgnored private var io: SpeechAudioIO?
@@ -50,6 +51,9 @@ final class VoiceSession {
     @ObservationIgnored private var turnStart = 0
     @ObservationIgnored private var turnFinals: [Int: String] = [:]
     @ObservationIgnored private var turnDraft: DictationSegment?
+    @ObservationIgnored private var turnAudioStart: Double = 0
+    @ObservationIgnored private var reopenTask: Task<Void, Never>?
+    @ObservationIgnored private var streamOpenedAt = Date()
 
     init(conversations: ConversationStore) {
         self.conversations = conversations
@@ -64,6 +68,9 @@ final class VoiceSession {
         phase = .starting
         errorMessage = nil
         startedAt = Date()
+        streamFailed = false
+        streamReopens = 0
+        quickFailures = 0
         await SpeechSynthesizer.shared.stopSpeaking()
         do {
             speechAuthorized = try await DictationEngines.prepare()
@@ -95,6 +102,13 @@ final class VoiceSession {
                 }
             }
         }
+        io.onFailure = { @Sendable [weak self] error in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self?.audioFailed(error)
+                }
+            }
+        }
         do {
             try io.start()
         } catch {
@@ -107,16 +121,15 @@ final class VoiceSession {
 #if os(iOS)
         UIApplication.shared.isIdleTimerDisabled = true
 #endif
-        openStream()
         listen(preroll: false)
     }
 
     private func openStream() {
-        guard !streamFailed, stream == nil, let made = DictationEngines.makeStream(pause: 1000) else { return }
+        guard !streamFailed, stream == nil, reopenTask == nil, let made = DictationEngines.makeStream(pause: 1000) else { return }
         made.isMuted = isMuted
-        made.onSpeech = { [weak self, weak made] active in
+        made.onSpeech = { [weak self, weak made] active, at in
             guard let self, let made, self.stream === made else { return }
-            self.streamSpeech(active)
+            self.streamSpeech(active, at: at)
         }
         made.onSegment = { [weak self, weak made] segment in
             guard let self, let made, self.stream === made else { return }
@@ -133,7 +146,24 @@ final class VoiceSession {
             return
         }
         stream = made
+        streamOpenedAt = Date()
         speechActive = false
+        turnStart = 0
+        turnAudioStart = 0
+        turnFinals = [:]
+        turnDraft = nil
+        if phase == .listening {
+            transcript = ""
+        }
+    }
+
+    private func closeStream() {
+        reopenTask?.cancel()
+        reopenTask = nil
+        let old = stream
+        stream = nil
+        speechActive = false
+        old?.cancel()
     }
 
     private func attachStream() {
@@ -143,13 +173,17 @@ final class VoiceSession {
         }, preroll: false)
     }
 
-    private func streamSpeech(_ active: Bool) {
+    private func streamSpeech(_ active: Bool, at: Double?) {
         guard !ended else { return }
+        streamReopens = 0
         speechActive = active
         guard !isMuted else { return }
         if active {
-            if isActive {
+            if phase == .speaking {
                 interrupt(preroll: false)
+                if let at {
+                    turnAudioStart = min(turnAudioStart, at - 0.5)
+                }
             }
         } else if phase == .listening, turnDraft == nil, !turnText.isEmpty {
             endStreamTurn()
@@ -157,7 +191,16 @@ final class VoiceSession {
     }
 
     private func streamSegment(_ segment: DictationSegment) {
-        guard !ended, phase == .listening, !isMuted, segment.index >= turnStart else { return }
+        streamReopens = 0
+        guard !ended, phase == .listening, !isMuted else { return }
+        let known = turnDraft?.index == segment.index || turnFinals[segment.index] != nil
+        if !known {
+            if let start = segment.start {
+                guard start >= turnAudioStart else { return }
+            } else {
+                guard segment.index >= turnStart else { return }
+            }
+        }
         if segment.isFinal {
             turnFinals[segment.index] = segment.text
             if turnDraft?.index == segment.index {
@@ -203,16 +246,37 @@ final class VoiceSession {
             error = nil
         }
         stream = nil
+        speechActive = false
         io?.detach()
+        if Date().timeIntervalSince(streamOpenedAt) > 30 {
+            streamReopens = 0
+        }
         if let failure = error as? StreamingDictationError, case .replaced = failure {
             errorMessage = StreamingDictationError.replaced.localizedDescription
             streamFailed = true
-        } else if streamReopens < 2 {
+        } else if streamReopens < 3 {
             streamReopens += 1
-            openStream()
+            let delay = UInt64(1 << (streamReopens - 1)) * 1_000_000_000
+            reopenTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: delay)
+                guard let self, !Task.isCancelled, !self.ended else { return }
+                self.reopenTask = nil
+                self.streamReopened()
+            }
+            if phase == .listening {
+                transcript = ""
+                turnFinals = [:]
+                turnDraft = nil
+            }
+            return
         } else {
             streamFailed = true
         }
+        streamReopened()
+    }
+
+    private func streamReopened() {
+        openStream()
         if stream != nil {
             attachStream()
             if phase == .listening {
@@ -221,6 +285,11 @@ final class VoiceSession {
         } else if phase == .listening {
             listen(preroll: true)
         }
+    }
+
+    private func audioFailed(_ error: Error) {
+        guard !ended, phase != .failed else { return }
+        fail(error)
     }
 
     func retry() {
@@ -253,8 +322,7 @@ final class VoiceSession {
         output = nil
         dictation?.cancel()
         dictation = nil
-        stream?.cancel()
-        stream = nil
+        closeStream()
         io?.stop()
         io = nil
         inputLevel = 0
@@ -286,6 +354,8 @@ final class VoiceSession {
         guard isActive, !ended else { return }
         watcher?.cancel()
         watcher = nil
+        finishing?.cancel()
+        finishing = nil
         output?.stop()
         output = nil
         if conversations.isRunning {
@@ -351,13 +421,20 @@ final class VoiceSession {
         dictation?.cancel()
         dictation = nil
         io?.detach()
+        closeStream()
         if phase != .failed {
             phase = .listening
         }
     }
 
     private func resumeAudio() {
-        guard !ended, let io, phase != .failed, !io.isEngineRunning else { return }
+        guard !ended, let io, phase != .failed else { return }
+        if io.isEngineRunning {
+            if phase == .listening, stream == nil, reopenTask == nil, dictation == nil, !streamFailed {
+                listen(preroll: false)
+            }
+            return
+        }
 #if os(iOS)
         try? AVAudioSession.sharedInstance().setActive(true, options: .notifyOthersOnDeactivation)
 #endif
@@ -387,7 +464,7 @@ final class VoiceSession {
                 dictation?.noteSpeech()
             }
             checkEndOfUtterance()
-        case .thinking, .speaking:
+        case .speaking:
             if bargeIn.process(level: level, duration: duration) == .started {
                 interrupt(preroll: true)
             }
@@ -427,14 +504,21 @@ final class VoiceSession {
         caption = ""
         outputLevel = 0
         phase = .listening
+        if stream == nil {
+            openStream()
+        }
         if let stream {
             turnStart = max(turnStart, stream.nextSegment)
+            turnAudioStart = stream.audioTime
             turnFinals = [:]
             turnDraft = nil
             attachStream()
             return
         }
         io.detach()
+        if reopenTask != nil {
+            return
+        }
         guard !isMuted else { return }
         do {
             let engine = try DictationEngines.make(speechAuthorized: speechAuthorized, allowStreaming: false)
@@ -565,6 +649,13 @@ final class VoiceSession {
                 guard let self, !self.ended else { return }
                 guard let message = self.assistant else {
                     self.answerLost()
+                    return
+                }
+                if message.prompts.contains(where: \.isOpen) {
+                    self.output?.stop()
+                    self.output = nil
+                    self.watcher = nil
+                    self.needsChat = true
                     return
                 }
                 if !begun, let runID = message.runID {

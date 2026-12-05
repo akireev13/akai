@@ -29,6 +29,7 @@ struct DictationSegment {
     let index: Int
     let text: String
     let isFinal: Bool
+    let start: Double?
 }
 
 final class ServerStreamingDictation: DictationEngine, @unchecked Sendable {
@@ -44,7 +45,7 @@ final class ServerStreamingDictation: DictationEngine, @unchecked Sendable {
     let kind = DictationEngineKind.serverStreaming
     var onPartial: ((String) -> Void)?
     var onEnded: ((Result<String, Error>) -> Void)?
-    var onSpeech: ((Bool) -> Void)?
+    var onSpeech: ((Bool, Double?) -> Void)?
     var onSegment: ((DictationSegment) -> Void)?
 
     private let client: HubClient
@@ -55,6 +56,8 @@ final class ServerStreamingDictation: DictationEngine, @unchecked Sendable {
     private var pending = Data()
     private var recent = Data()
     private var recentStart: Double = 0
+    private var streamOffset: Double = 0
+    private var appendedBytes = 0
     private var finals: [Int: String] = [:]
     private var draft: DictationSegment?
     private var segmentBase = 0
@@ -77,6 +80,10 @@ final class ServerStreamingDictation: DictationEngine, @unchecked Sendable {
 
     var nextSegment: Int {
         lock.run { highestSegment + 1 }
+    }
+
+    var audioTime: Double {
+        lock.run { Double(appendedBytes) / Double(Self.bytesPerSecond) }
     }
 
     func start() throws {
@@ -146,18 +153,21 @@ final class ServerStreamingDictation: DictationEngine, @unchecked Sendable {
             }
         case "speech":
             let active = object["active"] as? Bool ?? false
+            let at = (object["at"] as? NSNumber)?.doubleValue
+            let global = lock.run { at.map { streamOffset + $0 } }
             DispatchQueue.main.async { [weak self] in
-                self?.onSpeech?(active)
+                self?.onSpeech?(active, global)
             }
         case "partial", "final":
             let local = (object["segment"] as? NSNumber)?.intValue ?? 0
             let words = (object["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let isFinal = type == "final"
             let end = (object["end"] as? NSNumber)?.doubleValue
+            let start = (object["start"] as? NSNumber)?.doubleValue
             let (segment, composed): (DictationSegment, String) = lock.run {
                 let index = segmentBase + local
                 highestSegment = max(highestSegment, index)
-                let segment = DictationSegment(index: index, text: words, isFinal: isFinal)
+                let segment = DictationSegment(index: index, text: words, isFinal: isFinal, start: start.map { streamOffset + $0 })
                 if isFinal {
                     finals[index] = words
                     if draft?.index == index {
@@ -194,10 +204,11 @@ final class ServerStreamingDictation: DictationEngine, @unchecked Sendable {
     }
 
     private func trimRecent(to end: Double) {
-        let drop = Int((end - recentStart) * Double(Self.bytesPerSecond)) & ~1
+        let target = streamOffset + end
+        let drop = min(Int((target - recentStart) * Double(Self.bytesPerSecond)) & ~1, recent.count)
         guard drop > 0 else { return }
-        recent.removeFirst(min(drop, recent.count))
-        recentStart = end
+        recent.removeFirst(drop)
+        recentStart += Double(drop) / Double(Self.bytesPerSecond)
     }
 
     private func composedText(includeDraft: Bool) -> String {
@@ -226,20 +237,22 @@ final class ServerStreamingDictation: DictationEngine, @unchecked Sendable {
     }
 
     private func reopen() {
-        let (allowed, resend, isStopping): (Bool, Data, Bool) = lock.run {
-            guard outcome == nil, reopenings < 3 else { return (false, Data(), false) }
+        let (allowed, resend, isStopping, old): (Bool, Data, Bool, URLSessionWebSocketTask?) = lock.run {
+            guard outcome == nil, reopenings < 3 else { return (false, Data(), false, nil) }
             reopenings += 1
+            socketID += 1
+            let old = socket
+            socket = nil
             segmentBase = highestSegment + 1
             draft = nil
-            recentStart = 0
-            let resend = Data(recent)
-            return (true, resend, stopping)
+            streamOffset = recentStart
+            pending = Data()
+            return (true, Data(recent), stopping, old)
         }
         guard allowed else {
             resolve(.failure(StreamingDictationError.closed))
             return
         }
-        let old = lock.run { socket }
         old?.cancel(with: .goingAway, reason: nil)
         open(resend: resend)
         if isStopping {
@@ -255,6 +268,7 @@ final class ServerStreamingDictation: DictationEngine, @unchecked Sendable {
             if muted {
                 chunk = Data(count: chunk.count)
             }
+            appendedBytes += chunk.count
             pending.append(chunk)
             recent.append(chunk)
             let limit = Self.bytesPerSecond * 30

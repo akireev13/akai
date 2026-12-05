@@ -20,6 +20,7 @@ final class SpeechAudioIO: @unchecked Sendable {
     var onLevel: ((Float, Double) -> Void)?
     var onOutputLevel: ((Float) -> Void)?
     var onRestart: (() -> Void)?
+    var onFailure: ((Error) -> Void)?
 
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
@@ -131,6 +132,7 @@ final class SpeechAudioIO: @unchecked Sendable {
         do {
             try startEngine()
         } catch {
+            onFailure?(error)
             return
         }
         onRestart?()
@@ -211,7 +213,7 @@ final class SpeechAudioIO: @unchecked Sendable {
     }
 
     func play(_ buffer: AVAudioPCMBuffer, completion: @escaping () -> Void) {
-        guard playback, isRunning, let output = convertPlayback(buffer) else {
+        guard playback, isRunning, engine.isRunning, let output = convertPlayback(buffer) else {
             DispatchQueue.main.async(execute: completion)
             return
         }
@@ -227,11 +229,15 @@ final class SpeechAudioIO: @unchecked Sendable {
 
     func stopPlayback() {
         guard playback else { return }
-        lock.run {
+        let converters: [AVAudioConverter] = lock.run {
             generation += 1
+            return Array(outputConverters.values)
         }
         player.stop()
-        if isRunning {
+        for converter in converters {
+            converter.reset()
+        }
+        if isRunning, engine.isRunning {
             player.play()
         }
     }
@@ -252,7 +258,6 @@ final class SpeechAudioIO: @unchecked Sendable {
             return made
         }
         guard let converter else { return nil }
-        converter.reset()
         let ratio = target.sampleRate / format.sampleRate
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 1024
         guard let output = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return nil }
@@ -260,7 +265,7 @@ final class SpeechAudioIO: @unchecked Sendable {
         var error: NSError?
         let status = converter.convert(to: output, error: &error) { _, outStatus in
             if provided {
-                outStatus.pointee = .endOfStream
+                outStatus.pointee = .noDataNow
                 return nil
             }
             provided = true

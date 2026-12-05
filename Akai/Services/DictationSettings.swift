@@ -73,11 +73,12 @@ enum DictationLocale {
 
     @MainActor
     static var automatic: String {
-        var candidates = Bundle.main.preferredLocalizations
+        var candidates: [String] = []
         if let keyboard = KeyboardLanguage.current {
             candidates.append(keyboard)
         }
         candidates.append(contentsOf: Locale.preferredLanguages)
+        candidates.append(contentsOf: Bundle.main.preferredLocalizations)
         return pick(candidates)
     }
 
