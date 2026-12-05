@@ -6,8 +6,9 @@ import AppKit
 #endif
 
 struct FileViewerAction {
-    let open: (ChatAttachment) -> Void
+    let open: @MainActor (ChatAttachment) -> Void
 
+    @MainActor
     func callAsFunction(_ file: ChatAttachment) {
         open(file)
     }

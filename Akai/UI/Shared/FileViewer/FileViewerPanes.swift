@@ -8,12 +8,6 @@ import QuickLook
 import AppKit
 #endif
 
-#if os(iOS)
-typealias PlatformImage = UIImage
-#elseif os(macOS)
-typealias PlatformImage = NSImage
-#endif
-
 private struct ImageBox: @unchecked Sendable {
     let image: PlatformImage?
 }

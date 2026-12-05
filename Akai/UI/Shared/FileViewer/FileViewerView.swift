@@ -257,7 +257,7 @@ struct ViewerIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .appFont(size: Metrics.type(17), weight: .medium)
+                .appFont(size: Metrics.type(20))
                 .foregroundStyle(color)
                 .scaledFrame(width: Metrics.type(36), height: Metrics.type(36))
                 .modifier(ViewerGlass())
