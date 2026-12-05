@@ -51,6 +51,8 @@ struct SettingsView: View {
         .navigationTitle("Settings")
 #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
+#else
+        .toolbar(.hidden, for: .windowToolbar)
 #endif
         .preferredColorScheme(colorScheme.toiOSFormat)
         .sheet(isPresented: $showConnect, onDismiss: {

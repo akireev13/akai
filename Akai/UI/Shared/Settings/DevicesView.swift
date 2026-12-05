@@ -63,6 +63,7 @@ struct DevicesView: View {
         .toolbar(.visible, for: .navigationBar)
 #else
         .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .windowToolbar)
 #endif
         .task {
             await load()
