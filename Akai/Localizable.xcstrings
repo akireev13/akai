@@ -21,6 +21,16 @@
         }
       }
     },
+    "%@ is forgotten. It connects again only when access is turned on there.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» забыт. Он подключится снова, только когда там включат доступ."
+          }
+        }
+      }
+    },
     "%@ is removed.": {
       "localizations": {
         "ru": {
@@ -143,12 +153,32 @@
         }
       }
     },
+    "AK.AI access to this Mac": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ AK.AI к этому Mac"
+          }
+        }
+      }
+    },
     "AK.AI account": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Аккаунт AK.AI"
+          }
+        }
+      }
+    },
+    "AK.AI could not keep access to %@: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AK.AI не смог сохранить доступ к %@: %@"
           }
         }
       }
@@ -173,12 +203,32 @@
         }
       }
     },
+    "AK.AI keeps trying to reconnect.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AK.AI продолжает попытки подключиться."
+          }
+        }
+      }
+    },
     "AK.AI needs your Claude subscription to answer. You do this once.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Чтобы отвечать, нужна ваша подписка Claude. Это делается один раз."
+          }
+        }
+      }
+    },
+    "AK.AI puts a small helper in this folder so Claude's commands run with your rights. Click Install to allow it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AK.AI положит в эту папку небольшого помощника, чтобы команды Claude выполнялись с вашими правами. Нажмите «Установить», чтобы разрешить."
           }
         }
       }
@@ -213,6 +263,36 @@
         }
       }
     },
+    "Access Settings…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки доступа…"
+          }
+        }
+      }
+    },
+    "Access to this Mac": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ к этому Mac"
+          }
+        }
+      }
+    },
+    "Access was turned off from another device. Turn it on again to let Claude use this Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ выключили с другого устройства. Включите его снова, чтобы Claude мог пользоваться этим Mac."
+          }
+        }
+      }
+    },
     "Account": {
       "localizations": {
         "ru": {
@@ -239,6 +319,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Добавить"
+          }
+        }
+      }
+    },
+    "Add Folder…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить папку…"
           }
         }
       }
@@ -343,6 +433,26 @@
         }
       }
     },
+    "Allow Access": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть доступ"
+          }
+        }
+      }
+    },
+    "Allow Claude to use this Mac": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить Claude доступ к этому Mac"
+          }
+        }
+      }
+    },
     "Allow in this chat": {
       "localizations": {
         "ru": {
@@ -359,6 +469,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Разрешено"
+          }
+        }
+      }
+    },
+    "Already exists": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уже существует"
           }
         }
       }
@@ -383,6 +503,16 @@
         }
       }
     },
+    "Always allow on Mac": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всегда разрешать на Mac"
+          }
+        }
+      }
+    },
     "Always allowed": {
       "localizations": {
         "ru": {
@@ -399,6 +529,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Всегда разрешено в %@"
+          }
+        }
+      }
+    },
+    "Always allowed on Mac": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всегда разрешено на Mac"
           }
         }
       }
@@ -479,6 +619,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Автоматически"
+          }
+        }
+      }
+    },
+    "Builds, git and scripts work": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работают сборки, git и скрипты"
           }
         }
       }
@@ -593,6 +743,26 @@
         }
       }
     },
+    "Choose the folder AK.AI opened, without moving to another one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите папку, которую открыл AK.AI, не переходя в другую."
+          }
+        }
+      }
+    },
+    "Choose the folders Claude may use on this Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите папки, с которыми Claude может работать на этом Mac."
+          }
+        }
+      }
+    },
     "Claude": {
       "localizations": {
         "ru": {
@@ -633,6 +803,26 @@
         }
       }
     },
+    "Claude can read, change, move and delete files in these folders; deleted files go to the Trash. Each folder keeps a copy in your files on the server, so Claude can use it while this Mac is offline.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude может читать, изменять, перемещать и удалять файлы в этих папках; удалённые файлы попадают в Корзину. Копия каждой папки хранится в ваших файлах на сервере, и Claude может работать с ней, когда этот Mac не в сети."
+          }
+        }
+      }
+    },
+    "Claude can use a Mac while AK.AI runs there with access turned on. Commands and changes ask you first while “Ask for confirmation” is on.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude может пользоваться Mac, пока там открыт AK.AI с включённым доступом. Пока включено «Спрашивать подтверждение», команды и изменения сначала спрашивают вас."
+          }
+        }
+      }
+    },
     "Claude did not accept the code. Start the sign-in again.": {
       "localizations": {
         "ru": {
@@ -649,6 +839,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claude не подключён"
+          }
+        }
+      }
+    },
+    "Claude on your AK.AI server can work with the folders below and run commands while AK.AI is open on this Mac. Only your own Claude reaches it. Commands and deletions ask you in the chat first; you can change that in Connections.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude на вашем сервере AK.AI может работать с папками ниже и выполнять команды, пока AK.AI открыт на этом Mac. Доступ есть только у вашего Claude. Команды и удаление сначала спрашивают вас в чате; это настраивается в «Подключениях»."
           }
         }
       }
@@ -679,6 +879,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claude слишком долго не отвечал. Начните вход заново."
+          }
+        }
+      }
+    },
+    "Claude will no longer see %@. The folder and its files stay on this Mac, and its copy stays on the server.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude больше не увидит «%@». Папка и её файлы останутся на этом Mac, а её копия — на сервере."
+          }
+        }
+      }
+    },
+    "Claude will stop using %@. It connects again only when access is turned on in AK.AI on that Mac. Copies of its synced folders stay in your files.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude перестанет пользоваться «%@». Он подключится снова, только когда доступ включат в AK.AI на этом Mac. Копии синхронизированных папок останутся в ваших файлах."
           }
         }
       }
@@ -719,6 +939,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Свёрнуто"
+          }
+        }
+      }
+    },
+    "Commands": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Команды"
+          }
+        }
+      }
+    },
+    "Computers": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Компьютеры"
           }
         }
       }
@@ -779,6 +1019,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Подключён как %@"
+          }
+        }
+      }
+    },
+    "Connected to the server": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключено к серверу"
           }
         }
       }
@@ -1013,6 +1263,16 @@
         }
       }
     },
+    "Couldn't forget this Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось забыть этот Mac."
+          }
+        }
+      }
+    },
     "Couldn't load connections.": {
       "localizations": {
         "ru": {
@@ -1059,6 +1319,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Не удалось начать вход."
+          }
+        }
+      }
+    },
+    "Created folder %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создана папка %@"
           }
         }
       }
@@ -1383,6 +1653,16 @@
         }
       }
     },
+    "Exit code %lld · %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код выхода %lld · %@"
+          }
+        }
+      }
+    },
     "Expanded": {
       "localizations": {
         "ru": {
@@ -1423,6 +1703,16 @@
         }
       }
     },
+    "Failed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось"
+          }
+        }
+      }
+    },
     "Female": {
       "localizations": {
         "ru": {
@@ -1453,12 +1743,92 @@
         }
       }
     },
+    "Files read: %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прочитано файлов: %lld"
+          }
+        }
+      }
+    },
+    "Files saved: %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранено файлов: %lld"
+          }
+        }
+      }
+    },
+    "Folders": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папки"
+          }
+        }
+      }
+    },
+    "Folders created: %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создано папок: %lld"
+          }
+        }
+      }
+    },
+    "Forget": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Забыть"
+          }
+        }
+      }
+    },
+    "Forget %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Забыть «%@»"
+          }
+        }
+      }
+    },
+    "Forget this Mac?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Забыть этот Mac?"
+          }
+        }
+      }
+    },
     "From your Claude account": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Из аккаунта Claude"
+          }
+        }
+      }
+    },
+    "Full access for commands": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Полный доступ для команд"
           }
         }
       }
@@ -1613,6 +1983,26 @@
         }
       }
     },
+    "Install": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Установить"
+          }
+        }
+      }
+    },
+    "Install Helper…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Установить помощника…"
+          }
+        }
+      }
+    },
     "Interface language": {
       "localizations": {
         "ru": {
@@ -1649,6 +2039,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Он удалится на всех ваших устройствах."
+          }
+        }
+      }
+    },
+    "Items moved: %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перемещено: %lld"
           }
         }
       }
@@ -1839,6 +2239,36 @@
         }
       }
     },
+    "Moved %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перемещено: %@"
+          }
+        }
+      }
+    },
+    "Moved %@ to the Trash": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В Корзину: %@"
+          }
+        }
+      }
+    },
+    "Moved to the Trash: %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В Корзину: %lld"
+          }
+        }
+      }
+    },
     "Mute": {
       "localizations": {
         "ru": {
@@ -1919,12 +2349,32 @@
         }
       }
     },
+    "No Mac yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac пока нет"
+          }
+        }
+      }
+    },
     "No chats yet": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Чатов пока нет"
+          }
+        }
+      }
+    },
+    "No connection to the server": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет связи с сервером"
           }
         }
       }
@@ -1945,6 +2395,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Коннекторов пока нет"
+          }
+        }
+      }
+    },
+    "No folders yet. Claude sees only the folders you add here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папок пока нет. Claude видит только папки, добавленные здесь."
           }
         }
       }
@@ -1999,6 +2459,36 @@
         }
       }
     },
+    "Not allowed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не разрешено"
+          }
+        }
+      }
+    },
+    "Not found": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не найдено"
+          }
+        }
+      }
+    },
+    "Not found at %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не найдена: %@"
+          }
+        }
+      }
+    },
     "Not signed in.": {
       "localizations": {
         "ru": {
@@ -2019,12 +2509,52 @@
         }
       }
     },
+    "Nothing yet. What Claude does on this Mac shows up here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока ничего. Здесь появится то, что Claude делает на этом Mac."
+          }
+        }
+      }
+    },
     "OK": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "ОК"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выкл."
+          }
+        }
+      }
+    },
+    "Offline": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не в сети"
+          }
+        }
+      }
+    },
+    "On": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкл."
           }
         }
       }
@@ -2049,6 +2579,36 @@
         }
       }
     },
+    "On the server: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На сервере: %@"
+          }
+        }
+      }
+    },
+    "Online": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В сети"
+          }
+        }
+      }
+    },
+    "Online since %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В сети с %@"
+          }
+        }
+      }
+    },
     "Only for servers that give you a token. Leave it empty if the server signs you in on its own page. The token is kept on your AK.AI server and is never shown again.": {
       "localizations": {
         "ru": {
@@ -2065,6 +2625,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Открыть"
+          }
+        }
+      }
+    },
+    "Open AK.AI": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть AK.AI"
+          }
+        }
+      }
+    },
+    "Open AK.AI at login": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открывать AK.AI при входе в систему"
+          }
+        }
+      }
+    },
+    "Open AK.AI on your Mac and turn on Settings → Access to this Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откройте AK.AI на Mac и включите Настройки → Доступ к этому Mac."
+          }
+        }
+      }
+    },
+    "Open Login Items…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть «Объекты входа»…"
           }
         }
       }
@@ -2299,6 +2899,16 @@
         }
       }
     },
+    "Read %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прочитан %@"
+          }
+        }
+      }
+    },
     "Read Aloud": {
       "localizations": {
         "ru": {
@@ -2325,6 +2935,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Недавние"
+          }
+        }
+      }
+    },
+    "Recent activity": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последние действия"
           }
         }
       }
@@ -2399,12 +3019,32 @@
         }
       }
     },
+    "Remove from List": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать из списка"
+          }
+        }
+      }
+    },
     "Remove this device?": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Удалить это устройство?"
+          }
+        }
+      }
+    },
+    "Remove this folder?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать эту папку?"
           }
         }
       }
@@ -2449,6 +3089,26 @@
         }
       }
     },
+    "Running in %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполняется в %@"
+          }
+        }
+      }
+    },
+    "Running: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполняется: %@"
+          }
+        }
+      }
+    },
     "Save": {
       "localizations": {
         "ru": {
@@ -2475,6 +3135,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сохранить в Файлы"
+          }
+        }
+      }
+    },
+    "Saved %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранён %@"
           }
         }
       }
@@ -2609,6 +3279,26 @@
         }
       }
     },
+    "Show in Finder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать в Finder"
+          }
+        }
+      }
+    },
+    "Show in the menu bar": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать в строке меню"
+          }
+        }
+      }
+    },
     "Showing the first %@ of %@.": {
       "localizations": {
         "ru": {
@@ -2645,6 +3335,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вход в %@"
+          }
+        }
+      }
+    },
+    "Sign in to AK.AI first": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала войдите в AK.AI"
           }
         }
       }
@@ -2705,6 +3405,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выполнен выход из %@."
+          }
+        }
+      }
+    },
+    "Simple commands only, inside the sandbox": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только простые команды, в песочнице"
           }
         }
       }
@@ -2839,12 +3549,52 @@
         }
       }
     },
+    "Stopped at the time limit · %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановлено по лимиту времени · %@"
+          }
+        }
+      }
+    },
     "Summarise this document in five bullet points": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Перескажи этот документ в пяти пунктах"
+          }
+        }
+      }
+    },
+    "Sync failed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизация не удалась"
+          }
+        }
+      }
+    },
+    "Synced %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизировано %@"
+          }
+        }
+      }
+    },
+    "Syncing…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизация…"
           }
         }
       }
@@ -2989,6 +3739,46 @@
         }
       }
     },
+    "The helper is missing": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помощник не установлен"
+          }
+        }
+      }
+    },
+    "The helper is missing.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помощник не установлен."
+          }
+        }
+      }
+    },
+    "The helper needs an update": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помощника нужно обновить"
+          }
+        }
+      }
+    },
+    "The helper needs an update.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помощника нужно обновить."
+          }
+        }
+      }
+    },
     "The monthly speech limit is used up. AK.AI reads answers with the device voice.": {
       "localizations": {
         "ru": {
@@ -3025,6 +3815,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сервер не смог озвучить ответ. AK.AI читает его голосом устройства."
+          }
+        }
+      }
+    },
+    "The server did not accept this Mac": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер не принял этот Mac"
           }
         }
       }
@@ -3145,6 +3945,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Этому аккаунту Google вход на сервер не разрешён. Спросите администратора."
+          }
+        }
+      }
+    },
+    "This Mac is not connected": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот Mac не подключён"
           }
         }
       }
@@ -3449,6 +4259,16 @@
         }
       }
     },
+    "Turn on access to let Claude use its folders and run commands.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включите доступ, чтобы Claude мог работать с его папками и выполнять команды."
+          }
+        }
+      }
+    },
     "Unavailable until %@": {
       "localizations": {
         "ru": {
@@ -3559,6 +4379,16 @@
         }
       }
     },
+    "Waiting for the first sync": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ждёт первой синхронизации"
+          }
+        }
+      }
+    },
     "What should I cook tonight with what is in my fridge?": {
       "localizations": {
         "ru": {
@@ -3599,6 +4429,26 @@
         }
       }
     },
+    "With AK.AI opening at login, Claude can reach this Mac after a restart without you opening the app.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если AK.AI открывается при входе в систему, Claude сможет работать с этим Mac после перезагрузки, даже если вы не открывали приложение."
+          }
+        }
+      }
+    },
+    "Without full access, commands run inside the macOS sandbox, so only simple ones work. With it, they run as you, with your rights: Xcode builds, git, scripts. Every command asks you in the chat first unless you turned that off. Turning it on installs a small helper; macOS asks you to confirm its folder once.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без полного доступа команды выполняются в песочнице macOS, поэтому работают только простые. С ним они выполняются от вашего имени, с вашими правами: сборки Xcode, git, скрипты. Каждая команда сначала спрашивает вас в чате, если вы это не отключили. При включении ставится небольшой помощник: macOS один раз попросит подтвердить его папку."
+          }
+        }
+      }
+    },
     "Working": {
       "localizations": {
         "ru": {
@@ -3625,6 +4475,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вы"
+          }
+        }
+      }
+    },
+    "Your AK.AI server does not support this yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш сервер AK.AI пока это не поддерживает"
           }
         }
       }
@@ -3685,6 +4545,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Свои серверы"
+          }
+        }
+      }
+    },
+    "macOS asks you to allow this in Login Items.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS просит разрешить это в «Объектах входа»."
+          }
+        }
+      }
+    },
+    "macOS did not give AK.AI a folder for the helper.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS не выдал AK.AI папку для помощника."
+          }
+        }
+      }
+    },
+    "offline": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "не в сети"
+          }
+        }
+      }
+    },
+    "online": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "в сети"
           }
         }
       }

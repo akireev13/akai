@@ -2,7 +2,7 @@ import Foundation
 
 enum MacModel {
     static var name: String {
-        let identifier = hardwareModel
+        let identifier = self.identifier
         if let known = known[identifier] {
             return known
         }
@@ -20,7 +20,7 @@ enum MacModel {
         return "Mac"
     }
 
-    private static var hardwareModel: String {
+    static var identifier: String {
         var size = 0
         guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 0 else { return "" }
         var bytes = [CChar](repeating: 0, count: size)

@@ -4,6 +4,7 @@ struct HubConnection: Decodable, Identifiable, Hashable {
     enum Source: String, Hashable {
         case claude = "claude.ai"
         case own
+        case mac
     }
 
     enum Confirm: String, Hashable {
@@ -16,10 +17,12 @@ struct HubConnection: Decodable, Identifiable, Hashable {
         case needsAuth = "needs_auth"
         case failed
         case pending
+        case offline
         case unknown
     }
 
     static let claudePrefix = "claude.ai "
+    static let macName = "mac"
 
     let name: String
     let title: String
@@ -29,6 +32,7 @@ struct HubConnection: Decodable, Identifiable, Hashable {
     let status: Status
     let error: String?
     var confirm: Confirm?
+    let macs: [HubMacSummary]
 
     var id: String {
         name
@@ -59,6 +63,24 @@ struct HubConnection: Decodable, Identifiable, Hashable {
         let error = c.string("error")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.error = error.isEmpty ? nil : error
         confirm = c.string("confirm").flatMap(Confirm.init(rawValue:))
+        macs = (c.decode("macs", as: [Lenient<HubMacSummary>].self) ?? []).compactMap(\.value)
+    }
+}
+
+struct HubMacSummary: Decodable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let online: Bool
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: DynamicKey.self)
+        guard let id = c.string("id"), !id.isEmpty else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "mac without id"))
+        }
+        self.id = id
+        let name = c.string("name")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.name = name.isEmpty ? "Mac" : name
+        online = c.bool("online") ?? false
     }
 }
 
@@ -135,6 +157,12 @@ extension HubClient {
     func setConnectionConfirm(_ name: String, _ confirm: HubConnection.Confirm) async throws -> HubConnection? {
         let result: HubConnectionEnvelope = try await send("PUT", Self.connectionPath(name, "confirm"), json: ["confirm": confirm.rawValue], timeout: 60)
         return result.connection
+    }
+
+    func forgetMac(_ id: String) async throws {
+        let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        let encoded = id.addingPercentEncoding(withAllowedCharacters: unreserved) ?? id
+        _ = try await send("DELETE", "/x/macs/\(encoded)", timeout: 60, as: HubEmpty.self)
     }
 
     func logoutConnection(_ name: String) async throws {

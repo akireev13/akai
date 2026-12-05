@@ -27,6 +27,9 @@ struct PromptCardView: View {
         case "session":
             return String(localized: "Allow in this chat")
         case "always":
+            if prompt.connection == HubConnection.macName {
+                return String(localized: "Always allow on Mac")
+            }
             if let service {
                 return String(localized: "Always allow in \(service)")
             }
@@ -44,6 +47,9 @@ struct PromptCardView: View {
                 case "deny":
                     return String(localized: "Denied")
                 case "always":
+                    if prompt.connection == HubConnection.macName {
+                        return String(localized: "Always allowed on Mac")
+                    }
                     if let service {
                         return String(localized: "Always allowed in \(service)")
                     }

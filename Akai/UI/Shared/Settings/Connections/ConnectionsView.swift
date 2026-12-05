@@ -6,6 +6,7 @@ struct ConnectionsView: View {
     @State private var model = ConnectionsModel()
     @State private var showAdd = false
     @State private var pendingRemoval: HubConnection?
+    @State private var pendingForget: HubMacSummary?
     @State private var loginAfterAdd: HubConnection?
 
     var body: some View {
@@ -174,6 +175,7 @@ struct ConnectionsView: View {
                     }
                 } else {
                     claudeSection
+                    computersSection
                     ownSection
                     confirmNote
                 }
@@ -189,6 +191,85 @@ struct ConnectionsView: View {
             await model.load(fresh: true)
         }
 #endif
+        .confirmationDialog("Forget this Mac?", isPresented: forgetBinding, titleVisibility: .visible, presenting: pendingForget) { mac in
+            Button("Forget", role: .destructive) {
+                Haptics.shared.mediumTap()
+                Task {
+                    await model.forget(mac)
+                }
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: { mac in
+            Text("Claude will stop using \(mac.name). It connects again only when access is turned on in AK.AI on that Mac. Copies of its synced folders stay in your files.")
+        }
+    }
+
+    private var macSupported: Bool {
+        SpeechCapabilities.shared.flag("hub_mac") == true
+    }
+
+    @ViewBuilder
+    private var computersSection: some View {
+        let items = model.macConnections
+        if !items.isEmpty || macSupported {
+            ConnectionsSection(
+                title: Text("Computers"),
+                footer: Text("Claude can use a Mac while AK.AI runs there with access turned on. Commands and changes ask you first while “Ask for confirmation” is on.")
+            ) {
+                if items.isEmpty {
+                    ConnectionsRowFrame {
+                        ConnectionsGlyph(systemImage: "laptopcomputer")
+#if os(macOS)
+                        ConnectionsTexts(title: Text("This Mac is not connected"), subtitle: Text("Turn on access to let Claude use its folders and run commands."))
+#else
+                        ConnectionsTexts(title: Text("No Mac yet"), subtitle: Text("Open AK.AI on your Mac and turn on Settings → Access to this Mac."))
+#endif
+                    }
+                } else {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, connection in
+                        if index > 0 {
+                            ConnectionsSeparator()
+                        }
+                        ConnectionRow(
+                            connection: connection,
+                            busy: model.busy.contains(connection.name) || connection.macs.contains { model.busy.contains("mac:" + $0.id) },
+                            saving: model.saving.contains(connection.name),
+                            onConfirm: { setConfirm(connection, $0) },
+                            onLogin: { },
+                            onForget: { pendingForget = $0 }
+                        )
+                    }
+                }
+#if os(macOS)
+                ConnectionsSeparator()
+                NavigationLink {
+                    MacAccessView(backTitle: "Connections")
+                } label: {
+                    ConnectionsRowFrame {
+                        ConnectionsGlyph(systemImage: "gearshape")
+                        ConnectionsTexts(title: Text("Access to this Mac"), subtitle: Text(MacAccessStatusRow.title(MacAccess.shared.enabled ? MacAccess.shared.state : .off)))
+                        Image(systemName: "chevron.right")
+                            .appFont(size: Metrics.type(13), weight: .semibold)
+                            .foregroundStyle(Palette.tertiaryText)
+                            .padding(.leading, ConnectionsLook.trailingGap)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .buttonStyle(.plain)
+#endif
+            }
+        }
+    }
+
+    private var forgetBinding: Binding<Bool> {
+        Binding(
+            get: { pendingForget != nil },
+            set: { presented in
+                if !presented {
+                    pendingForget = nil
+                }
+            }
+        )
     }
 
     @ViewBuilder

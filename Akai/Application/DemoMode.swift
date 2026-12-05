@@ -54,6 +54,8 @@ enum DemoMode {
                 chats.messages = markdownMessages(full: screen == "markdown")
             } else if screen == "approval" {
                 chats.messages = messages + approvalMessages
+            } else if screen == "approval-mac" {
+                chats.messages = messages + macApprovalMessages
             } else {
                 chats.messages = messages
             }
@@ -65,6 +67,9 @@ enum DemoMode {
         }
 
 #if os(macOS)
+        if screen == "mac-access" || screen == "mac-access-bottom" || screen == "mac-access-commands" || screen == "connections" || screen == "approval-mac" {
+            MacAccess.shared.applyDemo()
+        }
         if UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark" {
             Task { @MainActor in
                 NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
@@ -175,6 +180,22 @@ enum DemoMode {
         return [
             ChatMessage(id: "m5", role: "user", content: "Напиши команде в Slack, что созвон завтра в 10."),
             ChatMessage(id: "m6", role: "assistant", content: "Отправлю сообщение в канал команды.", prompts: [card]),
+        ]
+    }
+
+    private static var macApprovalMessages: [ChatMessage] {
+        let card = ChatPrompt(
+            id: "approval-mac",
+            kind: .approval,
+            text: "Claude хочет выполнить команду на Маке «MacBook Air Андрея»:\n\nxcodebuild -scheme Shop -destination 'platform=macOS' build\nпапка: Shop",
+            choices: ["once", "always", "deny"],
+            multiSelect: false,
+            runID: "demo",
+            connection: "mac"
+        )
+        return [
+            ChatMessage(id: "m5", role: "user", content: "Собери Shop на моём маке и скажи, если будут ошибки."),
+            ChatMessage(id: "m6", role: "assistant", content: "Запущу сборку в папке Shop на вашем Mac.", prompts: [card]),
         ]
     }
 

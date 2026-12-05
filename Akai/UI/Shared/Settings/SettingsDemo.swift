@@ -8,7 +8,7 @@ import UIKit
 enum SettingsDemo {
     static var opensSettings: Bool {
 #if DEBUG
-        if DemoMode.screen == "connections" {
+        if DemoMode.screen == "connections" || DemoMode.screen == "mac-access" || DemoMode.screen == "mac-access-bottom" || DemoMode.screen == "mac-access-commands" {
             return true
         }
         guard DemoMode.screen == "settings" else { return false }
@@ -22,6 +22,14 @@ enum SettingsDemo {
     static var opensConnections: Bool {
 #if DEBUG
         DemoMode.screen == "connections"
+#else
+        false
+#endif
+    }
+
+    static var opensMacAccess: Bool {
+#if DEBUG && os(macOS)
+        DemoMode.screen == "mac-access" || DemoMode.screen == "mac-access-bottom" || DemoMode.screen == "mac-access-commands"
 #else
         false
 #endif
@@ -46,7 +54,8 @@ enum ConnectionsDemo {
           {"name": "claude.ai Notion", "source": "claude.ai", "url": "https://mcp.notion.com/mcp", "transport": "http", "status": "connected", "confirm": "never"},
           {"name": "claude.ai Google Drive", "source": "claude.ai", "url": "https://drivemcp.googleapis.com/mcp", "transport": "http", "status": "connected", "confirm": "ask"},
           {"name": "claude.ai Linear", "source": "claude.ai", "url": "https://mcp.linear.app/mcp", "transport": "http", "status": "needs_auth", "confirm": "ask"},
-          {"name": "github", "source": "own", "url": "https://api.githubcopilot.com/mcp/", "transport": "http", "status": "connected", "confirm": "ask"}
+          {"name": "github", "source": "own", "url": "https://api.githubcopilot.com/mcp/", "transport": "http", "status": "connected", "confirm": "ask"},
+          {"name": "mac", "title": "Mac", "source": "mac", "url": null, "transport": "mac", "status": "connected", "confirm": "ask", "macs": [{"id": "6F1C2E0A", "name": "MacBook Air Андрея", "online": true}]}
         ]}
         """
         return (try? JSONDecoder().decode(HubConnectionList.self, from: Data(json.utf8)).connections) ?? []

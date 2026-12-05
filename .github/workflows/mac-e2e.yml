@@ -1,0 +1,44 @@
+name: Mac E2E
+
+on:
+  push:
+    branches: ['check/mac-e2e']
+  workflow_dispatch:
+    inputs:
+      server:
+        description: Server
+        type: string
+        default: https://ai.kireyeu.dev
+
+concurrency:
+  group: mac-e2e
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: .spm
+          key: spm-${{ hashFiles('Akai.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
+      - name: Build, connect and check
+        env:
+          AKAI_E2E_KEY: ${{ secrets.AKAI_E2E_KEY }}
+          AKAI_E2E_SERVER: ${{ inputs.server || 'https://ai.kireyeu.dev' }}
+        run: .github/scripts/mac-e2e.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-e2e
+          path: e2e
+          if-no-files-found: warn
+          retention-days: 14
