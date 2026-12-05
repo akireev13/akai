@@ -169,6 +169,7 @@ struct ChatView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             header
                 .padding(.horizontal, 16)
+                .fitsWidth()
                 .background {
                     ChromeFade(edge: .top)
                         .padding(.bottom, -30)
@@ -191,6 +192,7 @@ struct ChatView: View {
                 composer
                     .padding(.horizontal, 16)
             }
+            .fitsWidth()
             .padding(.bottom, max(0, 8 - bottomInset))
             .background {
                 ChromeFade(edge: .bottom)

@@ -166,4 +166,8 @@ extension View {
     func tracksWindowWidth() -> some View {
         modifier(WindowWidthReader())
     }
+
+    func fitsWidth() -> some View {
+        frame(minWidth: 0, maxWidth: .infinity)
+    }
 }
