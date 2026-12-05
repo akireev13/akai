@@ -106,8 +106,12 @@ enum MacRunner {
         var attributes: posix_spawnattr_t? = nil
         posix_spawnattr_init(&attributes)
         defer { posix_spawnattr_destroy(&attributes) }
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT))
+        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_CLOEXEC_DEFAULT))
         posix_spawnattr_setpgroup(&attributes, 0)
+        var unblocked: sigset_t = 0
+        posix_spawnattr_setsigmask(&attributes, &unblocked)
+        var defaults = [SIGHUP, SIGINT, SIGQUIT, SIGPIPE, SIGTERM, SIGTSTP, SIGTTIN, SIGTTOU, SIGUSR1, SIGUSR2].reduce(sigset_t(0)) { mask, signal in mask | (sigset_t(1) << sigset_t(signal - 1)) }
+        posix_spawnattr_setsigdefault(&attributes, &defaults)
 
         let arguments = ["/bin/zsh", "-l", "-c", command]
         let argv: [UnsafeMutablePointer<CChar>?] = arguments.map { strdup($0) } + [nil]

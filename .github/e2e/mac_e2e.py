@@ -164,7 +164,7 @@ def run_checks(mac, mode):
     started = time.time()
     ok, result = mac.call("run", {"command": "sleep 60", "cwd": NAME, "timeout": 2})
     elapsed = time.time() - started
-    record(f"{mode}: run stops a command at its timeout", ok and result.get("timed_out") is True and result.get("exit") is None and elapsed < 30,
+    record(f"{mode}: run stops a command at its timeout", ok and result.get("timed_out") is True and result.get("exit") is None and elapsed < 8,
            {"result": result, "elapsed": round(elapsed, 1)})
 
     if mode == "full":
