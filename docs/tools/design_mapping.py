@@ -123,6 +123,7 @@ ECV = "Akai/UI/Shared/Chat/Components/EmptyConversaitonView.swift"
 MLV = "Akai/UI/Shared/Chat/Components/MessageListVIew.swift"
 OMV = "Akai/UI/Shared/Chat/Components/OptionsMenuView.swift"
 REC = "Akai/UI/Shared/Chat/Components/Recorder/RecordingView.swift"
+SPR = "Akai/UI/Shared/Chat/Components/Recorder/SpeechRecogniser.swift"
 IOS = "Akai/UI/iOS/ChatView_iOS.swift"
 MAC = "Akai/UI/macOS/Chat/ChatView_macOS.swift"
 MIN = "Akai/UI/macOS/Chat/Components/InputFields_macOS.swift"
@@ -634,7 +635,7 @@ def reasoning():
         "“Thinking…”, “Thought for {duration}” / «Думаю...», «Думал {duration}»",
         [S(CMV, 'return String(localized: "Thought for \\(duration)")'), S(CMV, 'return String(localized: "Thoughts")'), S(CMV, "guard let seconds = message.reasoningSeconds, seconds >= 1 else {"),
          S(STORE, "pendingReasoningSeconds += max(0, Int(Date.now.timeIntervalSince(started).rounded()))"), xc("Thought for %@", "Думал %@"), xc("Thoughts", "Мысли"), xc("Thinking…", "Думаю…")],
-        "“Thinking…”, “Thought for {duration}”, “Thoughts” / «Думаю…», «Думал {duration}», «Мысли»; duration timed on the device from the first reasoning chunk to the first answer chunk, localized units (“5 секунд”)",
+        "“Thinking…”, “Thought for {duration}”, “Thoughts” / «Думаю…», «Думал {duration}», «Мысли»; duration timed on the device from the first reasoning chunk to the first answer chunk, short localized units like Claude's “21s” (“Думал 21 с”, “Думал 1 мин”)",
         "Conduit's server times the block and formats the duration in English only; reasoning in history has no timing here, so it reads “Thoughts” like Conduit's untimed blocks. «Думаю…» uses the ellipsis character.")
     row("Thinking row height", C(STF, "const double kStreamingTurnFooterRowHeight = 44;"), "44",
         S(CMV, ".scaledFrame(height: Metrics.control)"), "type(44)")
@@ -930,7 +931,7 @@ def recency():
         "l10n `yesterday`", [S(CHL, "if calendar.isDateInYesterday(date) {"), S(CHL, 'return String(localized: "Yesterday")')], "“Yesterday”")
     row("Stamp: 2–6 days", [C(RS, "if (days < 7) return RecencyStampKind.weekday;"), C(RST, "DateFormat('cccc', verified).format(zoned),")],
         "stand-alone weekday, first letter capitalised",
-        [S(CHL, "if days(from: date, to: now) < 7 {"), S(CHL, "return date.formatted(.dateTime.weekday(.wide)).capitalizedFirst")], "wide weekday, first letter capitalised")
+        [S(CHL, "if days(from: date, to: now) < 7 {"), S(CHL, "return date.formatted(.dateTime.weekday(.wide).locale(AppLanguage.locale)).capitalizedFirst")], "wide weekday, first letter capitalised")
     row("Stamp: older", [C(RS, "return RecencyStampKind.date;"), C(RST, ").dateSymbols.DATEFORMATS[3];")], "locale short date (11/2/26, 02.11.26)",
         S(CHL, "return date.formatted(.dateTime.day().month(.defaultDigits).year(.twoDigits))"), "day, numeric month, two-digit year")
     row("Capitalisation", C(RST, "final text = capitalizeFirstLetter("), "first letter",
@@ -964,11 +965,13 @@ def phone_drawer():
         S(SBM, "init(fraction: CGFloat = 0.84,"), "always the sliding drawer",
         DEVIATION + "AK.AI always uses Conduit's opt-in sliding drawer.")
     row("Width", [C(RDL, "return (w * widget.maxFraction).clamp(maximum.clamp(0.0, 280.0), maximum);"), C(RDL, ": (w - 48.0).clamp(0.0, 520.0);")],
-        "0.84 × width, kept within 280 … min(width − 48, 520)", S(SBM, "let width = (proxy.size.width * fraction).rounded()"), "0.84 × width, rounded, no limits",
+        "0.84 × width, kept within 280 … min(width − 48, 520)", S(SBM, "(view.bounds.width * fraction).rounded()"), "0.84 × width, rounded, no limits",
         "The same on every phone 375 pt and wider.")
     row("Push", [C(RDL, "final dx = (widget.pushContent ? _panelWidth * t : 0.0)"), C(RDL, "left: -_panelWidth * (1.0 - t),"), C(DSP, "contentScaleDelta: 0.0,")],
         "the chat moves right by the drawer's width, unscaled, as the drawer slides in from the leading edge",
-        [S(SBM, ".offset(x: offset)"), S(SBM, ".offset(x: offset - width)")], "the same")
+        [S(SBM, "chat.transform = CGAffineTransform(translationX: position, y: 0)"), S(SBM, "sidebarHost.view.center = CGPoint(x: width / 2, y: bounds.midY)")],
+        "the chat moves right by the drawer's width, unscaled, in one piece; the drawer stays still underneath and is uncovered",
+        DEVIATION + "Andrei: the whole chat slides as one piece and uncovers the sidebar underneath, like the ChatGPT and Claude iPhone apps.")
     row("Corner radius", [C(RDL, "static const double _kPushedContentCornerRadius = 36.0;"), C(RDL, "return fillsScreen ? device : _kPushedContentCornerRadius;"),
                           C(RDL, "radius: cornerRadius * t,")],
         "the display's own corner radius when the app fills the screen, else 36; × progress", S(SBM, "let radius = 36 * progress"), "36 × progress",
@@ -976,27 +979,30 @@ def phone_drawer():
     row("Veil", [C(RDL, "static const double _kPushedContentVeilOpacity = 0.5;"), C(RDL, "static const double _kPushedContentVeilTone = 0.16;"),
                  C(RDL, "theme.surfaceBackground,", n=1, after="final veil = Color.lerp(")],
         "lerp(surfaceBackground → textPrimary, 0.16) = 0xFFD6D6D6 / 0xFF262626 at 0.5 × progress",
-        [S(SBM, "Palette.dynamic(0xD6D6D6, 0x262626)"), S(SBM, ".opacity(0.5 * progress)")], "0xD6D6D6 / 0x262626 at 0.5 × progress",
+        [S(SBM, "Palette.dynamic(0xD6D6D6, 0x262626)"), S(SBM, "dim.alpha = 0.5 * progress")], "0xD6D6D6 / 0x262626 at 0.5 × progress",
         "0xFF × 0.84 = 0xD6; 0xEC × 0.16 = 0x26.")
     row("Edge line", [C(RDL, "static const double _kPushedContentEdgeOpacity = 0.12;"), C(RDL, "static const double _kPushedContentEdgeWidth = 1.0;")],
-        "textPrimary 12% × progress, 1 wide", S(SBM, ".stroke(Palette.text.opacity(0.12 * progress), lineWidth: 1)"), "`text` 12% × progress, 1 wide")
+        "textPrimary 12% × progress, 1 wide", [S(SBM, "edge.layer.borderWidth = 1"), S(SBM, "UIColor(Palette.text).withAlphaComponent(0.12)"), S(SBM, "edge.alpha = progress")], "`text` 12% × progress, 1 wide")
     row("Spring", [C(RDL, "stiffness: 600.0,"), C(RDL, "damping: 44.0,")], "mass 1, stiffness 600, damping 44, for every open and close",
-        [S(SBM, ".interpolatingSpring(stiffness: 600, damping: 44)"), S(CHAT, "withAnimation(.interpolatingSpring(stiffness: 600, damping: 44)) {", n=1, after="func onConversationTap(_ conversation: Conversation) {"),
-         S(CHAT, "withAnimation(.interpolatingSpring(stiffness: 600, damping: 44)) {", n=1, after="func newConversation() {")],
-        "stiffness 600, damping 44 for every open and close")
+        [S(SBM, "mass: 1,"), S(SBM, "static let stiffness: CGFloat = 600"), S(SBM, "static let damping: CGFloat = 44"),
+         S(SBM, "initialVelocity: CGVector(dx: velocity / slowMotion, dy: 0)")],
+        "mass 1, stiffness 600, damping 44 for every open and close: one UIKit spring moves the chat, veil and edge together and starts at the finger's speed")
     row("Open gesture", [C(DSP, "edgeFraction: isTablet ? 0.36 : 1.0,"), C(RDL, "static const double _kDrawerEdgeDragWidth = 20.0;"),
                          C(RDL, "_kDrawerEdgeDragWidth + MediaQuery.paddingOf(context).left;")],
         "a rightward drag anywhere on the chat, except over editable text and horizontal scrollers; the leading 20 (+ safe inset) also wins over vertical scrolling",
-        S(SBM, ".frame(width: 20)"), "a rightward drag in a 20 pt strip at the leading edge",
-        DEVIATION + "Edge strip only: a drag anywhere on the chat would fight code blocks' horizontal scrolling and text selection, which SwiftUI can't tell apart.")
+        [S(SBM, "guard abs(movement.x) > abs(movement.y) * 1.2 else { return false }"), S(SBM, "if current is UITextView || current is UITextField {"),
+         S(SBM, "if let scroll = current as? UIScrollView, scroll.canScrollHorizontally(followingFinger: movement.x) {")],
+        "a mostly horizontal rightward drag anywhere on the chat, except over editable text and horizontal scrollers that can still scroll that way",
+        "No separate 20 pt edge strip: a mostly horizontal drag wins over vertical scrolling anywhere.")
     row("Release", [C(DSP, "settleFraction: 0.06,"), C(RDL, "final endpoint = vMag > 300.0")],
         "flings faster than 300 pt/s go their way; otherwise open past 6% of the width, closed below",
-        [S(SBM, "if abs(velocity) > 300 {"), S(SBM, "return offset > width * 0.06")],
-        "flings faster than 300 pt/s go their way; otherwise open past 6% of the width, closed below")
-    row("Tap to close", C(RDL, "onTap: close,"), "a tap on the pushed chat closes", S(SBM, ".onTapGesture(perform: close)"), "the same")
+        [S(SBM, "static let flickVelocity: CGFloat = 300"), S(SBM, "return position > width / 2")],
+        "flings of 300 pt/s or more go their way; otherwise it settles to the nearer side, open past half the width",
+        DEVIATION + "Half the width instead of 6%, so a slow short drag springs back instead of opening the drawer.")
+    row("Tap to close", C(RDL, "onTap: close,"), "a tap on the pushed chat closes", [S(SBM, "dim.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(dimTapped)))"), S(SBM, "settle(open: false, velocity: 0, notify: true)", n=1, after="@objc private func dimTapped() {")], "the same")
     row("Haptic", [C(DSP, "settleHaptics: sliding,"), C(RDL, "if (widget.settleHaptics) unawaited(ConduitHaptics.lightImpact());")],
         "light impact when the drawer lands open or closed, however it got there",
-        [S(SBM, ".onChange(of: showSidebar) {"), S(SBM, "Haptics.shared.lightTap()")], "light tap whenever the drawer opens or closes")
+        [S(SBM, "if changed {"), S(SBM, "Haptics.shared.lightTap()")], "light tap whenever the drawer opens or closes")
 
 
 def prompt_cards():
@@ -1248,10 +1254,14 @@ def dictation():
     row("Waiting states", None, "—",
         [S(REC, "case .starting, .transcribing:"), S(REC, ".controlSize(.small)")], "a small spinner in the mic slot while dictation starts or the server transcribes",
         "AK.AI's own.")
-    row("Notice", None, "—",
-        [S(REC, ".appFont(size: Metrics.type(13), weight: .medium)"), S(REC, ".frame(maxWidth: 260)"), S(REC, ".chromeSurface(Capsule())"),
-         S(REC, ".alignmentGuide(.top) { dimension in dimension[.bottom] + 8 }"), xc("Transcribing…", "Распознаю…")],
-        "a chrome capsule 8 above the leading control: type(13) medium, `text` or `danger`, up to 260 wide, 12 × 6; «Распознаю…» while the server transcribes",
+    row("Nothing heard", None, "—",
+        S(SPR, "if case DictationError.nothingRecognised = error {"),
+        "silence or no words: back to idle without any message, like ChatGPT's and Claude's dictation",
+        "AK.AI's own.")
+    row("Errors", None, "—",
+        [S(REC, '.alert(speechRecognizer.failure?.title ?? "", isPresented:'), S(REC, 'Button(failure.openSettingsTitle) {'),
+         xc("Microphone access is off", "Нет доступа к микрофону"), xc("Dictation is unavailable", "Диктовка недоступна"), xc("Could not transcribe", "Не удалось распознать речь")],
+        "a system alert, never text over the composer; «Открыть Настройки» when the microphone or speech recognition is off",
         "AK.AI's own.")
 
 
