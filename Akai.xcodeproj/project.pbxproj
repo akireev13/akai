@@ -388,9 +388,9 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "AK.AI";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCameraUsageDescription = "AK.AI uses the camera to take photos you send in a chat and to scan device pairing codes.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "AK.AI listens to the microphone while you dictate a message.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "AK.AI listens to the microphone while you dictate a message or talk in voice mode.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "AK.AI saves images from chats to your photo library when you ask it to.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "AK.AI turns your speech into text when you dictate a message.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "AK.AI turns your speech into text when you dictate a message or talk in voice mode.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -444,9 +444,9 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "AK.AI";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCameraUsageDescription = "AK.AI uses the camera to take photos you send in a chat and to scan device pairing codes.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "AK.AI listens to the microphone while you dictate a message.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "AK.AI listens to the microphone while you dictate a message or talk in voice mode.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "AK.AI saves images from chats to your photo library when you ask it to.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "AK.AI turns your speech into text when you dictate a message.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "AK.AI turns your speech into text when you dictate a message or talk in voice mode.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;

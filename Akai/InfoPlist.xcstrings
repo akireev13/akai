@@ -58,13 +58,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AK.AI listens to the microphone while you dictate a message."
+            "value": "AK.AI listens to the microphone while you dictate a message or talk in voice mode."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "AK.AI слушает микрофон, пока вы диктуете сообщение."
+            "value": "AK.AI слушает микрофон, пока вы диктуете сообщение или говорите в голосовом режиме."
           }
         }
       }
@@ -92,13 +92,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AK.AI turns your speech into text when you dictate a message."
+            "value": "AK.AI turns your speech into text when you dictate a message or talk in voice mode."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "AK.AI превращает речь в текст, когда вы диктуете сообщение."
+            "value": "AK.AI превращает речь в текст, когда вы диктуете сообщение или говорите в голосовом режиме."
           }
         }
       }
