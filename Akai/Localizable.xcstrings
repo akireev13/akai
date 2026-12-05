@@ -1,6 +1,7 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ of %@": {},
     "%@ will be signed out and will need a new code to sign in again.": {
       "localizations": {
         "ru": {
@@ -173,6 +174,7 @@
         }
       }
     },
+    "Allow AK.AI to use the microphone in Settings.": {},
     "Allow in this chat": {
       "localizations": {
         "ru": {
@@ -263,6 +265,7 @@
         }
       }
     },
+    "Automatic": {},
     "Camera access is off": {
       "localizations": {
         "ru": {
@@ -483,6 +486,7 @@
         }
       }
     },
+    "Connecting…": {},
     "Continue": {
       "localizations": {
         "ru": {
@@ -573,6 +577,7 @@
         }
       }
     },
+    "Could not make out any words.": {},
     "Could not open Google sign-in.": {
       "localizations": {
         "ru": {
@@ -583,6 +588,8 @@
         }
       }
     },
+    "Could not open this file.": {},
+    "Could not send what you said. Try again.": {},
     "Could not sign in": {
       "localizations": {
         "ru": {
@@ -673,16 +680,9 @@
         }
       }
     },
-    "Dictate": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Диктовка"
-          }
-        }
-      }
-    },
+    "Dictation": {},
+    "Dictation language": {},
+    "Dictation started on another device.": {},
     "Disconnect": {
       "localizations": {
         "ru": {
@@ -723,6 +723,7 @@
         }
       }
     },
+    "Download": {},
     "Download voices by going to Settings > Accessibility > Spoken Content > System Voice > Manage Voices.": {
       "localizations": {
         "ru": {
@@ -743,6 +744,7 @@
         }
       }
     },
+    "Downloading…": {},
     "Drop files here": {
       "localizations": {
         "ru": {
@@ -773,6 +775,7 @@
         }
       }
     },
+    "End": {},
     "Enter a code": {
       "localizations": {
         "ru": {
@@ -823,6 +826,7 @@
         }
       }
     },
+    "File deleted": {},
     "Files": {
       "localizations": {
         "ru": {
@@ -1043,6 +1047,7 @@
         }
       }
     },
+    "Listening…": {},
     "Loading": {
       "localizations": {
         "ru": {
@@ -1053,6 +1058,7 @@
         }
       }
     },
+    "Lost connection to the server.": {},
     "Lost connection to the server. The answer will appear when you open the chat again.": {
       "localizations": {
         "ru": {
@@ -1093,6 +1099,8 @@
         }
       }
     },
+    "Mute": {},
+    "Muted": {},
     "New Chat": {
       "localizations": {
         "ru": {
@@ -1153,6 +1161,8 @@
         }
       }
     },
+    "No microphone is available.": {},
+    "No preview for this file.": {},
     "Not signed in.": {
       "localizations": {
         "ru": {
@@ -1183,6 +1193,7 @@
         }
       }
     },
+    "On device": {},
     "On the new device open AK.AI and scan this code, or enter the code": {
       "localizations": {
         "ru": {
@@ -1223,6 +1234,7 @@
         }
       }
     },
+    "Open in…": {},
     "Paste": {
       "localizations": {
         "ru": {
@@ -1263,6 +1275,7 @@
         }
       }
     },
+    "Pause": {},
     "Photo Library": {
       "localizations": {
         "ru": {
@@ -1288,7 +1301,17 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Закреплённые"
+            "value": "Закреплено"
+          }
+        }
+      }
+    },
+    "Plain Text": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обычный текст"
           }
         }
       }
@@ -1303,6 +1326,7 @@
         }
       }
     },
+    "Play": {},
     "Point the camera at the QR code on your other device": {
       "localizations": {
         "ru": {
@@ -1323,26 +1347,6 @@
         }
       }
     },
-    "Previous 30 Days": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Последние 30 дней"
-          }
-        }
-      }
-    },
-    "Previous 7 Days": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Последние 7 дней"
-          }
-        }
-      }
-    },
     "QR code": {
       "localizations": {
         "ru": {
@@ -1353,6 +1357,7 @@
         }
       }
     },
+    "Raw": {},
     "Read Aloud": {
       "localizations": {
         "ru": {
@@ -1373,6 +1378,17 @@
         }
       }
     },
+    "Recent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Недавние"
+          }
+        }
+      }
+    },
+    "Recognition": {},
     "Reconnect Claude": {
       "localizations": {
         "ru": {
@@ -1453,6 +1469,7 @@
         }
       }
     },
+    "Rendered": {},
     "Save": {
       "localizations": {
         "ru": {
@@ -1513,6 +1530,7 @@
         }
       }
     },
+    "Server": {},
     "Server address": {
       "localizations": {
         "ru": {
@@ -1573,6 +1591,7 @@
         }
       }
     },
+    "Showing the first %@ of %@.": {},
     "Shows a QR code and a one-time code for signing in on a new device.": {
       "localizations": {
         "ru": {
@@ -1643,6 +1662,9 @@
         }
       }
     },
+    "Speaking…": {},
+    "Speech is recognised on this device. When it can't be, the recording goes to your AK.AI server.": {},
+    "Speech recognition is unavailable. Allow it in Settings or choose Server recognition.": {},
     "Starting Claude sign-in…": {
       "localizations": {
         "ru": {
@@ -1703,16 +1725,7 @@
         }
       }
     },
-    "Talk to Claude hands-free. Coming in the next version.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Разговор с Claude без рук. Появится в следующей версии."
-          }
-        }
-      }
-    },
+    "Tap to try again": {},
     "The Claude sign-in page did not open: %@": {
       "localizations": {
         "ru": {
@@ -1793,6 +1806,10 @@
         }
       }
     },
+    "The monthly speech limit is used up. AK.AI reads answers with the device voice.": {},
+    "The server could not recognise speech.": {},
+    "The server could not speak the answer. AK.AI reads it with the device voice.": {},
+    "The server is busy recognising other speech.": {},
     "The server sent a sign-in proxy AK.AI cannot use.": {
       "localizations": {
         "ru": {
@@ -1803,6 +1820,7 @@
         }
       }
     },
+    "The server stopped waiting for audio.": {},
     "The sign-in is valid until %@. Reconnect in advance, it takes a minute.": {
       "localizations": {
         "ru": {
@@ -1813,12 +1831,12 @@
         }
       }
     },
-    "Thinking...": {
+    "Thinking…": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Думаю..."
+            "value": "Думаю…"
           }
         }
       }
@@ -1923,6 +1941,7 @@
         }
       }
     },
+    "This file was deleted.": {},
     "This is the device you are using. Removing it signs you out here.": {
       "localizations": {
         "ru": {
@@ -1933,6 +1952,7 @@
         }
       }
     },
+    "This server cannot recognise speech, so dictation uses the device.": {},
     "This sign-in has expired. Start it again.": {
       "localizations": {
         "ru": {
@@ -1983,12 +2003,23 @@
         }
       }
     },
+    "Transcribing…": {},
     "Translate my message into natural English": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Переведи моё сообщение на естественный английский"
+          }
+        }
+      }
+    },
+    "Try Again": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попробовать снова"
           }
         }
       }
@@ -2023,6 +2054,7 @@
         }
       }
     },
+    "Unmute": {},
     "Unpin": {
       "localizations": {
         "ru": {
@@ -2143,6 +2175,8 @@
         }
       }
     },
+    "Your AK.AI server recognises speech and tells Russian from English by itself.": {},
+    "Your AK.AI server recognises speech as you talk and tells Russian from English by itself. When it can't, the device does.": {},
     "Your Claude on every device": {
       "localizations": {
         "ru": {

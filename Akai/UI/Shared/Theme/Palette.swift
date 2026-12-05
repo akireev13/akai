@@ -29,7 +29,6 @@ enum Palette {
     static let pressed = ink(0.13, 0.19)
     static let inlineCode = ink(0.07, 0.14)
     static let codeBackground = ink(0.04, 0.09)
-    static let codeBorder = ink(0.07, 0.10)
     static let monogramTop = dynamic(0x737378, 0x6A6A6F)
     static let monogramBottom = dynamic(0x5A5A5F, 0x4E4E53)
 
@@ -79,6 +78,7 @@ enum Metrics {
 struct ChromeSurface: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     var shape: AnyShape
+    var shadow: Bool
 
     func body(content: Content) -> some View {
         Group {
@@ -91,7 +91,7 @@ struct ChromeSurface: ViewModifier {
             }
         }
         .background {
-            if colorScheme == .light {
+            if shadow && colorScheme == .light {
                 ZStack {
                     shape
                         .fill(Color(white: 0, opacity: 24.0 / 255))
@@ -110,8 +110,8 @@ struct ChromeSurface: ViewModifier {
 }
 
 extension View {
-    func chromeSurface(_ shape: some Shape) -> some View {
-        modifier(ChromeSurface(shape: AnyShape(shape)))
+    func chromeSurface(_ shape: some Shape, shadow: Bool = false) -> some View {
+        modifier(ChromeSurface(shape: AnyShape(shape), shadow: shadow))
     }
 }
 
@@ -132,5 +132,36 @@ struct ChromeFade: View {
             endPoint: .bottom
         )
         .allowsHitTesting(false)
+    }
+}
+
+private struct WindowWidthKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    var windowWidth: CGFloat {
+        get { self[WindowWidthKey.self] }
+        set { self[WindowWidthKey.self] = newValue }
+    }
+}
+
+private struct WindowWidthReader: ViewModifier {
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.windowWidth, width)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing
+            } action: { value in
+                width = value
+            }
+    }
+}
+
+extension View {
+    func tracksWindowWidth() -> some View {
+        modifier(WindowWidthReader())
     }
 }

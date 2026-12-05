@@ -24,6 +24,7 @@ struct AkaiApp: App {
         WindowGroup {
             ApplicationEntry()
                 .appTextScale()
+                .tracksWindowWidth()
 #if os(macOS)
                 .frame(minWidth: 640, maxWidth: .infinity, minHeight: 440, maxHeight: .infinity)
                 .onAppear {

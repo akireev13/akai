@@ -49,16 +49,16 @@ struct ModelPill: View {
         Menu {
             ModelMenuContent(accountStore: accountStore)
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 6) {
                 Text(accountStore.levelTitle)
                     .appFont(size: Metrics.type(17))
                     .foregroundStyle(Palette.text)
                     .lineLimit(1)
                 Image(systemName: "chevron.down")
                     .appFont(size: Metrics.type(13), weight: .semibold)
-                    .foregroundStyle(Palette.secondaryText)
+                    .foregroundStyle(Palette.text)
             }
-            .padding(.horizontal, 13)
+            .padding(.horizontal, 14)
             .scaledFrame(height: Metrics.control)
             .frame(minWidth: 96, maxWidth: 320)
             .modifier(PillChrome(enabled: chrome))

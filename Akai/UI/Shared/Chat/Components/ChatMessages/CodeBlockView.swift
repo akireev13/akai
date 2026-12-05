@@ -14,8 +14,7 @@ struct CodeBlockView: View {
     @State private var copied = false
 
     var language: String {
-        let language = configuration.language ?? "code"
-        return language != "" ? language : "code"
+        CodeLanguage.displayName(configuration.language)
     }
 
     var body: some View {
@@ -37,12 +36,19 @@ struct CodeBlockView: View {
                         }
                     }
                 }) {
-                    Image(systemName: copied ? "checkmark" : "square.on.square")
-                        .appFont(size: Metrics.type(14))
-                        .foregroundStyle(Palette.secondaryText)
-                        .frame(width: 36, height: 36)
-                        .contentShape(Rectangle())
-                        .contentTransition(.symbolEffect(.replace))
+                    HStack(spacing: 4) {
+                        Image(systemName: copied ? "checkmark" : "square.on.square")
+                            .appFont(size: Metrics.type(14))
+                            .contentTransition(.symbolEffect(.replace))
+                        if copied {
+                            Text("Copied")
+                                .appFont(size: Metrics.type(13))
+                        }
+                    }
+                    .foregroundStyle(Palette.secondaryText)
+                    .padding(.horizontal, 12)
+                    .frame(minWidth: 44, minHeight: 36)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help(Text("Copy"))

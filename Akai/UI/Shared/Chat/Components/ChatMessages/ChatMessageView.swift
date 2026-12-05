@@ -61,7 +61,7 @@ struct ChatMessageView: View {
     }
 
     private var userBody: some View {
-        VStack(alignment: .trailing, spacing: 8) {
+        VStack(alignment: .trailing, spacing: 4) {
             if !attachments.isEmpty {
                 MessageAttachmentsView(attachments: attachments, trailing: true)
             }
@@ -89,7 +89,7 @@ struct ChatMessageView: View {
                 }
                 copyButton
             }
-            .padding(.trailing, -Self.actionInset(17))
+            .padding(.trailing, -14)
             .opacity(mouseHover ? 1 : 0.0001)
 #endif
         }
@@ -145,14 +145,14 @@ struct ChatMessageView: View {
     }
 
     private var reasoning: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             Button(action: {
-                withAnimation(.easeOut(duration: 0.2)) {
+                withAnimation(.easeOut(duration: 0.18)) {
                     showThink.toggle()
                 }
             }) {
                 HStack(spacing: 4) {
-                    Text(message.done || !content.isEmpty ? String(localized: "Thought for a few seconds.") : String(localized: "Thinking..."))
+                    Text(message.done || !content.isEmpty ? String(localized: "Thought for a few seconds.") : String(localized: "Thinking…"))
                         .appFont(size: Metrics.type(17))
                     Image(systemName: "chevron.right")
                         .appFont(size: Metrics.type(16), weight: .semibold)
@@ -174,7 +174,8 @@ struct ChatMessageView: View {
 #endif
                         .markdownTheme(MarkdownColours.reasoning(textScale))
                 }
-                .padding(.vertical, 8)
+                .padding(.top, 4)
+                .padding(.leading, 8)
                 .fixedSize(horizontal: false, vertical: true)
                 .transition(.opacity)
             }
@@ -186,7 +187,7 @@ struct ChatMessageView: View {
             copyButton
 
             if isSpeaking {
-                actionButton("speaker.slash", size: 16.5, help: "Stop") {
+                actionButton("stop.fill", size: 16.5, help: "Stop") {
                     Task {
                         isSpeaking = false
                         await speechSynthesizer.stopSpeaking()
@@ -210,15 +211,11 @@ struct ChatMessageView: View {
                 }
             }
         }
-        .padding(.leading, -Self.actionInset(15.5))
-    }
-
-    private static func actionInset(_ glyph: CGFloat) -> CGFloat {
-        (Metrics.control - Metrics.type(glyph)) / 2
+        .padding(.leading, -14)
     }
 
     private var copyButton: some View {
-        actionButton(copied ? "checkmark" : "doc.on.doc", size: 15.5, help: "Copy") {
+        actionButton(copied ? "checkmark" : "square.on.square", size: 15.5, help: "Copy") {
             Clipboard.shared.setString(content)
             Haptics.shared.mediumTap()
             withAnimation {
@@ -251,14 +248,14 @@ struct ThinkingRow: View {
     @State private var pulse = false
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 4) {
             Image("akai-mark")
                 .resizable()
                 .scaledToFit()
                 .scaledFrame(width: Metrics.type(28), height: Metrics.type(28))
                 .opacity(pulse ? 0.75 : 0.3)
                 .scaleEffect(pulse ? 1 : 0.88)
-            Text("Thinking...")
+            Text("Thinking…")
                 .appFont(size: Metrics.type(17))
                 .foregroundStyle(Palette.secondaryText)
         }

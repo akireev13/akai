@@ -92,7 +92,7 @@ private struct AppFont: ViewModifier {
     let design: Font.Design?
 
     func body(content: Content) -> some View {
-        content.font(.system(size: (size * scale).rounded(), weight: weight, design: design))
+        content.font(.system(size: (size * scale * 2).rounded() / 2, weight: weight, design: design))
     }
 }
 

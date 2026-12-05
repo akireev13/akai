@@ -78,7 +78,7 @@ struct ChatView: View {
                     composer
                         .padding(.horizontal, 16)
                 }
-                .padding(.bottom, 16)
+                .padding(.bottom, 8)
                 .frame(maxWidth: .infinity)
                 .background {
                     ChromeFade(edge: .bottom)

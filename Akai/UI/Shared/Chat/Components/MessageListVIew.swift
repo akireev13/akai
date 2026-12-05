@@ -19,7 +19,7 @@ struct MessageListView: View {
     var onAnswer: (ChatPrompt, String) -> Void
     var onRegenerate: (ChatMessage) -> Void
     @State private var messageSelected: ChatMessage?
-    @State private var width: CGFloat = 0
+    @Environment(\.windowWidth) private var windowWidth
     @StateObject private var speechSynthesizer = SpeechSynthesizer.shared
 
     func onReadAloud(_ message: String) {
@@ -92,7 +92,7 @@ struct MessageListView: View {
                                 message: message,
                                 showLoader: conversationState == .loading && messages.last?.id == message.id,
                                 canRegenerate: message.id == lastAssistantID && conversationState != .loading,
-                                bubbleWidth: width > 0 ? min(width * 0.78, 640) : 640,
+                                bubbleWidth: windowWidth > 0 ? min(windowWidth * 0.78, 640) : 640,
                                 editMessage: $editMessage,
                                 onAnswer: onAnswer,
                                 onRegenerate: onRegenerate
@@ -108,11 +108,6 @@ struct MessageListView: View {
                         }
                     }
                     .padding(.top, 16)
-                }
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.size.width
-                } action: { value in
-                    width = value
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .onAppear {

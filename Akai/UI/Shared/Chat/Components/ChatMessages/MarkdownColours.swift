@@ -20,6 +20,7 @@ struct MarkdownColours {
     static let divider = Palette.divider
     static let quoteBar = Palette.ink(0.18, 0.28)
     static let tableHeader = Palette.ink(0.04, 0.08)
+    static let tableRule = Palette.ink(0.11, 0.20)
     static let checkbox = Palette.tertiaryText
     static let checkboxBackground = Palette.control
 
@@ -104,7 +105,7 @@ struct MarkdownColours {
                     .frame(width: 3)
                 configuration.label
                     .markdownTextStyle { ForegroundColor(secondaryText) }
-                    .relativePadding(.horizontal, length: .em(1))
+                    .padding(.leading, 14)
             }
             .fixedSize(horizontal: false, vertical: true)
             .markdownMargin(top: 0, bottom: 16)
@@ -126,7 +127,7 @@ struct MarkdownColours {
         .table { configuration in
             configuration.label
                 .fixedSize(horizontal: false, vertical: true)
-                .markdownTableBorderStyle(.init(color: border))
+                .markdownTableBorderStyle(.init(color: tableRule))
                 .markdownTableBackgroundStyle(
                     TableBackgroundStyle { row, _ in
                         row == 0 ? tableHeader : Color.clear
@@ -145,13 +146,13 @@ struct MarkdownColours {
                     BackgroundColor(nil)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, 8)
+                .padding(.vertical, 9)
                 .padding(.horizontal, 12)
                 .relativeLineSpacing(.em(0.15))
         }
         .thematicBreak {
             Divider()
                 .overlay(divider)
-                .markdownMargin(top: 16, bottom: 16)
+                .markdownMargin(top: 20, bottom: 20)
         }
 }

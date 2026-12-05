@@ -8,13 +8,6 @@
 
 import SwiftUI
 
-struct ConversationSection: Identifiable {
-    let id: String
-    let title: String
-    let pinned: Bool
-    var conversations: [Conversation]
-}
-
 enum RecencyStamp {
     static func text(_ date: Date, now: Date = .now) -> String {
         let calendar = Calendar.current
@@ -33,26 +26,6 @@ enum RecencyStamp {
     static func days(from date: Date, to now: Date) -> Int {
         let calendar = Calendar.current
         return calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0
-    }
-
-    static func section(_ date: Date, now: Date = .now) -> (id: String, title: String) {
-        let calendar = Calendar.current
-        let days = days(from: date, to: now)
-        switch days {
-        case ..<1:
-            return ("today", String(localized: "Today"))
-        case 1:
-            return ("yesterday", String(localized: "Yesterday"))
-        case 2..<7:
-            return ("7", String(localized: "Previous 7 Days"))
-        case 7..<30:
-            return ("30", String(localized: "Previous 30 Days"))
-        default:
-            let parts = calendar.dateComponents([.year, .month], from: date)
-            let sameYear = parts.year == calendar.component(.year, from: now)
-            let title = sameYear ? date.formatted(.dateTime.month(.wide)) : date.formatted(.dateTime.month(.wide).year())
-            return ("m\(parts.year ?? 0)-\(parts.month ?? 0)", title.capitalizedFirst)
-        }
     }
 }
 
@@ -75,21 +48,15 @@ struct ConversationHistoryList: View {
     @State private var newTitle = ""
     @State private var deleting: Conversation?
 
-    private var sections: [ConversationSection] {
-        var result: [ConversationSection] = []
-        let pinned = conversations.filter(\.pinned).sorted { $0.updatedAt > $1.updatedAt }
-        if !pinned.isEmpty {
-            result.append(ConversationSection(id: "pinned", title: String(localized: "Pinned"), pinned: true, conversations: pinned))
-        }
-        for conversation in conversations.filter({ !$0.pinned }).sorted(by: { $0.updatedAt > $1.updatedAt }) {
-            let section = RecencyStamp.section(conversation.updatedAt)
-            if let index = result.firstIndex(where: { $0.id == section.id }) {
-                result[index].conversations.append(conversation)
-            } else {
-                result.append(ConversationSection(id: section.id, title: section.title, pinned: false, conversations: [conversation]))
-            }
-        }
-        return result
+    @AppStorage("sidebar.showPinned") private var showPinned = true
+    @AppStorage("sidebar.showRecent") private var showRecent = true
+
+    private var pinned: [Conversation] {
+        conversations.filter(\.pinned).sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    private var recent: [Conversation] {
+        conversations.filter { !$0.pinned }.sorted { $0.updatedAt > $1.updatedAt }
     }
 
     var body: some View {
@@ -102,16 +69,21 @@ struct ConversationHistoryList: View {
                     .padding(.top, 16)
             }
 
-            ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
-                Text(verbatim: section.title)
-                    .appFont(size: Metrics.type(15), weight: .semibold)
-                    .foregroundStyle(Palette.sectionHeader)
-                    .padding(.horizontal, 24)
-                    .padding(.top, index == 0 ? 16 : 20)
-                    .padding(.bottom, 4)
+            if !pinned.isEmpty {
+                SidebarSectionHeader(title: String(localized: "Pinned"), first: true, expanded: $showPinned)
+                if showPinned {
+                    ForEach(pinned, id: \.id) { conversation in
+                        row(conversation)
+                    }
+                }
+            }
 
-                ForEach(section.conversations, id: \.id) { conversation in
-                    row(conversation)
+            if !recent.isEmpty {
+                SidebarSectionHeader(title: String(localized: "Recent"), first: pinned.isEmpty, expanded: $showRecent)
+                if showRecent {
+                    ForEach(recent, id: \.id) { conversation in
+                        row(conversation)
+                    }
                 }
             }
         }
@@ -156,8 +128,7 @@ struct ConversationHistoryList: View {
                     .lineLimit(1)
                     .appFont(size: Metrics.type(17), weight: unread ? .semibold : .regular)
                     .foregroundStyle(Palette.text)
-
-                Spacer(minLength: 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                 if conversation.pinned {
                     Image(systemName: "pin.fill")
@@ -204,6 +175,40 @@ struct ConversationHistoryList: View {
                 Label("Delete", systemImage: "trash")
             }
         })
+    }
+}
+
+struct SidebarSectionHeader: View {
+    var title: String
+    var first: Bool
+    @Binding var expanded: Bool
+
+    var body: some View {
+        Button(action: {
+            Haptics.shared.lightTap()
+            withAnimation(.easeOut(duration: 0.2)) {
+                expanded.toggle()
+            }
+        }) {
+            HStack(spacing: 2) {
+                Image(systemName: "chevron.down")
+                    .appFont(size: Metrics.type(15), weight: .semibold)
+                    .rotationEffect(.degrees(expanded ? 0 : -90))
+                    .scaledFrame(width: Metrics.type(20))
+                Text(verbatim: title)
+                    .appFont(size: Metrics.type(15), weight: .semibold)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .foregroundStyle(Palette.sectionHeader)
+            .padding(.horizontal, 16)
+            .padding(.top, first ? 16 : 20)
+            .padding(.bottom, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityValue(Text(expanded ? "Expanded" : "Collapsed"))
     }
 }
 

@@ -40,7 +40,6 @@ struct SidebarView: View {
         VStack(alignment: .leading, spacing: 0) {
             header
                 .padding(.horizontal, 16)
-                .padding(.vertical, 8)
 
             ScrollView {
                 ConversationHistoryList(
@@ -77,11 +76,12 @@ struct SidebarView: View {
     private var header: some View {
         HStack(spacing: 8) {
             if searching {
-                HStack(spacing: 8) {
+                HStack(spacing: 0) {
                     Image(systemName: "magnifyingglass")
                         .appFont(size: Metrics.type(16))
                         .foregroundStyle(Palette.secondaryText)
-                    TextField("", text: $searchText, prompt: Text("Search").foregroundStyle(Palette.secondaryText))
+                        .padding(.trailing, 9)
+                    TextField("", text: $searchText, prompt: Text("Search").foregroundStyle(Palette.secondaryText.opacity(0.5)))
                         .appFont(size: Metrics.type(16))
                         .foregroundStyle(Palette.text)
                         .textFieldStyle(.plain)
@@ -89,12 +89,13 @@ struct SidebarView: View {
                         .focused($searchFocused)
                     Button(action: { searchText = "" }) {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(Palette.tertiaryText)
+                            .foregroundStyle(Palette.secondaryText)
                     }
                     .buttonStyle(.plain)
                     .showIf(!searchText.isEmpty)
                 }
-                .padding(.horizontal, 16)
+                .padding(.leading, 14)
+                .padding(.trailing, 10)
                 .scaledFrame(height: Metrics.control)
                 .chromeSurface(Capsule())
 
@@ -125,25 +126,40 @@ struct SidebarView: View {
 
                 Spacer(minLength: 8)
 
-                Button(action: {
-                    withAnimation(.easeOut(duration: 0.2)) {
-                        searching = true
+                if #available(iOS 26, macOS 26, *) {
+                    HStack(spacing: 0) {
+                        searchButton
+                        newChatButton
                     }
-                    searchFocused = true
-                }) {
-                    ToolbarGlyph(systemImage: "magnifyingglass")
+                    .chromeSurface(Capsule())
+                } else {
+                    searchButton
+                        .chromeSurface(Circle())
+                    newChatButton
+                        .chromeSurface(Circle())
                 }
-                .buttonStyle(.plain)
-                .chromeSurface(Circle())
-                .accessibilityLabel(Text("Search"))
-
-                Button(action: onNewConversationTap) {
-                    ToolbarGlyph(systemImage: "square.and.pencil")
-                }
-                .buttonStyle(.plain)
-                .chromeSurface(Circle())
-                .accessibilityLabel(Text("New chat"))
             }
         }
+    }
+
+    private var searchButton: some View {
+        Button(action: {
+            withAnimation(.easeOut(duration: 0.2)) {
+                searching = true
+            }
+            searchFocused = true
+        }) {
+            ToolbarGlyph(systemImage: "magnifyingglass")
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Search"))
+    }
+
+    private var newChatButton: some View {
+        Button(action: onNewConversationTap) {
+            ToolbarGlyph(systemImage: "square.and.pencil")
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("New chat"))
     }
 }
