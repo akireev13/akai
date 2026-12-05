@@ -1,0 +1,153 @@
+#!/bin/bash
+set -euo pipefail
+
+selection=${1:-all}
+selection=${selection%%--*}
+root="$PWD"
+probe="$root/.github/uiprobe"
+out="$root/probe"
+channel="$root/.probe-channel"
+results="$root/.probe.xcresult"
+rm -rf "$out" "$channel" "$results"
+mkdir -p "$out" "$channel"
+
+available() {
+  (cd "$probe/Tests" && ls ./*Probe.swift | sed 's|^\./||; s|\.swift$||' | tr '\n' ' ')
+}
+
+only=()
+if [ "$selection" != all ]; then
+  IFS='+' read -ra parts <<< "$selection"
+  for part in "${parts[@]}"; do
+    name=${part%%.*}
+    method=""
+    if [ "$name" != "$part" ]; then
+      method=${part#*.}
+    fi
+    key=$(printf '%s' "$name" | tr -d '_-' | tr '[:upper:]' '[:lower:]')
+    match=""
+    for file in "$probe"/Tests/*Probe.swift; do
+      base=$(basename "$file" .swift)
+      short=$(printf '%s' "${base%Probe}" | tr '[:upper:]' '[:lower:]')
+      full=$(printf '%s' "$base" | tr '[:upper:]' '[:lower:]')
+      if [ "$key" = "$short" ] || [ "$key" = "$full" ]; then
+        match=$base
+      fi
+    done
+    if [ -z "$match" ]; then
+      echo "::error::No probe class for '$part'. Available: $(available)"
+      exit 1
+    fi
+    only+=("-only-testing:ProbeTests/$match${method:+/$method}")
+  done
+fi
+echo "Selection: ${selection} -> ${only[*]+${only[*]}}"
+
+command -v xcodegen >/dev/null || brew install xcodegen
+(cd "$probe" && xcodegen generate --quiet)
+
+flags=(-project Akai.xcodeproj -scheme Akai -configuration Debug -clonedSourcePackagesDirPath .spm -derivedDataPath .build COMPILER_INDEX_STORE_ENABLE=NO)
+xcodebuild build "${flags[@]}" -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+
+device=$(xcrun simctl list devices available --json | python3 -c '
+import json, sys
+devices = json.load(sys.stdin)["devices"]
+fallback = ""
+for runtime in sorted(devices, reverse=True):
+    if "iOS" not in runtime:
+        continue
+    for item in devices[runtime]:
+        if item["name"] == "iPhone 17 Pro":
+            print(item["udid"])
+            sys.exit()
+        if not fallback and item["name"].startswith("iPhone"):
+            fallback = item["udid"]
+print(fallback)
+')
+echo "Simulator: $device"
+xcrun simctl boot "$device" || true
+xcrun simctl bootstatus "$device" -b
+xcrun simctl install "$device" .build/Build/Products/Debug-iphonesimulator/Akai.app
+xcrun simctl status_bar "$device" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
+xcrun simctl ui "$device" appearance light
+xcrun simctl launch "$device" dev.kireyeu.akai -AkaiDemo new
+sleep 15
+xcrun simctl terminate "$device" dev.kireyeu.akai || true
+
+xcodebuild build-for-testing -project "$probe/UIProbe.xcodeproj" -scheme UIProbe -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$root/.build-probe" COMPILER_INDEX_STORE_ENABLE=NO | xcbeautify --renderer github-actions
+
+serve() {
+  local recorder=""
+  stop_recording() {
+    if [ -n "$recorder" ] && kill -0 "$recorder" 2>/dev/null; then
+      kill -INT "$recorder" || true
+      wait "$recorder" || true
+    fi
+    recorder=""
+  }
+  while [ ! -e "$channel/quit" ]; do
+    for request in "$channel"/*.req; do
+      [ -e "$request" ] || continue
+      command="" argument=""
+      read -r command argument < "$request" || true
+      argument=${argument//../}
+      echo "host: $command $argument"
+      case "$command" in
+        appearance)
+          xcrun simctl ui "$device" appearance "$argument" || true
+          sleep 1
+          ;;
+        record)
+          stop_recording
+          mkdir -p "$(dirname "$out/$argument")"
+          : > "$channel/record.log"
+          xcrun simctl io "$device" recordVideo --codec h264 --force "$out/$argument.mp4" > "$channel/record.log" 2>&1 &
+          recorder=$!
+          for _ in $(seq 1 40); do
+            if grep -q "Recording started" "$channel/record.log"; then
+              break
+            fi
+            sleep 0.1
+          done
+          ;;
+        stop)
+          stop_recording
+          ;;
+        shot)
+          mkdir -p "$(dirname "$out/$argument")"
+          xcrun simctl io "$device" screenshot "$out/$argument.png" >/dev/null 2>&1 || true
+          ;;
+      esac
+      mv "$request" "${request%.req}.done"
+    done
+    sleep 0.1
+  done
+  stop_recording
+}
+serve &
+server=$!
+
+set +e
+TEST_RUNNER_PROBE_CHANNEL="$channel" TEST_RUNNER_PROBE_OUT="$out" xcodebuild test-without-building \
+  -project "$probe/UIProbe.xcodeproj" -scheme UIProbe \
+  -destination "platform=iOS Simulator,id=$device" \
+  -derivedDataPath "$root/.build-probe" \
+  -resultBundlePath "$results" \
+  -parallel-testing-enabled NO \
+  ${only[@]+"${only[@]}"} 2>&1 | tee "$out/test.log" | xcbeautify --renderer github-actions
+status=${PIPESTATUS[0]}
+set -e
+
+touch "$channel/quit"
+wait "$server" || true
+
+if [ -d "$results" ]; then
+  xcrun xcresulttool get test-results tests --path "$results" > "$out/tests.json" 2>/dev/null || true
+  xcrun xcresulttool get test-results summary --path "$results" > "$out/summary.json" 2>/dev/null || true
+  if [ -z "$(find "$out" -name '*.png' -print -quit)" ]; then
+    xcrun xcresulttool export attachments --path "$results" --output-path "$out/attachments" || true
+  fi
+fi
+
+find "$out" -type f | sort | sed "s|^$out/||"
+exit "$status"

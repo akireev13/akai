@@ -1,0 +1,35 @@
+name: UI probe
+
+on:
+  push:
+    branches: ['check/probe-*']
+
+concurrency:
+  group: ui-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: .spm
+          key: spm-${{ hashFiles('Akai.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
+      - name: Probe
+        run: .github/scripts/ui-probe.sh "${GITHUB_REF_NAME#check/probe-}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe
+          path: probe
+          if-no-files-found: warn
+          retention-days: 3
