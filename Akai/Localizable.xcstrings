@@ -463,6 +463,16 @@
         }
       }
     },
+    "Captions": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Субтитры"
+          }
+        }
+      }
+    },
     "Chats": {
       "localizations": {
         "ru": {
@@ -2563,6 +2573,16 @@
         }
       }
     },
+    "Tap to interrupt": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите, чтобы прервать"
+          }
+        }
+      }
+    },
     "Tap to try again": {
       "localizations": {
         "ru": {
@@ -3239,16 +3259,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Голос"
-          }
-        }
-      }
-    },
-    "Voice mode": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Голосовой режим"
           }
         }
       }
