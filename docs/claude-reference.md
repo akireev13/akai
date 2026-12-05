@@ -79,3 +79,5 @@ The desktop shot (sans reply face, 1 em ≈ 34 px at 3840 wide) agrees: lines 53
 | heading lines | 1.25 for `#`, 1.3 below | +0.17 em on H1, +0.23 em below | |
 
 User bubbles and the reasoning text share the theme and follow the same rules. Not taken: Claude's heading sizes (`#` at 1.375 em or less) and its list and quote indents; AK.AI keeps headings at 24 / 22 / 20 and its own indents. MarkdownUI uses the larger of two neighbouring margins, which gives Claude's top-only margins for these values; in a loose list (blank lines between items) it keeps the paragraph gap between items, where Claude uses the item gap.
+
+Wide tables: Claude puts a table in a `.prose-scroll` box that scrolls sideways, so a table never widens the chat. AK.AI does the same on iPhone and Mac: no cell is narrower than its longest word (at most 16 em), a table whose narrowest layout fits the column is laid out as before, and a wider one scrolls sideways inside the column.

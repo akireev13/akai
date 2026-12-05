@@ -710,8 +710,9 @@ def markdown():
     row("Wide tables", [C(TBL, "scrollDirection: Axis.horizontal,"), C(TBL, "minWidth: constraints.maxWidth,")],
         "a table wider than the column scrolls sideways inside it",
         [S(MDK, "ViewThatFits(in: .horizontal) {"), S(MDK, "ScrollView(.horizontal) {", n=1, after="private struct TableScroll"),
-         S(MDK, "let width = proposal.width ?? table.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width")],
-        "laid out in the column as before when its narrowest layout (each column as wide as its longest word) fits; otherwise that layout scrolls sideways inside the column",
+         S(MDK, "let width = proposal.width ?? table.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width"),
+         S(MDK, ".frame(minWidth: longestWord(configuration.content.renderPlainText(), size: size * 15 / 17, limit: 16 * size), alignment: .leading)")],
+        "laid out in the column as before when its narrowest layout (each column as wide as its longest word, at most 16 em) fits; otherwise that layout scrolls sideways inside the column",
         "Claude puts tables in a sideways-scrolling `.prose-scroll` box; neither app lets a table widen the chat.")
     row("Thematic break", [C(BLK, "top: Spacing.xs,", n=1, after="Widget _renderHorizontalRule() {"), C(BLK, "bottom: style.paragraphSpacing + Spacing.xs,"),
                            C(BLK, "child: Container(height: BorderWidth.thin, color: style.dividerColor),")],
