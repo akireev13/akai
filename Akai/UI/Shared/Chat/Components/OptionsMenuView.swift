@@ -19,11 +19,18 @@ struct MoreOptionsMenuView: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .scaledFrame(width: 20, height: 20)
+                .appFont(size: Metrics.type(17))
+                .foregroundStyle(Palette.text)
+                .scaledFrame(width: 28, height: 28)
+                .contentShape(Rectangle())
         }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+#if os(macOS)
+        .menuIndicator(.hidden)
+#endif
+        .fixedSize()
+        .help(Text("More"))
     }
 }
 

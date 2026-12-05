@@ -522,9 +522,9 @@ def user_bubble():
         "`userMessageSize` 17, `text`")
     row("Attachments to bubble", C(UMB, "if (hasText) const SizedBox(height: Spacing.xs),"), "Spacing.xs 4 (also above a bubble without attachments)",
         [S(CMV, "VStack(alignment: .trailing, spacing: 4) {"), S(CMV, ".padding(.top, attachments.isEmpty ? 4 : 0)")], "4, also above a bubble without attachments")
-    row("Edit and copy on hover (Mac)", C(UMB, "cupertinoIcon: CupertinoIcons.pencil,"), "Edit sits in the bubble's context menu",
-        [S(CMV, 'actionButton("pencil", size: 17, help: "Edit") {'), S(CMV, ".padding(.trailing, -14)")],
-        "hover row under the bubble: pencil 17 and copy, pulled 14 into the trailing edge", "AK.AI's own Mac affordance; Conduit has no action row under user messages.")
+    row("Edit and copy", C(UMB, "cupertinoIcon: CupertinoIcons.pencil,"), "Edit sits in the bubble's context menu; no action row under user messages",
+        [S(MLV, 'Label("Edit", systemImage: "pencil")'), S(MLV, 'Label("Copy", systemImage: "doc.on.doc")')],
+        "Edit and Copy in the message's context menu; no action row under user messages")
 
 
 def assistant():

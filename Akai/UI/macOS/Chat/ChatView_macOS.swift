@@ -19,6 +19,7 @@ struct ChatView: View {
 
     @State private var message = ""
     @State private var editMessage: ChatMessage?
+    @State private var detailWidth: CGFloat = 0
 
     private var composer: some View {
         InputFieldsView(
@@ -87,6 +88,11 @@ struct ChatView: View {
                 .padding(.top, 32)
             }
             .frame(minWidth: 320, maxWidth: .infinity, minHeight: 400, maxHeight: .infinity)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.width
+            } action: { width in
+                detailWidth = width
+            }
             .background(Palette.background)
             .toolbar {
                 ToolbarItem(placement: .navigation) {
@@ -94,7 +100,7 @@ struct ChatView: View {
                 }
 
                 ToolbarItem(placement: .principal) {
-                    Text(hasConversation ? (conversationStore.selectedConversation?.name ?? String(localized: "New chat")) : "")
+                    Text(hasConversation && detailWidth >= 520 ? (conversationStore.selectedConversation?.name ?? String(localized: "New chat")) : "")
                         .appFont(size: Metrics.type(15), weight: .semibold)
                         .foregroundStyle(Palette.text)
                         .lineLimit(1)

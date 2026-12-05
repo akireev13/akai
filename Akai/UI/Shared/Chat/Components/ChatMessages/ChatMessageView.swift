@@ -21,7 +21,6 @@ struct ChatMessageView: View {
     @Binding var editMessage: ChatMessage?
     var onAnswer: (ChatPrompt, String) -> Void = { _, _ in }
     var onRegenerate: (ChatMessage) -> Void = { _ in }
-    @State private var mouseHover = false
     @State private var isSpeaking = false
     @State private var showThink = false
     @State private var copied = false
@@ -44,20 +43,11 @@ struct ChatMessageView: View {
     }
 
     var body: some View {
-        Group {
-            if message.isUser {
-                userBody
-            } else {
-                assistantBody
-            }
+        if message.isUser {
+            userBody
+        } else {
+            assistantBody
         }
-#if os(macOS)
-        .onHover { over in
-            withAnimation(.easeInOut(duration: 0.2)) {
-                mouseHover = over
-            }
-        }
-#endif
     }
 
     private var userBody: some View {
@@ -82,16 +72,6 @@ struct ChatMessageView: View {
                 }
             }
 
-#if os(macOS)
-            HStack(spacing: 0) {
-                actionButton("pencil", size: 17, help: "Edit") {
-                    editMessage = message
-                }
-                copyButton
-            }
-            .padding(.trailing, -14)
-            .opacity(mouseHover ? 1 : 0.0001)
-#endif
         }
         .padding(.top, attachments.isEmpty ? 4 : 0)
         .frame(maxWidth: .infinity, alignment: .trailing)

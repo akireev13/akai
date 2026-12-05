@@ -19,11 +19,10 @@ struct ToolbarView: View {
 
         Button(action: onNewConversationTap) {
             Image(systemName: "square.and.pencil")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(height: 20)
-                .padding(5)
+                .appFont(size: Metrics.type(17))
+                .foregroundStyle(Palette.text)
+                .scaledFrame(width: 28, height: 28)
+                .contentShape(Rectangle())
         }
         .buttonStyle(PlainButtonStyle())
         .keyboardShortcut(KeyEquivalent("n"), modifiers: .command)
