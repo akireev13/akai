@@ -65,13 +65,16 @@ struct SideBarStack<SidebarContent: View, Content: View>: View {
                     .overlay(alignment: .leading) {
                         if !showSidebar {
                             Color.clear
-                                .frame(width: 16)
+                                .frame(width: 20)
                                 .contentShape(Rectangle())
                                 .gesture(openGesture(width: width))
                         }
                     }
                     .offset(x: offset)
             }
+        }
+        .onChange(of: showSidebar) {
+            Haptics.shared.lightTap()
         }
     }
 
@@ -87,9 +90,8 @@ struct SideBarStack<SidebarContent: View, Content: View>: View {
                 state = min(value.translation.width, 0)
             }
             .onEnded { value in
-                let projected = value.predictedEndTranslation.width
                 withAnimation(Self.spring) {
-                    showSidebar = !(value.translation.width < -width / 3 || projected < -width / 2)
+                    showSidebar = Self.settlesOpen(at: width + value.translation.width, width: width, velocity: value.velocity.width)
                 }
             }
     }
@@ -100,10 +102,16 @@ struct SideBarStack<SidebarContent: View, Content: View>: View {
                 state = max(value.translation.width, 0)
             }
             .onEnded { value in
-                let projected = value.predictedEndTranslation.width
                 withAnimation(Self.spring) {
-                    showSidebar = value.translation.width > width / 3 || projected > width / 2
+                    showSidebar = Self.settlesOpen(at: value.translation.width, width: width, velocity: value.velocity.width)
                 }
             }
+    }
+
+    private static func settlesOpen(at offset: CGFloat, width: CGFloat, velocity: CGFloat) -> Bool {
+        if abs(velocity) > 300 {
+            return velocity > 0
+        }
+        return offset > width * 0.06
     }
 }

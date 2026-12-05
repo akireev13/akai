@@ -926,7 +926,7 @@ def phone_drawer():
     row("Corner radius", [C(RDL, "static const double _kPushedContentCornerRadius = 36.0;"), C(RDL, "return fillsScreen ? device : _kPushedContentCornerRadius;"),
                           C(RDL, "radius: cornerRadius * t,")],
         "the display's own corner radius when the app fills the screen, else 36; × progress", S(SBM, "let radius = 36 * progress"), "36 × progress",
-        FINDING + "AK.AI never follows the display's corner radius.")
+        DEVIATION + "iOS has no public API for the display's corner radius; 36 everywhere.")
     row("Veil", [C(RDL, "static const double _kPushedContentVeilOpacity = 0.5;"), C(RDL, "static const double _kPushedContentVeilTone = 0.16;"),
                  C(RDL, "theme.surfaceBackground,", n=1, after="final veil = Color.lerp(")],
         "lerp(surfaceBackground → textPrimary, 0.16) = 0xFFD6D6D6 / 0xFF262626 at 0.5 × progress",
@@ -935,26 +935,22 @@ def phone_drawer():
     row("Edge line", [C(RDL, "static const double _kPushedContentEdgeOpacity = 0.12;"), C(RDL, "static const double _kPushedContentEdgeWidth = 1.0;")],
         "textPrimary 12% × progress, 1 wide", S(SBM, ".stroke(Palette.text.opacity(0.12 * progress), lineWidth: 1)"), "`text` 12% × progress, 1 wide")
     row("Spring", [C(RDL, "stiffness: 600.0,"), C(RDL, "damping: 44.0,")], "mass 1, stiffness 600, damping 44, for every open and close",
-        [S(SBM, ".interpolatingSpring(stiffness: 600, damping: 44)"), S(CHAT, "withAnimation {", n=1, after="func onConversationTap(_ conversation: Conversation) {"),
-         S(CHAT, "withAnimation {", n=1, after="func newConversation() {")],
-        "stiffness 600, damping 44 for the button and drags; picking a chat or starting a new one closes with the default animation",
-        FINDING + "Closing after a chat is picked or created does not use the drawer spring.")
+        [S(SBM, ".interpolatingSpring(stiffness: 600, damping: 44)"), S(CHAT, "withAnimation(.interpolatingSpring(stiffness: 600, damping: 44)) {", n=1, after="func onConversationTap(_ conversation: Conversation) {"),
+         S(CHAT, "withAnimation(.interpolatingSpring(stiffness: 600, damping: 44)) {", n=1, after="func newConversation() {")],
+        "stiffness 600, damping 44 for every open and close")
     row("Open gesture", [C(DSP, "edgeFraction: isTablet ? 0.36 : 1.0,"), C(RDL, "static const double _kDrawerEdgeDragWidth = 20.0;"),
                          C(RDL, "_kDrawerEdgeDragWidth + MediaQuery.paddingOf(context).left;")],
         "a rightward drag anywhere on the chat, except over editable text and horizontal scrollers; the leading 20 (+ safe inset) also wins over vertical scrolling",
-        S(SBM, ".frame(width: 16)"), "a rightward drag in a 16 pt strip at the leading edge",
-        FINDING + "AK.AI opens only from a 16 pt edge strip.")
+        S(SBM, ".frame(width: 20)"), "a rightward drag in a 20 pt strip at the leading edge",
+        DEVIATION + "Edge strip only: a drag anywhere on the chat would fight code blocks' horizontal scrolling and text selection, which SwiftUI can't tell apart.")
     row("Release", [C(DSP, "settleFraction: 0.06,"), C(RDL, "final endpoint = vMag > 300.0")],
         "flings faster than 300 pt/s go their way; otherwise open past 6% of the width, closed below",
-        [S(SBM, "showSidebar = value.translation.width > width / 3 || projected > width / 2"),
-         S(SBM, "showSidebar = !(value.translation.width < -width / 3 || projected < -width / 2)")],
-        "opens past a third of the width or when the projected end passes half; closes the same way",
-        FINDING + "Different thresholds: Conduit's drawer opens on a short drag and closes only near the edge.")
+        [S(SBM, "if abs(velocity) > 300 {"), S(SBM, "return offset > width * 0.06")],
+        "flings faster than 300 pt/s go their way; otherwise open past 6% of the width, closed below")
     row("Tap to close", C(RDL, "onTap: close,"), "a tap on the pushed chat closes", S(SBM, ".onTapGesture(perform: close)"), "the same")
     row("Haptic", [C(DSP, "settleHaptics: sliding,"), C(RDL, "if (widget.settleHaptics) unawaited(ConduitHaptics.lightImpact());")],
         "light impact when the drawer lands open or closed, however it got there",
-        S(CHAT, "Haptics.shared.mediumTap()", n=1, after="func toggleMenu() {"), "medium tap on the sidebar button only; none after a drag",
-        FINDING + "No haptic when a drag settles; the button plays a medium tap.")
+        [S(SBM, ".onChange(of: showSidebar) {"), S(SBM, "Haptics.shared.lightTap()")], "light tap whenever the drawer opens or closes")
 
 
 def prompt_cards():
@@ -973,8 +969,8 @@ def prompt_cards():
                    C(EXT, "offset: const Offset(0, 3),", n=1, after=card_shadow), C(EXT, "final Color base = tokens.overlayStrong.withValues(alpha: 1.0);"),
                    gen("overlayStrong", "52000000"), gen("overlayStrong", "5CECECEC", True)],
         "overlayStrong at full alpha (black / 0xECECEC) at 6%, blur 12, y 3",
-        S(UAV, ".shadow(color: Color.black.opacity(0.06), radius: 6, x: 0, y: 3)"), "black 6%, radius 6, y 3",
-        FINDING + "In dark mode Conduit's card shadow is the light ink 0xECECEC; AK.AI's stays black. Flutter blurRadius 12 → SwiftUI radius 6.")
+        S(UAV, ".shadow(color: Palette.dynamic(0x000000, 0xECECEC).opacity(0.06), radius: 6, x: 0, y: 3)"), "black / 0xECECEC 6%, radius 6, y 3",
+        "Flutter blurRadius 12 → SwiftUI radius 6.")
     row("Title", [C(HAC, "style: AppTypography.standard.copyWith(", n=1), C(HAC, "fontWeight: FontWeight.w600,", n=1), C(EXT, "static TextStyle get standard => bodyMediumStyle;"),
                   apple("bodyMediumStyle", 16)],
         "standard (bodyMedium 16) w600, textPrimary",
@@ -995,9 +991,8 @@ def prompt_cards():
         FINDING + "A solid capsule on iOS 26 too, where Conduit's is prominent glass.")
     row("Placement", [C(MCI, "padding: const EdgeInsets.only(bottom: Spacing.xs),", n=1, after="if (widget.attachedOverlay != null)")],
         "inside the composer column, 4 above the shell",
-        [S(IOS, "VStack(spacing: 8) {", n=1, after=".safeAreaInset(edge: .bottom, spacing: 0) {"), S(UAV, ".padding(.horizontal, 16)", n=2, after=banner)],
-        "8 above the composer, 16 side margins",
-        FINDING + "8 between the card and the composer, not 4.")
+        [S(IOS, "VStack(spacing: 8) {", n=1, after=".safeAreaInset(edge: .bottom, spacing: 0) {"), S(IOS, ".padding(.bottom, -4)", n=2), S(UAV, ".padding(.horizontal, 16)", n=2, after=banner)],
+        "4 above the composer (the stack's 8 less 4), 16 side margins")
     row("Banner title fallback", None, "—",
         [S(UAV, 'content.title.isEmpty ? String(localized: "Claude is not connected") : content.title'), xc("Claude is not connected", "Claude не подключён")],
         "“Claude is not connected” / «Claude не подключён»", "AK.AI's own: the server's Claude banner.")
@@ -1078,12 +1073,11 @@ def message_files():
                                     C(EIA, "blurRadius: 8,", n=1, after=wrap), C(EIA, "offset: const Offset(0, 2),", n=1, after=wrap)],
         "radius 12; cardShadow (black) at 10%, blur 8, y 2",
         [S(MAV, ".clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))", n=1), S(MAV, ".clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))", n=2),
-         S(MAV, ".shadow(color: Color.black.opacity(0.08), radius: 4, y: 2)", n=1), S(MAV, ".shadow(color: Color.black.opacity(0.08), radius: 4, y: 2)", n=2)],
-        "radius 12 continuous; black 8%, radius 4, y 2",
-        FINDING + "8% instead of 10%. Flutter blurRadius 8 → SwiftUI radius 4.")
+         S(MAV, ".shadow(color: Color.black.opacity(0.1), radius: 4, y: 2)", n=1), S(MAV, ".shadow(color: Color.black.opacity(0.1), radius: 4, y: 2)", n=2)],
+        "radius 12 continuous; black 10%, radius 4, y 2",
+        "Flutter blurRadius 8 → SwiftUI radius 4.")
     row("Image margin", C(EIA, "? const EdgeInsets.symmetric(vertical: Spacing.sm)", n=1, after=wrap), "8 above and below in assistant messages, none in user messages",
-        [S(MAV, ".padding(.vertical, 8)", n=1), S(MAV, ".padding(.vertical, 8)", n=2)], "8 above and below in both",
-        FINDING + "User images get the 8 margin too.")
+        [S(MAV, ".padding(.vertical, trailing ? 0 : 8)", n=1), S(MAV, ".padding(.vertical, trailing ? 0 : 8)", n=2)], "8 above and below in assistant messages, none in user messages")
     row("Context menu", None, "—",
         [S(MAV, 'Label("Open", systemImage: "eye")'), S(MAV, 'Label("Share or Save", systemImage: "square.and.arrow.up")'), S(MAV, 'Label("Copy Link", systemImage: "link")'),
          xc("Open", "Открыть"), xc("Share or Save", "Поделиться или сохранить"), xc("Copy Link", "Скопировать ссылку")],
@@ -1106,14 +1100,14 @@ def file_viewer():
         "no single file viewer: code and HTML previews open in a rounded page sheet 92% of the screen tall, images in a full-screen viewer",
         [S(FVH, "FileViewerDrawer(file: file, onClose: presenter.close)"), S(FVH, ".transition(.move(edge: .bottom))")],
         "one viewer for every file: a drawer from the bottom over the whole chat (iPhone and iPad)",
-        FINDING + "No 92% height: the drawer reaches the top of the chat.")
+        DEVIATION + "Andrei asked for one viewer that slides up to full screen and closes with a swipe down, so the drawer reaches the top of the chat instead of 92%.")
     row("Sheet radius", [C(TS, "static double cornerRadiusFor(BuildContext context) =>"), C(EXT, "static const double bottomSheet = 24.0;", n=1)],
         "AppBorderRadius.bottomSheet 24, top corners",
         S(FVH, "UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)"), "24 continuous, top corners")
     row("Dimming", [C(FSIV, "final dragProgress = (_dragOffset.abs() / 400).clamp(0.0, 1.0);"), C(FSIV, "alpha: 1 - dragProgress * 0.8,")],
         "image viewer: an opaque page (neutralTone10, white / black) fading to 20% over 400 pt of drag",
         [S(FVH, "min(1, max(0, offset) / 400)"), S(FVH, ".opacity(0.3 * (1 - progress))")], "black 30% under the drawer, fading out over 400 pt of drag",
-        FINDING + "Images open in the drawer over a 30% dim instead of on Conduit's opaque full-screen page.")
+        DEVIATION + "Images open in the same drawer as every other file (Andrei's one-viewer request), over a 30% dim instead of Conduit's opaque full-screen page.")
     row("Swipe to close", [C(FSIV, "static const _dismissDistance = 120.0;"), C(FSIV, "static const _dismissVelocity = 900.0;")],
         "image viewer: past 120 pt or faster than 900 pt/s",
         [S(FVH, "static let dismissDistance: CGFloat = 120"), S(FVH, "static let dismissVelocity: CGFloat = 900"),
@@ -1149,9 +1143,8 @@ def file_viewer():
         "Save and Share are AK.AI's.")
     row("Header button labels", None, "—",
         [S(FVV, 'ViewerIconButton(systemImage: "square.and.arrow.down", label: "Save to Files") {'), S(FVV, 'ViewerIconButton(systemImage: "square.and.arrow.up", label: "Share") {', n=1),
-         xc("Save", "Сохранить"), xc("Close", "Закрыть")],
-        "“Save to Files”, “Share” (iOS), “Save”, “Share” (Mac), “Close”: «Сохранить», «Закрыть»",
-        FINDING + "“Save to Files” and “Share” have no entry in Localizable.xcstrings, so they stay English in Russian.")
+         xc("Save to Files", "Сохранить в Файлы"), xc("Share", "Поделиться"), xc("Save", "Сохранить"), xc("Close", "Закрыть")],
+        "“Save to Files”, “Share” (iOS), “Save”, “Share” (Mac), “Close”: «Сохранить в Файлы», «Поделиться», «Сохранить», «Закрыть»")
     row("Download progress", [C(FAW, "minHeight: 4,"), C(FAW, "borderRadius: BorderRadius.circular(AppBorderRadius.xs),", n=1, after=upload_bar),
                               C(FAW, "alpha: 0.1,", n=1, after=upload_bar), C(FAW, "context.conduitTheme.buttonPrimary,", n=1, after=upload_bar)],
         "upload bar: 4 tall, radius 4, track textPrimary 10%, fill buttonPrimary",
@@ -1200,11 +1193,9 @@ def dictation():
         "“Stop Recording” / «Остановить запись»", [S(REC, '.help(Text("Stop dictation"))'), xc("Stop dictation", "Остановить диктовку")],
         "“Stop dictation” / «Остановить диктовку»", DEVIATION + "Named after dictation.")
     row("Start label", [C(MCI, ": AppLocalizations.of(context)!.startDictation;"), C(EN, '"startDictation": "Start Dictation",'), C(RU, '"startDictation": "Начать диктовку",')],
-        "“Start Dictation” / «Начать диктовку»", S(REC, 'return "Dictate"'), "“Dictate”",
-        FINDING + "“Dictate” has no entry in Localizable.xcstrings, so it stays English in Russian.")
+        "“Start Dictation” / «Начать диктовку»", [S(REC, 'return "Dictate"'), xc("Dictate", "Диктовать")], "“Dictate” / «Диктовать»")
     row("Tap haptic", C(MCI, "ConduitHaptics.selectionClick();", n=1, after=mic), "selection click",
-        [S(REC, "Haptics.shared.mediumTap()", n=1), S(REC, "Haptics.shared.mediumTap()", n=2)], "medium tap, on the mic and on the stop button",
-        FINDING + "Medium impact instead of a selection click.")
+        [S(REC, "Haptics.shared.selection()", n=1), S(REC, "Haptics.shared.selection()", n=2)], "selection click, on the mic and on the stop button")
     row("Waiting states", None, "—",
         [S(REC, "case .starting, .transcribing:"), S(REC, ".controlSize(.small)")], "a small spinner in the mic slot while dictation starts or the server transcribes",
         "AK.AI's own.")
@@ -1250,7 +1241,7 @@ def voice_mode():
         "«Подключение...», «Слушает», «Обрабатывает...», «Говорит»",
         [xc("Connecting…", "Подключение…"), xc("Listening…", "Слушаю…"), xc("Thinking…", "Думаю…"), xc("Speaking…", "Говорю…")],
         "«Подключение…», «Слушаю…», «Думаю…», «Говорю…»",
-        FINDING + "First person, as in the chat's «Думаю…», where Conduit's voice strings are third person.")
+        DEVIATION + "First person, as in the chat's «Думаю…», where Conduit's voice strings are third person.")
     row("Spoken text", [C(VCP, "constraints: const BoxConstraints(maxHeight: 220),"), C(VCP, "color: textColor.withValues(alpha: 0.82),"), C(VCP, "height: 1.45,")],
         "chatMessageStyle 17 at 82%, line height 1.45 (24.65), centred, scrolls past 220",
         [S(VOICE, ".lineSpacing(Metrics.type(17) * 0.16)"), S(VOICE, ".foregroundStyle(Palette.ink(0.82, 0.82))"), S(VOICE, ".lineLimit(7)"),
@@ -1281,9 +1272,8 @@ def voice_mode():
         "the same")
     row("Idle microphone", [C(VCP, "color: textColor.withValues(alpha: 0.1),"), C(VCP, "size: 48,", n=2, after=status), C(VCP, "color: textColor.withValues(alpha: 0.5),")],
         "120 circle textPrimary 10%, mic 48 at 50%",
-        [S(ORB, ".fill(Palette.ink(0.1, 0.1))"), S(ORB, ".font(.system(size: 48))", n=1, after=orb_idle), S(ORB, ".foregroundStyle(Palette.ink(0.5, 0.5))")],
-        "120 circle 10%, mic 48 at 50%",
-        FINDING + "The orb's 48 pt glyphs use a fixed font size, outside `Metrics.type` and the text scale.")
+        [S(ORB, ".fill(Palette.ink(0.1, 0.1))"), S(ORB, ".appFont(size: Metrics.type(48))", n=1, after=orb_idle), S(ORB, ".foregroundStyle(Palette.ink(0.5, 0.5))")],
+        "120 circle 10%, mic type(48) at 50%")
     row("Page padding", [C(VCP, "padding: const EdgeInsets.symmetric(horizontal: 24),"), C(VCP, "padding: const EdgeInsets.all(24),")], "24 at the sides, 24 around the buttons",
         [S(VOICE, ".padding(.horizontal, 24)"), S(VOICE, ".padding(24)")], "24, 24")
     row("Buttons", [C(VCP, "spacing: 20,"), C(VCP, "minSize: const Size(62, 62),"), C(VCP, "child: Icon(icon, color: Colors.white, size: 30),"),
@@ -1302,8 +1292,8 @@ def voice_mode():
     row("End button", [C(VCP, "icon: CupertinoIcons.phone_down_fill,"), C(VMO, "? Theme.of(context).colorScheme.error", n=1, after="color: destructive"),
                        C(RU, '"voiceCallEnd": "Завершить звонок",')],
         "phone.down.fill on the error red, «Завершить звонок»",
-        [S(VOICE, 'VoiceControl(systemImage: "xmark", label: String(localized: "End"), tint: .white, fill: Palette.danger, action: { onEnd() })'), xc("End", "Завершить")],
-        "xmark, white on `danger`, «Завершить»", FINDING + "An xmark instead of phone.down.fill.")
+        [S(VOICE, 'VoiceControl(systemImage: "phone.down.fill", label: String(localized: "End"), tint: .white, fill: Palette.danger, action: { onEnd() })'), xc("End", "Завершить")],
+        "phone.down.fill, white on `danger`, «Завершить»")
     row("Error banner", [C(VCP, "margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),"), C(VCP, "padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),"),
                          C(VCP, "borderRadius: BorderRadius.circular(12),", n=1, after="Widget _buildBanner(BuildContext context, String text) {"),
                          C(ATH, "tokens.statusError60.withValues(alpha: isDark ? 0.24 : 0.12),"), C(ATH, "onErrorContainer: tokens.neutralOnSurface,")],
@@ -1433,7 +1423,7 @@ def streaming_fade():
          S(SFD, "if #available(iOS 18.0, macOS 15.0, *) {", n=1, after="private struct StreamingFadeModifier: ViewModifier {"),
          S(SFD, "guard code.utf8.count <= 4096 else { return false }"), S(SFD, "if lines > 60 {")],
         "every word fades in over 0.32 s, drawn per glyph by a text renderer; iOS 18 and macOS 15 only; code over 4 KB or 60 lines appears without the fade",
-        FINDING + "Conduit turns its per-token fade off in the chat; AK.AI fades each word.")
+        DEVIATION + "Andrei asked for answers to fade in word by word; Conduit turns its per-token fade off in the chat.")
     row("Fade curve", [C(CMW, "duration: const Duration(milliseconds: 320),"), C(CMW, "curve: Curves.easeOutCubic,", n=1, after="_streamingTextFadeController = AnimationController(")],
         "the markdown widget's suffix fade (off in the chat): 320 ms easeOutCubic over the whole new suffix",
         [S(SRV, "static let fade = 0.32"), S(SRV, "return progress * progress * (3 - 2 * progress)")], "0.32 s smoothstep, word by word",

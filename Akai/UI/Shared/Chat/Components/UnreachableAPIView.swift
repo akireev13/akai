@@ -19,7 +19,7 @@ struct PromptCardSurface: ViewModifier {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(Palette.border, lineWidth: 1)
             }
-            .shadow(color: Color.black.opacity(0.06), radius: 6, x: 0, y: 3)
+            .shadow(color: Palette.dynamic(0x000000, 0xECECEC).opacity(0.06), radius: 6, x: 0, y: 3)
     }
 }
 

@@ -87,7 +87,7 @@ struct MessageAttachmentsView: View {
                         .contextMenu { menu(for: image) }
                     }
                 }
-                .padding(.vertical, 8)
+                .padding(.vertical, trailing ? 0 : 8)
             }
             .frame(maxWidth: 520, alignment: trailing ? .trailing : .leading)
         }
@@ -101,7 +101,7 @@ struct MessageAttachmentsView: View {
                     .resizable()
                     .scaledToFit()
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .shadow(color: Color.black.opacity(0.08), radius: 4, y: 2)
+                    .shadow(color: Color.black.opacity(0.1), radius: 4, y: 2)
                     .overlay {
                         if loadingID == image.id {
                             ProgressView()
@@ -115,7 +115,7 @@ struct MessageAttachmentsView: View {
                 placeholder(side: 245, failed: false)
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, trailing ? 0 : 8)
     }
 
     private func thumbnail(_ image: ChatAttachment, side: CGFloat) -> some View {
@@ -143,7 +143,7 @@ struct MessageAttachmentsView: View {
                     .controlSize(.small)
             }
         }
-        .shadow(color: Color.black.opacity(0.08), radius: 4, y: 2)
+        .shadow(color: Color.black.opacity(0.1), radius: 4, y: 2)
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 

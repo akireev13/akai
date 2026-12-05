@@ -26,23 +26,20 @@ struct Chat: View {
         withAnimation(.interpolatingSpring(stiffness: 600, damping: 44)) {
             showMenu.toggle()
         }
-        Haptics.shared.mediumTap()
     }
 
     func onConversationTap(_ conversation: Conversation) {
         Task {
             await conversationStore.selectConversation(conversation)
-            Haptics.shared.mediumTap()
         }
-        withAnimation {
+        withAnimation(.interpolatingSpring(stiffness: 600, damping: 44)) {
             showMenu = false
         }
     }
 
     func newConversation() {
         conversationStore.newConversation()
-        Haptics.shared.mediumTap()
-        withAnimation {
+        withAnimation(.interpolatingSpring(stiffness: 600, damping: 44)) {
             showMenu = false
         }
 #if os(iOS)

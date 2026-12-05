@@ -14,7 +14,7 @@ struct RecordingView: View {
     @Binding var text: String
 
     private func toggleRecord() {
-        Haptics.shared.mediumTap()
+        Haptics.shared.selection()
         switch speechRecognizer.state {
         case .idle:
             start()
@@ -87,7 +87,7 @@ struct DictationLeading<Content: View>: View {
         ZStack {
             if speechRecognizer.state == .recording {
                 DictationStopButton {
-                    Haptics.shared.mediumTap()
+                    Haptics.shared.selection()
                     speechRecognizer.stop()
                 }
                 .transition(.opacity.combined(with: .scale(scale: 0.94)))

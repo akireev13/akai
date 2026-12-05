@@ -190,8 +190,10 @@ struct ChatView: View {
 
                 if !appStore.isReachable {
                     UnreachableAPIView()
+                        .padding(.bottom, -4)
                 } else if let banner = accountStore.banner {
                     ClaudeBannerView(banner: banner)
+                        .padding(.bottom, -4)
                 }
 
                 composer

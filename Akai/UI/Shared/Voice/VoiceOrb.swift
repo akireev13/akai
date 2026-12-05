@@ -73,7 +73,7 @@ struct VoiceOrb: View {
             .overlay(Circle().strokeBorder(Palette.primary, lineWidth: 3))
             .overlay(
                 Image(systemName: "speaker.wave.2.fill")
-                    .font(.system(size: 48))
+                    .appFont(size: Metrics.type(48))
                     .foregroundStyle(Palette.primary)
             )
             .frame(width: 120, height: 120)
@@ -114,7 +114,7 @@ struct VoiceOrb: View {
             .fill(Palette.ink(0.1, 0.1))
             .overlay(
                 Image(systemName: muted ? "mic.slash.fill" : "mic.fill")
-                    .font(.system(size: 48))
+                    .appFont(size: Metrics.type(48))
                     .foregroundStyle(Palette.ink(0.5, 0.5))
             )
             .frame(width: 120, height: 120)

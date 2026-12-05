@@ -144,7 +144,7 @@ struct VoiceScreen: View {
                 .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
 
-            VoiceControl(systemImage: "xmark", label: String(localized: "End"), tint: .white, fill: Palette.danger, action: { onEnd() })
+            VoiceControl(systemImage: "phone.down.fill", label: String(localized: "End"), tint: .white, fill: Palette.danger, action: { onEnd() })
                 .keyboardShortcut(.cancelAction)
         }
     }

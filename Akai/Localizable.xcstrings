@@ -133,6 +133,16 @@
         }
       }
     },
+    "AK.AI": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AK.AI"
+          }
+        }
+      }
+    },
     "AK.AI account": {
       "localizations": {
         "ru": {
@@ -999,6 +1009,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Устройства"
+          }
+        }
+      }
+    },
+    "Dictate": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Диктовать"
           }
         }
       }
@@ -2193,6 +2213,16 @@
         }
       }
     },
+    "Save to Files": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить в Файлы"
+          }
+        }
+      }
+    },
     "Scan QR code": {
       "localizations": {
         "ru": {
@@ -2289,6 +2319,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Настройки"
+          }
+        }
+      }
+    },
+    "Share": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поделиться"
           }
         }
       }
