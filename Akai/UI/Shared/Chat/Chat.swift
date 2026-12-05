@@ -23,25 +23,19 @@ struct Chat: View {
     }
 
     func toggleMenu() {
-        withAnimation(SidebarMotion.spring) {
-            showMenu.toggle()
-        }
+        showMenu.toggle()
     }
 
     func onConversationTap(_ conversation: Conversation) {
         Task {
             await conversationStore.selectConversation(conversation)
         }
-        withAnimation(SidebarMotion.spring) {
-            showMenu = false
-        }
+        showMenu = false
     }
 
     func newConversation() {
         conversationStore.newConversation()
-        withAnimation(SidebarMotion.spring) {
-            showMenu = false
-        }
+        showMenu = false
 #if os(iOS)
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 #endif
@@ -74,6 +68,7 @@ struct Chat: View {
                     onNewConversationTap: newConversation
                 )
             }
+            .ignoresSafeArea()
 #endif
         }
     }

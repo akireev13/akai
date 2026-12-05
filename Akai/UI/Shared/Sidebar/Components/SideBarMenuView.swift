@@ -6,21 +6,28 @@
 //  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
-import SwiftUI
 #if os(iOS)
+import SwiftUI
 import UIKit
-#endif
 
 enum SidebarMotion {
     static let stiffness: CGFloat = 600
+    static let damping: CGFloat = 44
     static let flickVelocity: CGFloat = 300
 
-    static var spring: Animation {
-        spring(velocity: 0)
-    }
+#if DEBUG
+    static let slowMotion = max(1, CGFloat(UserDefaults.standard.double(forKey: "AkaiSlowMotion")))
+#else
+    static let slowMotion: CGFloat = 1
+#endif
 
-    static func spring(velocity: CGFloat) -> Animation {
-        .interpolatingSpring(mass: 1, stiffness: stiffness, damping: 44, initialVelocity: velocity)
+    static func spring(velocity: CGFloat) -> UISpringTimingParameters {
+        UISpringTimingParameters(
+            mass: 1,
+            stiffness: stiffness / (slowMotion * slowMotion),
+            damping: damping / slowMotion,
+            initialVelocity: CGVector(dx: velocity / slowMotion, dy: 0)
+        )
     }
 
     static func settlesOpen(at position: CGFloat, width: CGFloat, velocity: CGFloat) -> Bool {
@@ -37,12 +44,11 @@ enum SidebarMotion {
     }
 }
 
-struct SideBarStack<SidebarContent: View, Content: View>: View {
+struct SideBarStack<SidebarContent: View, Content: View>: UIViewControllerRepresentable {
     let sidebarContent: SidebarContent
     let mainContent: Content
     let fraction: CGFloat
     @Binding var showSidebar: Bool
-    @State private var drag: CGFloat = 0
 
     init(fraction: CGFloat = 0.84, showSidebar: Binding<Bool>, @ViewBuilder sidebar: () -> SidebarContent, @ViewBuilder content: () -> Content) {
         self.mainContent = content()
@@ -51,197 +57,248 @@ struct SideBarStack<SidebarContent: View, Content: View>: View {
         self._showSidebar = showSidebar
     }
 
-    var body: some View {
-        GeometryReader { proxy in
-            let width = (proxy.size.width * fraction).rounded()
-
-            SideBarLayout(
-                position: position(width: width),
-                width: width,
-                sidebar: sidebarContent,
-                main: mainContent,
-                onDimTap: close
-            )
-            .sidebarDrag(
-                isOpen: showSidebar,
-                onChanged: { translation in
-                    drag = translation
-                },
-                onEnded: { translation, velocity in
-                    settle(translation: translation, velocity: velocity, width: width)
-                }
-            )
-        }
-        .onChange(of: showSidebar) {
-            Haptics.shared.lightTap()
-        }
-    }
-
-    private func position(width: CGFloat) -> CGFloat {
-        min(max((showSidebar ? width : 0) + drag, 0), width)
-    }
-
-    private func settle(translation: CGFloat, velocity: CGFloat, width: CGFloat) {
-        let current = min(max((showSidebar ? width : 0) + translation, 0), width)
-        let open = SidebarMotion.settlesOpen(at: current, width: width, velocity: velocity)
-        let target = open ? width : 0
-        withAnimation(SidebarMotion.spring(velocity: SidebarMotion.relativeVelocity(velocity, from: current, to: target))) {
+    func makeUIViewController(context: Context) -> SideBarController {
+        let controller = SideBarController(
+            fraction: fraction,
+            sidebar: pane(sidebarContent, context.environment),
+            main: pane(mainContent, context.environment),
+            open: showSidebar
+        )
+        controller.onSettle = { open in
             showSidebar = open
-            drag = 0
         }
+        return controller
     }
 
-    private func close() {
-        withAnimation(SidebarMotion.spring) {
-            showSidebar = false
-            drag = 0
+    func updateUIViewController(_ controller: SideBarController, context: Context) {
+        controller.sidebarHost.rootView = pane(sidebarContent, context.environment)
+        controller.mainHost.rootView = pane(mainContent, context.environment)
+        controller.onSettle = { open in
+            showSidebar = open
         }
+        controller.show(showSidebar)
+    }
+
+    private func pane(_ content: some View, _ environment: EnvironmentValues) -> AnyView {
+        AnyView(
+            content
+                .environment(\.textScale, environment.textScale)
+                .environment(\.windowWidth, environment.windowWidth)
+                .font(environment.font)
+        )
     }
 }
 
-private struct SideBarLayout<SidebarContent: View, Content: View>: View, Animatable {
-    var position: CGFloat
-    let width: CGFloat
-    let sidebar: SidebarContent
-    let main: Content
-    let onDimTap: () -> Void
+final class SideBarController: UIViewController, UIGestureRecognizerDelegate {
+    let sidebarHost: UIHostingController<AnyView>
+    let mainHost: UIHostingController<AnyView>
+    var onSettle: (Bool) -> Void = { _ in }
 
-    var animatableData: CGFloat {
-        get { position }
-        set { position = newValue }
+    private let fraction: CGFloat
+    private let chat = UIView()
+    private let dim = UIView()
+    private let edge = UIView()
+    private var isOpen: Bool
+    private var position: CGFloat = 0
+    private var animator: UIViewPropertyAnimator?
+    private var dragging = false
+    private var dragStart: CGFloat = 0
+    private var dragOrigin: CGFloat = 0
+
+    init(fraction: CGFloat, sidebar: AnyView, main: AnyView, open: Bool) {
+        self.fraction = fraction
+        self.isOpen = open
+        sidebarHost = UIHostingController(rootView: sidebar)
+        mainHost = UIHostingController(rootView: main)
+        super.init(nibName: nil, bundle: nil)
     }
 
-    var body: some View {
-        let offset = min(max(position, 0), width)
-        let progress = width > 0 ? offset / width : 0
-        let radius = 36 * progress
+    required init?(coder: NSCoder) {
+        return nil
+    }
 
-        ZStack(alignment: .leading) {
-            sidebar
-                .frame(width: width)
-                .offset(x: offset - width)
+    private var width: CGFloat {
+        (view.bounds.width * fraction).rounded()
+    }
 
-            main
-                .overlay {
-                    if progress > 0 {
-                        Palette.dynamic(0xD6D6D6, 0x262626)
-                            .opacity(0.5 * progress)
-                            .ignoresSafeArea()
-                            .contentShape(Rectangle())
-                            .onTapGesture(perform: onDimTap)
-                    }
-                }
-                .mask {
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .ignoresSafeArea()
-                }
-                .overlay {
-                    if progress > 0 {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .stroke(Palette.text.opacity(0.12 * progress), lineWidth: 1)
-                            .ignoresSafeArea()
-                            .allowsHitTesting(false)
-                    }
-                }
-                .offset(x: offset)
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(Palette.sidebar)
+
+        addChild(sidebarHost)
+        view.addSubview(sidebarHost.view)
+        sidebarHost.didMove(toParent: self)
+
+        chat.clipsToBounds = true
+        chat.layer.cornerCurve = .continuous
+        view.addSubview(chat)
+
+        addChild(mainHost)
+        mainHost.view.frame = chat.bounds
+        mainHost.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        chat.addSubview(mainHost.view)
+        mainHost.didMove(toParent: self)
+
+        dim.backgroundColor = UIColor(Palette.dynamic(0xD6D6D6, 0x262626))
+        dim.frame = chat.bounds
+        dim.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        dim.isUserInteractionEnabled = isOpen
+        dim.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(dimTapped)))
+        chat.addSubview(dim)
+
+        edge.frame = chat.bounds
+        edge.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        edge.isUserInteractionEnabled = false
+        edge.layer.borderWidth = 1
+        edge.layer.cornerCurve = .continuous
+        chat.addSubview(edge)
+        updateEdgeColor()
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: SideBarController, _: UITraitCollection) in
+            controller.updateEdgeColor()
         }
-    }
-}
 
-private extension View {
-    @ViewBuilder
-    func sidebarDrag(isOpen: Bool, onChanged: @escaping (CGFloat) -> Void, onEnded: @escaping (CGFloat, CGFloat) -> Void) -> some View {
-#if os(iOS)
-        if #available(iOS 18, *) {
-            gesture(SidebarPan(isOpen: isOpen, onChanged: onChanged, onEnded: onEnded))
-        } else {
-            modifier(SidebarDragFallback(isOpen: isOpen, onChanged: onChanged, onEnded: onEnded))
-        }
-#else
-        self
-#endif
-    }
-}
-
-#if os(iOS)
-@available(iOS 18, *)
-private struct SidebarPan: UIGestureRecognizerRepresentable {
-    var isOpen: Bool
-    var onChanged: (CGFloat) -> Void
-    var onEnded: (CGFloat, CGFloat) -> Void
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> SidebarPanDelegate {
-        SidebarPanDelegate()
-    }
-
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let pan = UIPanGestureRecognizer()
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(panned(_:)))
         pan.maximumNumberOfTouches = 1
-        pan.delegate = context.coordinator
-        context.coordinator.isOpen = isOpen
-        return pan
+        pan.delegate = self
+        view.addGestureRecognizer(pan)
     }
 
-    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
-        context.coordinator.isOpen = isOpen
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let bounds = view.bounds
+        let width = width
+        sidebarHost.view.bounds = CGRect(x: 0, y: 0, width: width, height: bounds.height)
+        sidebarHost.view.center = CGPoint(x: width / 2, y: bounds.midY)
+        chat.bounds = CGRect(origin: .zero, size: bounds.size)
+        chat.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        guard animator == nil, !dragging else { return }
+        position = isOpen ? width : 0
+        apply(position)
+        sidebarHost.view.isHidden = !isOpen
     }
 
-    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
-        let delegate = context.coordinator
-        let translation = recognizer.translation(in: nil).x
-        switch recognizer.state {
+    func show(_ open: Bool) {
+        guard open != isOpen, !dragging else { return }
+        settle(open: open, velocity: 0, notify: false)
+    }
+
+    private func updateEdgeColor() {
+        edge.layer.borderColor = UIColor(Palette.text).withAlphaComponent(0.12).resolvedColor(with: traitCollection).cgColor
+    }
+
+    private func apply(_ position: CGFloat) {
+        let width = width
+        let progress = width > 0 ? min(max(position / width, 0), 1) : 0
+        let radius = 36 * progress
+        chat.transform = CGAffineTransform(translationX: position, y: 0)
+        chat.layer.cornerRadius = radius
+        edge.layer.cornerRadius = radius
+        dim.alpha = 0.5 * progress
+        edge.alpha = progress
+    }
+
+    private func stopAnimation() {
+        guard let animator else { return }
+        let current = chat.layer.presentation()?.affineTransform().tx ?? position
+        animator.stopAnimation(true)
+        self.animator = nil
+        position = current
+        apply(current)
+    }
+
+    private func settle(open: Bool, velocity: CGFloat, notify: Bool) {
+        stopAnimation()
+        let changed = open != isOpen
+        isOpen = open
+        dim.isUserInteractionEnabled = open
+        if changed {
+            Haptics.shared.lightTap()
+            if notify {
+                onSettle(open)
+            }
+        }
+        let width = width
+        guard width > 0 else { return }
+        let target = open ? width : 0
+        sidebarHost.view.isHidden = false
+        guard abs(target - position) >= 0.5 else {
+            position = target
+            apply(target)
+            sidebarHost.view.isHidden = !open
+            return
+        }
+        let animator = UIViewPropertyAnimator(duration: 0, timingParameters: SidebarMotion.spring(velocity: SidebarMotion.relativeVelocity(velocity, from: position, to: target)))
+        animator.addAnimations { [weak self] in
+            self?.apply(target)
+        }
+        animator.addCompletion { [weak self, weak animator] _ in
+            guard let self, let animator, self.animator === animator else { return }
+            self.animator = nil
+            self.sidebarHost.view.isHidden = !self.isOpen
+        }
+        self.animator = animator
+        position = target
+        animator.startAnimation()
+    }
+
+    @objc private func dimTapped() {
+        settle(open: false, velocity: 0, notify: true)
+    }
+
+    @objc private func panned(_ pan: UIPanGestureRecognizer) {
+        let translation = pan.translation(in: view).x
+        switch pan.state {
         case .began:
-            delegate.origin = translation
-            delegate.cancelScrolling(of: recognizer)
-            onChanged(0)
+            stopAnimation()
+            dragging = true
+            dragStart = position
+            dragOrigin = translation
+            sidebarHost.view.isHidden = false
+            cancelScrolling(at: pan.location(in: view))
         case .changed:
-            onChanged(translation - delegate.origin)
-        case .ended:
-            onEnded(translation - delegate.origin, recognizer.velocity(in: nil).x)
-        case .cancelled, .failed:
-            onEnded(translation - delegate.origin, 0)
+            position = min(max(dragStart + translation - dragOrigin, 0), width)
+            apply(position)
+        case .ended, .cancelled, .failed:
+            guard dragging else { return }
+            dragging = false
+            let velocity = pan.state == .ended ? pan.velocity(in: view).x : 0
+            settle(open: SidebarMotion.settlesOpen(at: position, width: width, velocity: velocity), velocity: velocity, notify: true)
         default:
             break
         }
     }
-}
-
-private final class SidebarPanDelegate: NSObject, UIGestureRecognizerDelegate {
-    var isOpen = false
-    var origin: CGFloat = 0
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard let pan = gestureRecognizer as? UIPanGestureRecognizer, let window = pan.view?.window else { return false }
-        var movement = pan.translation(in: nil)
+        guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
+        var movement = pan.translation(in: view)
         if movement == .zero {
-            movement = pan.velocity(in: nil)
+            movement = pan.velocity(in: view)
         }
         guard abs(movement.x) > abs(movement.y) * 1.2 else { return false }
         guard isOpen ? movement.x < 0 : movement.x > 0 else { return false }
 
-        let start = CGPoint(x: pan.location(in: nil).x - movement.x, y: pan.location(in: nil).y - movement.y)
-        var view = window.hitTest(start, with: nil)
-        while let current = view, current !== window {
+        let location = pan.location(in: view)
+        var hit = view.hitTest(CGPoint(x: location.x - movement.x, y: location.y - movement.y), with: nil)
+        while let current = hit, current !== view {
             if current is UITextView || current is UITextField {
                 return false
             }
             if let scroll = current as? UIScrollView, scroll.canScrollHorizontally(followingFinger: movement.x) {
                 return false
             }
-            view = current.superview
+            hit = current.superview
         }
         return true
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard let scroll = otherGestureRecognizer.view as? UIScrollView else { return false }
+        guard gestureRecognizer is UIPanGestureRecognizer, let scroll = otherGestureRecognizer.view as? UIScrollView else { return false }
         return otherGestureRecognizer === scroll.panGestureRecognizer
     }
 
-    func cancelScrolling(of pan: UIPanGestureRecognizer) {
-        guard let window = pan.view?.window else { return }
-        var view = window.hitTest(pan.location(in: nil), with: nil)
-        while let current = view, current !== window {
+    private func cancelScrolling(at location: CGPoint) {
+        var hit = view.hitTest(location, with: nil)
+        while let current = hit, current !== view {
             if let scroll = current as? UIScrollView {
                 let scrollPan = scroll.panGestureRecognizer
                 if scrollPan.state == .began || scrollPan.state == .changed {
@@ -249,7 +306,7 @@ private final class SidebarPanDelegate: NSObject, UIGestureRecognizerDelegate {
                     scrollPan.isEnabled = true
                 }
             }
-            view = current.superview
+            hit = current.superview
         }
     }
 }
@@ -261,57 +318,6 @@ private extension UIScrollView {
         let maxX = contentSize.width + inset.right - bounds.width
         guard maxX > minX + 1 else { return false }
         return dx > 0 ? contentOffset.x > minX + 0.5 : contentOffset.x < maxX - 0.5
-    }
-}
-
-private struct SidebarDragFallback: ViewModifier {
-    let isOpen: Bool
-    let onChanged: (CGFloat) -> Void
-    let onEnded: (CGFloat, CGFloat) -> Void
-
-    private enum Phase {
-        case idle, tracking, ignored
-    }
-
-    @State private var phase = Phase.idle
-    @State private var origin: CGFloat = 0
-    @State private var last: CGFloat = 0
-    @GestureState private var active = false
-
-    func body(content: Content) -> some View {
-        content
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 12, coordinateSpace: .global)
-                    .updating($active) { _, state, _ in
-                        state = true
-                    }
-                    .onChanged { value in
-                        let movement = value.translation
-                        if phase == .idle {
-                            let horizontal = abs(movement.width) > abs(movement.height) * 1.2
-                            let toward = isOpen ? movement.width < 0 : movement.width > 0
-                            phase = horizontal && toward ? .tracking : .ignored
-                            origin = movement.width
-                        }
-                        if phase == .tracking {
-                            last = movement.width - origin
-                            onChanged(last)
-                        }
-                    }
-                    .onEnded { value in
-                        if phase == .tracking {
-                            onEnded(value.translation.width - origin, value.velocity.width)
-                        }
-                        phase = .idle
-                    }
-            )
-            .onChange(of: active) { _, isActive in
-                guard !isActive, phase != .idle else { return }
-                if phase == .tracking {
-                    onEnded(last, 0)
-                }
-                phase = .idle
-            }
     }
 }
 #endif
