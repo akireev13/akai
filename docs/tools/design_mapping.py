@@ -671,7 +671,7 @@ def markdown():
         DEVIATION + "Follows Claude's answer text, converted to SF by x-height (docs/claude-reference.md). A heading keeps more room above it than a paragraph and less below.")
     row("Paragraph spacing", C(MDS, "paragraphSpacing: Spacing.md,"), "16",
         [S(MDK, "static let block: CGFloat = 1.16"), S(MDK, ".markdownMargin(top: 0, bottom: block)", n=1, after=".paragraph { configuration in"),
-         S(CMV, "VStack(alignment: .leading, spacing: MarkdownColours.blockSpacing(textScale)) {")],
+         S(CMV, ".padding(.top, block.id == textBlocks.first?.id ? 0 : MarkdownColours.blockSpacing(textScale) - 12)")],
         "1.16 em (20 at 17); the same gap between Markdown parts and question cards",
         DEVIATION + "Follows Claude's answer text, converted to SF by x-height (docs/claude-reference.md).")
     row("List item spacing", C(MDS, "listItemSpacing: Spacing.xs + Spacing.xxs,"), "6",
