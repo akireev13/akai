@@ -16,6 +16,7 @@ struct InputFieldsView: View {
     var accountStore: AccountStore
     @Binding var editMessage: ChatMessage?
     @State var isRecording = false
+    @StateObject private var speechRecognizer = SpeechRecognizer()
 
     @State private var fileDropActive: Bool = false
     @State private var fileSelectingActive: Bool = false
@@ -55,7 +56,9 @@ struct InputFieldsView: View {
             accountStore: accountStore,
             canSend: canSend,
             onSend: { sendMessage() },
+            onVoice: VoiceMode.enabled ? { withAnimation { AppStore.shared.appState = .voice } } : nil,
             expandable: !message.isEmpty,
+            showsMic: message.isEmpty && !isRecording,
             field: {
                 TextField("", text: $message.animation(.easeOut(duration: 0.2)), prompt: ComposerPrompt.text, axis: .vertical)
                     .focused($isFocusedInput)
@@ -78,28 +81,26 @@ struct InputFieldsView: View {
 #endif
             },
             attach: {
-                Button(action: { fileSelectingActive.toggle() }) {
-                    ComposerIcon(systemImage: "plus", color: Palette.text.opacity(0.7))
-                }
-                .buttonStyle(.plain)
-                .help(Text("Attach Files"))
-                .fileImporter(isPresented: $fileSelectingActive,
-                              allowedContentTypes: [.item],
-                              allowsMultipleSelection: true,
-                              onCompletion: { result in
-                    if case .success(let urls) = result {
-                        for url in urls {
-                            conversationStore.addAttachment(fileURL: url)
-                        }
+                DictationLeading(speechRecognizer: speechRecognizer, isRecording: $isRecording.animation()) {
+                    Button(action: { fileSelectingActive.toggle() }) {
+                        ComposerIcon(systemImage: "plus", color: Palette.text.opacity(0.7))
                     }
-                })
+                    .buttonStyle(.plain)
+                    .help(Text("Attach Files"))
+                    .fileImporter(isPresented: $fileSelectingActive,
+                                  allowedContentTypes: [.item],
+                                  allowsMultipleSelection: true,
+                                  onCompletion: { result in
+                        if case .success(let urls) = result {
+                            for url in urls {
+                                conversationStore.addAttachment(fileURL: url)
+                            }
+                        }
+                    })
+                }
             },
             mic: {
-                RecordingView(isRecording: $isRecording.animation()) { transcription in
-                    withAnimation(.easeIn(duration: 0.3)) {
-                        self.message = transcription
-                    }
-                }
+                RecordingView(speechRecognizer: speechRecognizer, text: $message)
             }
         )
         .overlay {

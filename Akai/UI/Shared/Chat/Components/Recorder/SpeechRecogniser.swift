@@ -19,9 +19,9 @@ final class SpeechRecognizer: ObservableObject {
     }
 
     @Published private(set) var state: State = .idle
-    @Published private(set) var transcript = ""
+    private(set) var transcript = ""
     @Published private(set) var notice: String?
-    @Published private(set) var level: Float = 0
+    private(set) var level: Float = 0
 
     private var io: SpeechAudioIO?
     private var engine: DictationEngine?
@@ -35,7 +35,7 @@ final class SpeechRecognizer: ObservableObject {
     }
 
     var usesServer: Bool {
-        engine?.kind == .serverBatch
+        engine.map { $0.kind == .serverBatch } ?? false
     }
 
     func start(onUpdate: @escaping (String) -> Void) async -> Bool {
@@ -121,7 +121,7 @@ final class SpeechRecognizer: ObservableObject {
                 if !text.isEmpty {
                     self.transcript = text
                     self.onUpdate?(text)
-                } else if engine.kind == .serverBatch {
+                } else if engine.kind != .appleSpeech {
                     self.show(DictationError.nothingRecognised)
                 }
             } catch is CancellationError {

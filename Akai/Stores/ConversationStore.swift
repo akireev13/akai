@@ -268,7 +268,7 @@ final class ConversationStore {
     }
 
     @discardableResult
-    func send(text: String, editing: ChatMessage? = nil) -> Bool {
+    func send(text: String, editing: ChatMessage? = nil, voice: Bool = false) -> Bool {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let ready = draft.compactMap(\.file)
         guard !isRunning, !draftIsUploading else { return false }
@@ -280,7 +280,7 @@ final class ConversationStore {
         if let editing, let index = messages.firstIndex(where: { $0.id == editing.id }) {
             branch(at: index, text: prompt, attachments: attachments)
         } else {
-            start(text: prompt, attachments: attachments, history: nil, sessionID: selectedConversation?.id)
+            start(text: prompt, attachments: attachments, history: nil, sessionID: selectedConversation?.id, voice: voice)
         }
         return true
     }
@@ -352,7 +352,7 @@ final class ConversationStore {
         return try await client.forkSession(sessionID, beforeMessageID: messageID)
     }
 
-    private func start(text: String, attachments: [ChatAttachment], history: [[String: String]]?, sessionID: String?) {
+    private func start(text: String, attachments: [ChatAttachment], history: [[String: String]]?, sessionID: String?, voice: Bool = false) {
         guard let client else { return }
         let user = ChatMessage(id: "local-\(UUID().uuidString)", role: "user", content: text, attachments: attachments)
         let assistant = ChatMessage(id: "local-\(UUID().uuidString)", role: "assistant", content: "", done: false)
@@ -366,7 +366,7 @@ final class ConversationStore {
         runTask?.cancel()
         runTask = Task {
             do {
-                let started = try await client.startRun(input: text, sessionID: sessionID, attachments: attachments.compactMap(\.path), model: level, history: history)
+                let started = try await client.startRun(input: text, sessionID: sessionID, attachments: attachments.compactMap(\.path), model: level, history: history, voice: voice)
                 let session = started.sessionID ?? sessionID
                 activeRun = ActiveRun(runID: started.runID, assistantID: assistant.id, sessionID: session)
                 if let index = messages.firstIndex(where: { $0.id == assistant.id }) {

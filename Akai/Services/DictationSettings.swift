@@ -32,6 +32,7 @@ enum DictationLanguage: String, CaseIterable, Identifiable {
 }
 
 enum DictationRecognition: String, CaseIterable, Identifiable {
+    case automatic
     case device
     case server
 
@@ -42,7 +43,7 @@ enum DictationRecognition: String, CaseIterable, Identifiable {
     }
 
     static var current: DictationRecognition {
-        UserDefaults.standard.string(forKey: storageKey).flatMap(DictationRecognition.init(rawValue:)) ?? .device
+        UserDefaults.standard.string(forKey: storageKey).flatMap(DictationRecognition.init(rawValue:)) ?? .automatic
     }
 }
 

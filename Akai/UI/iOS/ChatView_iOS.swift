@@ -126,6 +126,7 @@ struct ChatView: View {
             onSend: onMessageSubmit,
             onVoice: voiceAction,
             expandable: !message.isEmpty,
+            showsMic: message.isEmpty && !isRecording,
             field: {
                 TextField("", text: $message, prompt: ComposerPrompt.text, axis: .vertical)
                     .focused($isFocusedInput)
@@ -134,11 +135,13 @@ struct ChatView: View {
                     .foregroundStyle(Palette.text.opacity(isFocusedInput ? 1 : 0.88))
                     .tint(Palette.accent)
             },
-            attach: { attachMenu },
-            mic: {
-                RecordingView(speechRecognizer: speechRecognizer, isRecording: $isRecording.animation()) { transcription in
-                    self.message = transcription
+            attach: {
+                DictationLeading(speechRecognizer: speechRecognizer, isRecording: $isRecording.animation()) {
+                    attachMenu
                 }
+            },
+            mic: {
+                RecordingView(speechRecognizer: speechRecognizer, text: $message)
             }
         )
         .contentShape(Rectangle())

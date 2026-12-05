@@ -35,6 +35,10 @@ final class SpeechAudioIO: @unchecked Sendable {
     private var attached = false
     private(set) var isRunning = false
 
+    var isEngineRunning: Bool {
+        engine.isRunning
+    }
+
     init(voiceProcessing: Bool, playback: Bool) {
         self.voiceProcessing = voiceProcessing
         self.playback = playback

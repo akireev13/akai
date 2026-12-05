@@ -5,6 +5,7 @@ import Speech
 enum DictationEngineKind {
     case appleSpeech
     case serverBatch
+    case serverStreaming
 }
 
 enum DictationError: LocalizedError {
@@ -42,82 +43,162 @@ extension DictationEngine {
     func noteSpeech() {}
 }
 
-final class FallbackDictation: DictationEngine, @unchecked Sendable {
-    let primary: DictationEngine
-    let fallback: DictationEngine
+final class ChainDictation: DictationEngine, @unchecked Sendable {
+    typealias Maker = () -> DictationEngine?
+
     var onPartial: ((String) -> Void)?
     var onEnded: ((Result<String, Error>) -> Void)?
 
     private let lock = SpeechLock()
+    private var makers: [Maker]
+    private var current: DictationEngine
+    private var recording = Data()
     private var heardSpeech = false
-    private var primaryFailed = false
+    private var cancelled = false
 
-    init(primary: DictationEngine, fallback: DictationEngine) {
-        self.primary = primary
-        self.fallback = fallback
+    init?(_ makers: [Maker]) {
+        var remaining = makers
+        while !remaining.isEmpty {
+            if let engine = remaining.removeFirst()() {
+                current = engine
+                self.makers = remaining
+                return
+            }
+        }
+        return nil
     }
 
     var kind: DictationEngineKind {
-        primary.kind
+        lock.run { current.kind }
     }
 
     func start() throws {
-        primary.onPartial = { [weak self] text in
-            self?.onPartial?(text)
+        let engine = lock.run { current }
+        wire(engine)
+        do {
+            try engine.start()
+        } catch {
+            guard advance(replay: false) else { throw error }
         }
-        primary.onEnded = { [weak self] result in
-            guard let self else { return }
+    }
+
+    private func wire(_ engine: DictationEngine) {
+        engine.onPartial = { [weak self, weak engine] text in
+            guard let self, let engine, self.lock.run({ self.current === engine }) else { return }
+            self.onPartial?(text)
+        }
+        engine.onEnded = { [weak self, weak engine] result in
+            guard let self, let engine, self.lock.run({ self.current === engine }) else { return }
             switch result {
             case .success:
                 self.onEnded?(result)
-            case .failure:
-                self.lock.run {
-                    self.primaryFailed = true
+            case .failure(let error):
+                if error is CancellationError {
+                    return
+                }
+                if !self.advance(replay: true) {
+                    self.onEnded?(result)
                 }
             }
         }
-        try fallback.start()
-        try primary.start()
+    }
+
+    @discardableResult
+    private func advance(replay: Bool) -> Bool {
+        while true {
+            let maker: Maker? = lock.run {
+                guard !cancelled, !makers.isEmpty else { return nil }
+                return makers.removeFirst()
+            }
+            guard let maker else { return false }
+            guard let engine = maker() else { continue }
+            wire(engine)
+            do {
+                try engine.start()
+            } catch {
+                continue
+            }
+            let old: DictationEngine = lock.run {
+                let old = current
+                current = engine
+                if replay {
+                    for buffer in Self.buffers(from: recording) {
+                        engine.append(buffer)
+                    }
+                }
+                return old
+            }
+            old.cancel()
+            return true
+        }
+    }
+
+    private static func buffers(from data: Data) -> [AVAudioPCMBuffer] {
+        var result: [AVAudioPCMBuffer] = []
+        let frameBytes = 3200
+        var offset = data.startIndex
+        while offset < data.endIndex {
+            let end = min(offset + frameBytes, data.endIndex)
+            let frames = (end - offset) / 2
+            guard frames > 0, let buffer = AVAudioPCMBuffer(pcmFormat: SpeechAudioIO.captureFormat, frameCapacity: AVAudioFrameCount(frames)), let target = buffer.int16ChannelData else { break }
+            data[offset..<offset + frames * 2].withUnsafeBytes { raw in
+                if let base = raw.baseAddress {
+                    memcpy(target[0], base, frames * 2)
+                }
+            }
+            buffer.frameLength = AVAudioFrameCount(frames)
+            result.append(buffer)
+            offset = end
+        }
+        return result
     }
 
     func append(_ buffer: AVAudioPCMBuffer) {
-        primary.append(buffer)
-        fallback.append(buffer)
+        let chunk = SpeechAudioIO.data(of: buffer)
+        let engine: DictationEngine = lock.run {
+            if recording.count + chunk.count <= ServerBatchDictation.longest {
+                recording.append(chunk)
+            }
+            return current
+        }
+        engine.append(buffer)
     }
 
     func noteSpeech() {
         lock.run {
             heardSpeech = true
         }
+        lock.run { current }.noteSpeech()
     }
 
     func finish() async throws -> String {
-        let (failed, heard) = lock.run { (primaryFailed, heardSpeech) }
-        if !failed {
+        while true {
+            let engine = lock.run { current }
             do {
-                let text = try await primary.finish()
-                if !text.isEmpty || !heard {
-                    fallback.cancel()
+                let text = try await engine.finish()
+                let heard = lock.run { heardSpeech }
+                if !text.isEmpty || !heard || Task.isCancelled {
                     return text
                 }
             } catch is CancellationError {
-                fallback.cancel()
                 throw CancellationError()
             } catch {
-                if !heard {
-                    fallback.cancel()
-                    throw error
+                if Task.isCancelled {
+                    throw CancellationError()
                 }
+                guard advance(replay: true) else { throw error }
+                continue
             }
-        } else {
-            primary.cancel()
+            guard advance(replay: true) else { return "" }
         }
-        return try await fallback.finish()
     }
 
     func cancel() {
-        primary.cancel()
-        fallback.cancel()
+        let engine: DictationEngine = lock.run {
+            cancelled = true
+            return current
+        }
+        engine.cancel()
     }
 }
 
@@ -174,33 +255,60 @@ enum DictationEngines {
         AccountStore.shared.client != nil && SpeechCapabilities.shared.flag("hub_transcribe") != false
     }
 
+    static var streamingAvailable: Bool {
+        AccountStore.shared.client != nil && DictationRecognition.current != .device && SpeechCapabilities.shared.flag("hub_transcribe_stream") == true
+    }
+
     static func prepare() async throws -> Bool {
         guard await DictationPermissions.microphone() else {
             throw DictationError.microphoneDenied
         }
-        let client = AccountStore.shared.client
-        await SpeechCapabilities.shared.refresh(client)
-        if DictationRecognition.current == .server, serverAvailable {
-            return false
+        await SpeechCapabilities.shared.refresh(AccountStore.shared.client)
+        switch DictationRecognition.current {
+        case .device:
+            return await DictationPermissions.speech()
+        case .automatic, .server:
+            if streamingAvailable || (DictationRecognition.current == .server && serverAvailable) {
+                return SFSpeechRecognizer.authorizationStatus() == .authorized
+            }
+            return await DictationPermissions.speech()
         }
-        return await DictationPermissions.speech()
     }
 
-    static func make(speechAuthorized: Bool) throws -> DictationEngine {
+    static func make(speechAuthorized: Bool, allowStreaming: Bool = true) throws -> DictationEngine {
         let locale = Locale(identifier: DictationLanguage.current.localeIdentifier)
-        let client = serverAvailable ? AccountStore.shared.client : nil
-        if DictationRecognition.current == .server, let client {
+        let client = AccountStore.shared.client
+        let streaming = allowStreaming && streamingAvailable
+        let batch = serverAvailable
+        let stream: ChainDictation.Maker = {
+            guard streaming, let client else { return nil }
+            return ServerStreamingDictation(client: client)
+        }
+        let apple: ChainDictation.Maker = {
+            guard speechAuthorized else { return nil }
+            return AppleSpeechDictation(locale: locale)
+        }
+        let server: ChainDictation.Maker = {
+            guard batch, let client else { return nil }
             return ServerBatchDictation(client: client)
         }
-        if speechAuthorized, let apple = AppleSpeechDictation(locale: locale) {
-            if let client {
-                return FallbackDictation(primary: apple, fallback: ServerBatchDictation(client: client))
-            }
-            return apple
+        let makers: [ChainDictation.Maker]
+        switch DictationRecognition.current {
+        case .automatic:
+            makers = [stream, apple, server]
+        case .device:
+            makers = [apple, server]
+        case .server:
+            makers = [stream, server, apple]
         }
-        if let client {
-            return ServerBatchDictation(client: client)
+        guard let chain = ChainDictation(makers) else {
+            throw DictationError.unavailable
         }
-        throw DictationError.unavailable
+        return chain
+    }
+
+    static func makeStream(pause: Int) -> ServerStreamingDictation? {
+        guard streamingAvailable, let client = AccountStore.shared.client else { return nil }
+        return ServerStreamingDictation(client: client, pause: pause)
     }
 }

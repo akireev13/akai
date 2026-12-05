@@ -26,7 +26,7 @@ struct SettingsView: View {
     @State private var claudeError: String?
     @AppStorage(TextScale.storageKey) private var textScale: Double = TextScale.platformDefault
     @AppStorage(DictationLanguage.storageKey) private var dictationLanguage: DictationLanguage = .automatic
-    @AppStorage(DictationRecognition.storageKey) private var dictationRecognition: DictationRecognition = .device
+    @AppStorage(DictationRecognition.storageKey) private var dictationRecognition: DictationRecognition = .automatic
 
     private var account: AccountStore {
         AccountStore.shared
@@ -252,6 +252,7 @@ struct SettingsView: View {
             }
 
             Picker(selection: $dictationRecognition) {
+                Text("Automatic").tag(DictationRecognition.automatic)
                 Text("On device").tag(DictationRecognition.device)
                 Text("Server").tag(DictationRecognition.server)
             } label: {
@@ -262,12 +263,21 @@ struct SettingsView: View {
             Text("Dictation").appFont(.headline)
         } footer: {
             Group {
-                if SpeechCapabilities.shared.flag("hub_transcribe") == false {
-                    Text("This server cannot recognise speech, so dictation uses the device.")
-                } else if dictationRecognition == .server {
-                    Text("Recordings go to your AK.AI server and are recognised there.")
-                } else {
+                switch dictationRecognition {
+                case .automatic:
+                    if SpeechCapabilities.shared.flag("hub_transcribe_stream") == true {
+                        Text("Your AK.AI server recognises speech as you talk and tells Russian from English by itself. When it can't, the device does.")
+                    } else {
+                        Text("Speech is recognised on this device. When it can't be, the recording goes to your AK.AI server.")
+                    }
+                case .device:
                     Text("Speech is recognised on this device. When it can't be, the recording goes to your AK.AI server.")
+                case .server:
+                    if SpeechCapabilities.shared.flag("hub_transcribe") == false {
+                        Text("This server cannot recognise speech, so dictation uses the device.")
+                    } else {
+                        Text("Your AK.AI server recognises speech and tells Russian from English by itself.")
+                    }
                 }
             }
             .appFont(.footnote)
