@@ -233,6 +233,16 @@
         }
       }
     },
+    "Ask AK.AI": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спросите AK.AI"
+          }
+        }
+      }
+    },
     "Attach": {
       "localizations": {
         "ru": {
@@ -279,16 +289,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Отменить"
-          }
-        }
-      }
-    },
-    "Chat with AK.AI": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Напишите AK.AI"
           }
         }
       }
@@ -843,86 +843,6 @@
         }
       }
     },
-    "Good afternoon": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добрый день"
-          }
-        }
-      }
-    },
-    "Good afternoon, %@": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добрый день, %@"
-          }
-        }
-      }
-    },
-    "Good evening": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добрый вечер"
-          }
-        }
-      }
-    },
-    "Good evening, %@": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добрый вечер, %@"
-          }
-        }
-      }
-    },
-    "Good morning": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Доброе утро"
-          }
-        }
-      }
-    },
-    "Good morning, %@": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Доброе утро, %@"
-          }
-        }
-      }
-    },
-    "Good night": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Доброй ночи"
-          }
-        }
-      }
-    },
-    "Good night, %@": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Доброй ночи, %@"
-          }
-        }
-      }
-    },
     "Google": {
       "localizations": {
         "ru": {
@@ -1003,6 +923,26 @@
         }
       }
     },
+    "Hello": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Привет"
+          }
+        }
+      }
+    },
+    "Hello, %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Привет, %@"
+          }
+        }
+      }
+    },
     "Help me write a polite reply to a difficult email": {
       "localizations": {
         "ru": {
@@ -1019,16 +959,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Скрыть подробности"
-          }
-        }
-      }
-    },
-    "How can I help you today?": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Чем помочь сегодня?"
           }
         }
       }
@@ -1393,6 +1323,26 @@
         }
       }
     },
+    "Previous 30 Days": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последние 30 дней"
+          }
+        }
+      }
+    },
+    "Previous 7 Days": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последние 7 дней"
+          }
+        }
+      }
+    },
     "QR code": {
       "localizations": {
         "ru": {
@@ -1499,16 +1449,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Переименовать чат"
-          }
-        }
-      }
-    },
-    "Reply to AK.AI…": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ответить AK.AI…"
           }
         }
       }

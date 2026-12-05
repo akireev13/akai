@@ -19,6 +19,7 @@ struct MessageListView: View {
     var onAnswer: (ChatPrompt, String) -> Void
     var onRegenerate: (ChatMessage) -> Void
     @State private var messageSelected: ChatMessage?
+    @State private var width: CGFloat = 0
     @StateObject private var speechSynthesizer = SpeechSynthesizer.shared
 
     func onReadAloud(_ message: String) {
@@ -45,7 +46,7 @@ struct MessageListView: View {
         ZStack(alignment: .top) {
             ScrollViewReader { scrollViewProxy in
                 ScrollView {
-                    VStack(spacing: 24) {
+                    VStack(spacing: 0) {
                         ForEach(messages) { message in
                             let contextMenu = ContextMenu(menuItems: {
                                 Button(action: { Clipboard.shared.setString(text(of: message)) }) {
@@ -91,21 +92,27 @@ struct MessageListView: View {
                                 message: message,
                                 showLoader: conversationState == .loading && messages.last?.id == message.id,
                                 canRegenerate: message.id == lastAssistantID && conversationState != .loading,
+                                bubbleWidth: width > 0 ? min(width * 0.78, 640) : 640,
                                 editMessage: $editMessage,
                                 onAnswer: onAnswer,
                                 onRegenerate: onRegenerate
                             )
                             .frame(maxWidth: Metrics.column)
-                            .padding(.horizontal, 18)
+                            .padding(.horizontal, 16)
                             .frame(maxWidth: .infinity)
                             .contentShape(Rectangle())
                             .contextMenu(contextMenu)
                             .runningBorder(animated: message.id == editMessage?.id)
                             .id(message.id)
+                            .padding(.bottom, message.isUser ? 24 : 16)
                         }
                     }
-                    .padding(.top, 12)
-                    .padding(.bottom, 20)
+                    .padding(.top, 16)
+                }
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.width
+                } action: { value in
+                    width = value
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .onAppear {

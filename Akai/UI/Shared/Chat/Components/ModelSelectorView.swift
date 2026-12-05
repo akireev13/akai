@@ -43,22 +43,25 @@ struct ModelMenuContent: View {
 
 struct ModelPill: View {
     var accountStore: AccountStore
+    var chrome: Bool = true
 
     var body: some View {
         Menu {
             ModelMenuContent(accountStore: accountStore)
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 Text(accountStore.levelTitle)
-                    .appFont(size: 14, weight: .medium)
+                    .appFont(size: Metrics.type(17))
+                    .foregroundStyle(Palette.text)
                     .lineLimit(1)
                 Image(systemName: "chevron.down")
-                    .appFont(size: 10, weight: .semibold)
+                    .appFont(size: Metrics.type(13), weight: .semibold)
+                    .foregroundStyle(Palette.secondaryText)
             }
-            .foregroundStyle(Palette.secondaryText)
-            .padding(.horizontal, 12)
-            .scaledFrame(height: 34)
-            .background(Capsule().fill(Palette.control))
+            .padding(.horizontal, 13)
+            .scaledFrame(height: Metrics.control)
+            .frame(minWidth: 96, maxWidth: 320)
+            .modifier(PillChrome(enabled: chrome))
             .contentShape(Capsule())
         }
         .menuStyle(.button)
@@ -68,5 +71,17 @@ struct ModelPill: View {
 #endif
         .fixedSize()
         .accessibilityLabel(Text("Model"))
+    }
+}
+
+private struct PillChrome: ViewModifier {
+    var enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.chromeSurface(Capsule())
+        } else {
+            content
+        }
     }
 }

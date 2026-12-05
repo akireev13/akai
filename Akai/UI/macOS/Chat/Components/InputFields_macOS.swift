@@ -56,11 +56,11 @@ struct InputFieldsView: View {
             canSend: canSend,
             onSend: { sendMessage() },
             field: {
-                TextField(conversationStore.messages.isEmpty ? String(localized: "How can I help you today?") : String(localized: "Reply to AK.AI…"), text: $message.animation(.easeOut(duration: 0.2)), axis: .vertical)
+                TextField("", text: $message.animation(.easeOut(duration: 0.2)), prompt: ComposerPrompt.text, axis: .vertical)
                     .focused($isFocusedInput)
                     .lineLimit(1...12)
                     .appFont(size: Metrics.composerSize)
-                    .foregroundStyle(Palette.text)
+                    .foregroundStyle(Palette.text.opacity(isFocusedInput ? 1 : 0.88))
                     .textFieldStyle(.plain)
 #if os(macOS)
                     .onSubmit {
@@ -78,7 +78,7 @@ struct InputFieldsView: View {
             },
             attach: {
                 Button(action: { fileSelectingActive.toggle() }) {
-                    ComposerIcon(systemImage: "plus")
+                    ComposerIcon(systemImage: "plus", color: Palette.text.opacity(0.7))
                 }
                 .buttonStyle(.plain)
                 .help(Text("Attach Files"))
@@ -103,7 +103,7 @@ struct InputFieldsView: View {
         )
         .overlay {
             if fileDropActive {
-                DragAndDrop(cornerRadius: 26)
+                DragAndDrop(cornerRadius: 22)
             }
         }
         .animation(.default, value: fileDropActive)

@@ -42,57 +42,60 @@ struct ChatView: View {
                 onConversationTap: onConversationTap,
                 onNewConversationTap: onNewConversationTap
             )
-            .navigationSplitViewColumnWidth(min: 230, ideal: 270)
+            .navigationSplitViewColumnWidth(min: 320, ideal: 320, max: 480)
         } detail: {
-            VStack(spacing: 0) {
+            ZStack {
                 if hasConversation {
-                    ZStack {
-                        MessageListView(
-                            messages: conversationStore.messages,
-                            conversationState: conversationStore.conversationState,
-                            editMessage: $editMessage,
-                            onAnswer: conversationStore.answer,
-                            onRegenerate: conversationStore.regenerate
-                        )
-                        if conversationStore.isLoadingMessages && conversationStore.messages.isEmpty {
-                            ProgressView()
-                        }
+                    MessageListView(
+                        messages: conversationStore.messages,
+                        conversationState: conversationStore.conversationState,
+                        editMessage: $editMessage,
+                        onAnswer: conversationStore.answer,
+                        onRegenerate: conversationStore.regenerate
+                    )
+                    if conversationStore.isLoadingMessages && conversationStore.messages.isEmpty {
+                        ProgressView()
                     }
                 } else {
-                    EmptyConversaitonView(name: accountStore.displayName, accessory: AnyView(composer.padding(.horizontal, 24)), sendPrompt: { selectedMessage in
-                        _ = conversationStore.send(text: selectedMessage)
-                    })
-                }
-
-                ConversationStatusView(state: conversationStore.conversationState)
-                    .padding(.horizontal)
-                    .frame(maxWidth: Metrics.column)
-                    .layoutPriority(1)
-
-                if !appStore.isReachable {
-                    UnreachableAPIView()
-                        .frame(maxWidth: Metrics.column)
-                        .layoutPriority(1)
-                } else if let banner = accountStore.banner {
-                    ClaudeBannerView(banner: banner)
-                        .frame(maxWidth: Metrics.column)
-                        .layoutPriority(1)
-                }
-
-                if hasConversation {
-                    composer
-                        .padding(.horizontal, 24)
-                        .padding(.top, 4)
-                        .padding(.bottom, 22)
-                        .layoutPriority(1)
+                    EmptyConversaitonView(name: accountStore.displayName)
                 }
             }
-            .frame(minWidth: 400, maxWidth: .infinity, minHeight: 400, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 8) {
+                    ConversationStatusView(state: conversationStore.conversationState)
+                        .padding(.horizontal)
+                        .frame(maxWidth: Metrics.column)
+
+                    if !appStore.isReachable {
+                        UnreachableAPIView()
+                            .frame(maxWidth: Metrics.column)
+                    } else if let banner = accountStore.banner {
+                        ClaudeBannerView(banner: banner)
+                            .frame(maxWidth: Metrics.column)
+                    }
+
+                    composer
+                        .padding(.horizontal, 16)
+                }
+                .padding(.bottom, 16)
+                .frame(maxWidth: .infinity)
+                .background {
+                    ChromeFade(edge: .bottom)
+                        .padding(.top, -16)
+                }
+                .padding(.top, 32)
+            }
+            .frame(minWidth: 320, maxWidth: .infinity, minHeight: 400, maxHeight: .infinity)
             .background(Palette.background)
             .toolbar {
                 ToolbarItem(placement: .navigation) {
+                    ModelPill(accountStore: accountStore, chrome: false)
+                }
+
+                ToolbarItem(placement: .principal) {
                     Text(hasConversation ? (conversationStore.selectedConversation?.name ?? String(localized: "New chat")) : "")
-                        .appFont(size: 14, weight: .medium)
+                        .appFont(size: Metrics.type(15), weight: .semibold)
                         .foregroundStyle(Palette.text)
                         .lineLimit(1)
                 }

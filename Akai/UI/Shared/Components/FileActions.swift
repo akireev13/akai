@@ -195,7 +195,7 @@ struct FileChip: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(10)
         .scaledFrame(width: 124, height: 108)
-        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Palette.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(Palette.border, lineWidth: 1)

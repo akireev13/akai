@@ -15,6 +15,8 @@ struct SidebarView: View {
     var onNewConversationTap: () -> ()
     @State var showSettings = false
     @State private var searchText = ""
+    @State private var searching = false
+    @FocusState private var searchFocused: Bool
 
     private func onSettingsTap() {
         showSettings.toggle()
@@ -36,53 +38,9 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-#if os(iOS)
-            Text(verbatim: "AK.AI")
-                .appFont(size: 24, weight: .semibold, design: .serif)
-                .foregroundStyle(Palette.text)
-                .padding(.horizontal, 10)
-                .padding(.top, 8)
-                .padding(.bottom, 14)
-
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .appFont(size: 14)
-                    .foregroundStyle(Palette.tertiaryText)
-                TextField("Search", text: $searchText)
-                    .appFont(size: 15)
-                    .textFieldStyle(.plain)
-                    .autocorrectionDisabled()
-                Button(action: { searchText = "" }) {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Palette.tertiaryText)
-                }
-                .buttonStyle(.plain)
-                .showIf(!searchText.isEmpty)
-            }
-            .padding(.horizontal, 12)
-            .scaledFrame(height: 40)
-            .background(Palette.control, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .padding(.bottom, 10)
-#endif
-
-            Button(action: onNewConversationTap) {
-                HStack(spacing: 10) {
-                    Image(systemName: "plus")
-                        .appFont(size: 13, weight: .bold)
-                        .foregroundStyle(Palette.accentText)
-                        .scaledFrame(width: 26, height: 26)
-                        .background(Circle().fill(Palette.accent))
-                    Text("New chat")
-                        .appFont(size: 15, weight: .medium)
-                        .foregroundStyle(Palette.text)
-                    Spacer()
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 7)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.bottom, 14)
+            header
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
 
             ScrollView {
                 ConversationHistoryList(
@@ -98,46 +56,94 @@ struct SidebarView: View {
                     onRename: conversationStore.rename,
                     onTogglePin: conversationStore.togglePin
                 )
+                .padding(.bottom, 16)
             }
             .scrollIndicators(.never)
             .refreshable {
                 await conversationStore.loadConversations()
             }
-
-            Button(action: onSettingsTap) {
-                HStack(spacing: 10) {
-                    Text(verbatim: initial)
-                        .appFont(size: 14, weight: .semibold)
-                        .foregroundStyle(Palette.background)
-                        .scaledFrame(width: 32, height: 32)
-                        .background(Circle().fill(Palette.text))
-                    Text(verbatim: accountStore.displayName.isEmpty ? String(localized: "Settings") : accountStore.displayName)
-                        .appFont(size: 15, weight: .medium)
-                        .foregroundStyle(Palette.text)
-                        .lineLimit(1)
-                    Spacer()
-                    Image(systemName: "gearshape")
-                        .appFont(size: 16)
-                        .foregroundStyle(Palette.secondaryText)
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 8)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 8)
-            .accessibilityLabel(Text("Settings"))
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 12)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Palette.sidebar.ignoresSafeArea())
 #if os(macOS)
-        .searchable(text: $searchText, placement: .sidebar, prompt: Text("Search"))
         .focusedSceneValue(\.showSettings, $showSettings)
 #endif
         .sheet(isPresented: $showSettings) {
             Settings()
+        }
+    }
+
+    @ViewBuilder
+    private var header: some View {
+        HStack(spacing: 8) {
+            if searching {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .appFont(size: Metrics.type(16))
+                        .foregroundStyle(Palette.secondaryText)
+                    TextField("", text: $searchText, prompt: Text("Search").foregroundStyle(Palette.secondaryText))
+                        .appFont(size: Metrics.type(16))
+                        .foregroundStyle(Palette.text)
+                        .textFieldStyle(.plain)
+                        .autocorrectionDisabled()
+                        .focused($searchFocused)
+                    Button(action: { searchText = "" }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Palette.tertiaryText)
+                    }
+                    .buttonStyle(.plain)
+                    .showIf(!searchText.isEmpty)
+                }
+                .padding(.horizontal, 16)
+                .scaledFrame(height: Metrics.control)
+                .chromeSurface(Capsule())
+
+                Button(action: {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        searching = false
+                        searchText = ""
+                    }
+                }) {
+                    ToolbarGlyph(systemImage: "xmark")
+                }
+                .buttonStyle(.plain)
+                .chromeSurface(Circle())
+                .accessibilityLabel(Text("Close"))
+            } else {
+                Button(action: onSettingsTap) {
+                    Text(verbatim: initial)
+                        .appFont(size: Metrics.type(36 * 0.4), weight: .semibold)
+                        .foregroundStyle(.white)
+                        .scaledFrame(width: Metrics.type(36), height: Metrics.type(36))
+                        .background(Circle().fill(LinearGradient(colors: [Palette.monogramTop, Palette.monogramBottom], startPoint: .top, endPoint: .bottom)))
+                        .scaledFrame(width: Metrics.control, height: Metrics.control)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .chromeSurface(Circle())
+                .accessibilityLabel(Text("Settings"))
+
+                Spacer(minLength: 8)
+
+                Button(action: {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        searching = true
+                    }
+                    searchFocused = true
+                }) {
+                    ToolbarGlyph(systemImage: "magnifyingglass")
+                }
+                .buttonStyle(.plain)
+                .chromeSurface(Circle())
+                .accessibilityLabel(Text("Search"))
+
+                Button(action: onNewConversationTap) {
+                    ToolbarGlyph(systemImage: "square.and.pencil")
+                }
+                .buttonStyle(.plain)
+                .chromeSurface(Circle())
+                .accessibilityLabel(Text("New chat"))
+            }
         }
     }
 }

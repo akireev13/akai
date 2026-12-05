@@ -8,40 +8,43 @@ import AppKit
 enum Palette {
     static let background = dynamic(0xFFFFFF, 0x000000)
     static let container = dynamic(0xFAFAFA, 0x0A0A0A)
-    static let window = dynamic(0xF7F7F7, 0x0A0A0A)
-    static let sidebar = dynamic(0xF4F4F4, 0x000000)
-    static let card = dynamic(0xF4F4F4, 0x141414)
-    static let muted = dynamic(0xF4F4F4, 0x1A1A1A)
-    static let popover = dynamic(0xFFFFFF, 0x1A1A1A)
-    static let surface = dynamic(0xFFFFFF, 0x1A1A1A)
+    static let containerHighest = dynamic(0xF4F4F4, 0x141414)
+    static let sidebar = background
     static let userBubble = dynamic(0xF4F4F4, 0x1A1A1A)
     static let control = dynamic(0xECECEC, 0x232323)
-    static let controlPressed = dynamic(0xE2E2E2, 0x2C2C2C)
-    static let selection = dynamic(0xEDEDED, 0x181818)
-    static let hover = dynamic(0xF2F2F2, 0x0C0C0C)
     static let border = dynamic(0xE5E5E5, 0x1E1E1E)
+    static let divider = dynamic(0xF4F4F4, 0x1A1A1A)
     static let text = dynamic(0x000000, 0xECECEC)
     static let secondaryText = dynamic(0x6E6E73, 0x98989F)
     static let tertiaryText = dynamic(0x929295, 0x636367)
+    static let sectionHeader = dynamic(0x6E6E73, 0x818187)
     static let primary = dynamic(0x000000, 0xECECEC)
     static let onPrimary = dynamic(0xFFFFFF, 0x000000)
     static let accent = primary
     static let accentText = onPrimary
     static let success = dynamic(0x10A37F, 0x10A37F)
     static let warning = dynamic(0xF59E0B, 0xF59E0B)
-    static let codeBackground = dynamic(0xF4F4F4, 0x1A1A1A)
-    static let codeBorder = dynamic(0xE5E5E5, 0x1E1E1E)
     static let danger = dynamic(0xE21313, 0xEF4444)
-    static let shadow = Color.black.opacity(0.08)
+    static let selection = ink(0.08, 0.13)
+    static let pressed = ink(0.13, 0.19)
+    static let inlineCode = ink(0.07, 0.14)
+    static let codeBackground = ink(0.04, 0.09)
+    static let codeBorder = ink(0.07, 0.10)
+    static let monogramTop = dynamic(0x737378, 0x6A6A6F)
+    static let monogramBottom = dynamic(0x5A5A5F, 0x4E4E53)
 
-    static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
+    static func ink(_ light: CGFloat, _ dark: CGFloat) -> Color {
+        dynamic(0x000000, 0xECECEC, lightAlpha: light, darkAlpha: dark)
+    }
+
+    static func dynamic(_ light: UInt32, _ dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
 #if canImport(UIKit)
         return Color(UIColor { traits in
-            traits.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light)
+            traits.userInterfaceStyle == .dark ? UIColor(hex: dark, alpha: darkAlpha) : UIColor(hex: light, alpha: lightAlpha)
         })
 #elseif canImport(AppKit)
         return Color(NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(hex: dark) : NSColor(hex: light)
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(hex: dark, alpha: darkAlpha) : NSColor(hex: light, alpha: lightAlpha)
         })
 #endif
     }
@@ -49,59 +52,85 @@ enum Palette {
 
 #if canImport(UIKit)
 private extension UIColor {
-    convenience init(hex: UInt32) {
-        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    convenience init(hex: UInt32, alpha: CGFloat) {
+        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
     }
 }
 #elseif canImport(AppKit)
 private extension NSColor {
-    convenience init(hex: UInt32) {
-        self.init(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    convenience init(hex: UInt32, alpha: CGFloat) {
+        self.init(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
     }
 }
 #endif
 
 enum Metrics {
-#if os(macOS)
-    static let messageSize: CGFloat = 15
-    static let userMessageSize: CGFloat = 14
-    static let composerSize: CGFloat = 14
-    static let column: CGFloat = 740
-#else
-    static let messageSize: CGFloat = 17
-    static let userMessageSize: CGFloat = 16
-    static let composerSize: CGFloat = 16
-    static let column: CGFloat = 740
-#endif
-}
-
-struct CircleIconButtonStyle: ButtonStyle {
-    var fill: Color = Palette.control
-    var foreground: Color = Palette.text
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(foreground)
-            .background(Circle().fill(configuration.isPressed ? Palette.controlPressed : fill))
-            .contentShape(Circle())
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    static func type(_ size: CGFloat) -> CGFloat {
+        size / CGFloat(TextScale.platformDefault)
     }
+
+    static let messageSize = type(17)
+    static let userMessageSize = type(17)
+    static let composerSize = type(17)
+    static let control = type(44)
+    static let column: CGFloat = 740
 }
 
-struct FloatingBarBackground: ViewModifier {
-    var shape: AnyShape = AnyShape(Capsule())
+struct ChromeSurface: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    var shape: AnyShape
 
     func body(content: Content) -> some View {
-        content
-            .background(shape.fill(Palette.surface))
-            .overlay(shape.stroke(Palette.border.opacity(0.6), lineWidth: 0.5))
-            .shadow(color: Palette.shadow, radius: 10, x: 0, y: 3)
+        Group {
+            if #available(iOS 26, macOS 26, *) {
+                content.glassEffect(.regular, in: shape)
+            } else {
+                content
+                    .background(shape.fill(Palette.containerHighest))
+                    .overlay(shape.stroke(Palette.border, lineWidth: 0.5))
+            }
+        }
+        .background {
+            if colorScheme == .light {
+                ZStack {
+                    shape
+                        .fill(Color(white: 0, opacity: 24.0 / 255))
+                        .padding(2)
+                        .blur(radius: 8)
+                        .offset(y: 4)
+                    shape
+                        .fill(Color(white: 0, opacity: 10.0 / 255))
+                        .blur(radius: 2)
+                        .offset(y: 1)
+                }
+                .allowsHitTesting(false)
+            }
+        }
     }
 }
 
 extension View {
-    func floatingBar(_ shape: some Shape) -> some View {
-        modifier(FloatingBarBackground(shape: AnyShape(shape)))
+    func chromeSurface(_ shape: some Shape) -> some View {
+        modifier(ChromeSurface(shape: AnyShape(shape)))
+    }
+}
+
+struct ComposerShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        RoundedRectangle(cornerRadius: min(24, rect.height / 2), style: .continuous).path(in: rect)
+    }
+}
+
+struct ChromeFade: View {
+    var edge: VerticalEdge
+
+    var body: some View {
+        let alphas: [Double] = edge == .top ? [0.92, 0.72, 0.28, 0] : [0, 0.28, 0.72, 0.92]
+        LinearGradient(
+            stops: zip(alphas, [0, 0.3, 0.65, 1]).map { Gradient.Stop(color: Palette.background.opacity($0), location: $1) },
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .allowsHitTesting(false)
     }
 }

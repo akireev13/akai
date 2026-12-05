@@ -17,6 +17,7 @@ struct ChatMessageView: View {
     var message: ChatMessage
     var showLoader: Bool = false
     var canRegenerate: Bool = false
+    var bubbleWidth: CGFloat = 640
     @Binding var editMessage: ChatMessage?
     var onAnswer: (ChatPrompt, String) -> Void = { _, _ in }
     var onRegenerate: (ChatMessage) -> Void = { _ in }
@@ -67,7 +68,7 @@ struct ChatMessageView: View {
 
             if !content.isEmpty {
                 HStack(spacing: 0) {
-                    Spacer(minLength: 56)
+                    Spacer(minLength: 48)
                     Markdown(content)
 #if os(macOS)
                         .textSelection(.enabled)
@@ -75,18 +76,20 @@ struct ChatMessageView: View {
                         .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
                         .markdownTheme(MarkdownColours.user(textScale))
                         .padding(.horizontal, 16)
-                        .padding(.vertical, 11)
+                        .padding(.vertical, 10)
                         .background(Palette.userBubble, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .frame(maxWidth: bubbleWidth, alignment: .trailing)
                 }
             }
 
 #if os(macOS)
-            HStack(spacing: 2) {
-                actionButton("pencil", help: "Edit") {
+            HStack(spacing: 0) {
+                actionButton("pencil", size: 17, help: "Edit") {
                     editMessage = message
                 }
                 copyButton
             }
+            .padding(.trailing, -Self.actionInset(17))
             .opacity(mouseHover ? 1 : 0.0001)
 #endif
         }
@@ -132,7 +135,7 @@ struct ChatMessageView: View {
             }
 
             if showLoader {
-                ThinkingMark()
+                ThinkingRow()
             } else if !content.isEmpty {
                 actions
             }
@@ -147,29 +150,30 @@ struct ChatMessageView: View {
                     showThink.toggle()
                 }
             }) {
-                HStack(spacing: 6) {
+                HStack(spacing: 4) {
                     Text(message.done || !content.isEmpty ? String(localized: "Thought for a few seconds.") : String(localized: "Thinking..."))
-                        .appFont(size: 14)
+                        .appFont(size: Metrics.type(17))
                     Image(systemName: "chevron.right")
-                        .appFont(size: 10, weight: .semibold)
+                        .appFont(size: Metrics.type(16), weight: .semibold)
                         .rotationEffect(.degrees(showThink ? 90 : 0))
                 }
-                .foregroundStyle(Palette.secondaryText)
+                .foregroundStyle(Palette.text.opacity(0.6))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
             if showThink {
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     Rectangle()
-                        .fill(Palette.border)
-                        .frame(width: 2)
+                        .fill(Palette.divider.opacity(0.28))
+                        .frame(width: 1)
                     Markdown(message.reasoning)
 #if os(macOS)
                         .textSelection(.enabled)
 #endif
                         .markdownTheme(MarkdownColours.reasoning(textScale))
                 }
+                .padding(.vertical, 8)
                 .fixedSize(horizontal: false, vertical: true)
                 .transition(.opacity)
             }
@@ -177,18 +181,18 @@ struct ChatMessageView: View {
     }
 
     private var actions: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             copyButton
 
             if isSpeaking {
-                actionButton("speaker.slash", help: "Stop") {
+                actionButton("speaker.slash", size: 16.5, help: "Stop") {
                     Task {
                         isSpeaking = false
                         await speechSynthesizer.stopSpeaking()
                     }
                 }
             } else {
-                actionButton("speaker.wave.2", help: "Read Aloud") {
+                actionButton("speaker.wave.2", size: 16.5, help: "Read Aloud") {
                     Task {
                         await speechSynthesizer.stopSpeaking()
                         await speechSynthesizer.speak(text: SpeechText.plain(content), onFinished: { isSpeaking = false })
@@ -200,22 +204,26 @@ struct ChatMessageView: View {
             }
 
             if canRegenerate {
-                actionButton("arrow.clockwise", help: "Regenerate") {
+                actionButton("arrow.clockwise", size: 17, help: "Regenerate") {
                     onRegenerate(message)
                 }
             }
         }
-        .padding(.leading, -8)
+        .padding(.leading, -Self.actionInset(15.5))
+    }
+
+    private static func actionInset(_ glyph: CGFloat) -> CGFloat {
+        (Metrics.control - Metrics.type(glyph)) / 2
     }
 
     private var copyButton: some View {
-        actionButton(copied ? "checkmark" : "doc.on.doc", help: "Copy") {
+        actionButton(copied ? "checkmark" : "doc.on.doc", size: 15.5, help: "Copy") {
             Clipboard.shared.setString(content)
             Haptics.shared.mediumTap()
             withAnimation {
                 copied = true
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 withAnimation {
                     copied = false
                 }
@@ -223,13 +231,14 @@ struct ChatMessageView: View {
         }
     }
 
-    private func actionButton(_ systemImage: String, help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    private func actionButton(_ systemImage: String, size: CGFloat, help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .appFont(size: 14)
-                .foregroundStyle(Palette.secondaryText)
-                .scaledFrame(width: 32, height: 30)
+                .appFont(size: Metrics.type(size))
+                .foregroundStyle(Palette.text.opacity(0.72))
+                .scaledFrame(width: Metrics.control, height: Metrics.control)
                 .contentShape(Rectangle())
+                .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)
         .help(Text(help))
@@ -237,21 +246,27 @@ struct ChatMessageView: View {
     }
 }
 
-struct ThinkingMark: View {
+struct ThinkingRow: View {
     @State private var pulse = false
 
     var body: some View {
-        Image("akai-mark")
-            .resizable()
-            .scaledToFit()
-            .scaledFrame(width: 22, height: 22)
-            .opacity(pulse ? 1 : 0.35)
-            .scaleEffect(pulse ? 1 : 0.88)
-            .onAppear {
-                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
-                    pulse = true
-                }
+        HStack(spacing: 8) {
+            Image("akai-mark")
+                .resizable()
+                .scaledToFit()
+                .scaledFrame(width: Metrics.type(28), height: Metrics.type(28))
+                .opacity(pulse ? 0.75 : 0.3)
+                .scaleEffect(pulse ? 1 : 0.88)
+            Text("Thinking...")
+                .appFont(size: Metrics.type(17))
+                .foregroundStyle(Palette.secondaryText)
+        }
+        .scaledFrame(height: Metrics.control)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) {
+                pulse = true
             }
-            .accessibilityLabel(Text("Thinking..."))
+        }
+        .accessibilityElement(children: .combine)
     }
 }

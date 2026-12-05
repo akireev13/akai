@@ -29,6 +29,7 @@ struct ChatView: View {
     @State private var showCamera = false
     @State private var showFileImporter = false
     @State private var fileDropActive = false
+    @State private var bottomInset: CGFloat = 0
 
     private var conversationState: ConversationState {
         conversationStore.conversationState
@@ -50,25 +51,21 @@ struct ChatView: View {
     }
 
     var header: some View {
-        HStack(alignment: .center) {
+        HStack(spacing: 8) {
             Button(action: onMenuTap) {
-                Image(systemName: "line.3.horizontal")
-                    .appFont(size: 17, weight: .medium)
-                    .scaledFrame(width: 44, height: 44)
+                ToolbarGlyph(systemImage: "sidebar.left")
             }
-            .buttonStyle(CircleIconButtonStyle(fill: Palette.surface))
-            .floatingBar(Circle())
+            .buttonStyle(.plain)
+            .chromeSurface(Circle())
             .accessibilityLabel(Text("Chats"))
 
-            Spacer()
+            ModelPill(accountStore: accountStore)
+
+            Spacer(minLength: 8)
 
             HStack(spacing: 0) {
                 Button(action: onNewConversationTap) {
-                    Image(systemName: "plus.bubble.fill")
-                        .appFont(size: 17)
-                        .foregroundStyle(Palette.text)
-                        .scaledFrame(width: 46, height: 44)
-                        .contentShape(Rectangle())
+                    ToolbarGlyph(systemImage: "square.and.pencil")
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("New chat"))
@@ -81,16 +78,11 @@ struct ChatView: View {
                         Label("Copy Chat as JSON", systemImage: "curlybraces")
                     }
                 } label: {
-                    Image(systemName: "ellipsis")
-                        .appFont(size: 17, weight: .semibold)
-                        .foregroundStyle(Palette.text)
-                        .scaledFrame(width: 46, height: 44)
-                        .contentShape(Rectangle())
+                    ToolbarGlyph(systemImage: "ellipsis")
                 }
                 .accessibilityLabel(Text("More"))
             }
-            .padding(.horizontal, 2)
-            .floatingBar(Capsule())
+            .chromeSurface(Capsule())
         }
     }
 
@@ -112,7 +104,7 @@ struct ChatView: View {
                 }
             }
         } label: {
-            ComposerIcon(systemImage: "plus")
+            ComposerIcon(systemImage: "plus", color: Palette.text.opacity(0.7))
         }
         .accessibilityLabel(Text("Attach"))
     }
@@ -134,11 +126,11 @@ struct ChatView: View {
             onSend: onMessageSubmit,
             onVoice: voiceAction,
             field: {
-                TextField(conversationStore.messages.isEmpty ? String(localized: "Chat with AK.AI") : String(localized: "Reply to AK.AI…"), text: $message, axis: .vertical)
+                TextField("", text: $message, prompt: ComposerPrompt.text, axis: .vertical)
                     .focused($isFocusedInput)
                     .lineLimit(1...8)
                     .appFont(size: Metrics.composerSize)
-                    .foregroundStyle(Palette.text)
+                    .foregroundStyle(Palette.text.opacity(isFocusedInput ? 1 : 0.88))
                     .tint(Palette.accent)
             },
             attach: { attachMenu },
@@ -155,46 +147,60 @@ struct ChatView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-                .padding(.bottom, 4)
-
+        ZStack {
             if conversationStore.selectedConversation != nil || !conversationStore.messages.isEmpty {
-                ZStack {
-                    MessageListView(
-                        messages: conversationStore.messages,
-                        conversationState: conversationState,
-                        editMessage: $editMessage,
-                        onAnswer: conversationStore.answer,
-                        onRegenerate: conversationStore.regenerate
-                    )
-                    if conversationStore.isLoadingMessages && conversationStore.messages.isEmpty {
-                        ProgressView()
-                    }
+                MessageListView(
+                    messages: conversationStore.messages,
+                    conversationState: conversationState,
+                    editMessage: $editMessage,
+                    onAnswer: conversationStore.answer,
+                    onRegenerate: conversationStore.regenerate
+                )
+                if conversationStore.isLoadingMessages && conversationStore.messages.isEmpty {
+                    ProgressView()
                 }
             } else {
-                EmptyConversaitonView(name: accountStore.displayName, sendPrompt: { selectedMessage in
-                    _ = conversationStore.send(text: selectedMessage)
-                })
+                EmptyConversaitonView(name: accountStore.displayName)
             }
-
-            ConversationStatusView(state: conversationState)
-                .padding(.horizontal)
-
-            if !appStore.isReachable {
-                UnreachableAPIView()
-            } else if let banner = accountStore.banner {
-                ClaudeBannerView(banner: banner)
-            }
-
-            composer
-                .padding(.horizontal, 12)
-                .padding(.top, 6)
         }
-        .padding(.bottom, Self.bottomPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            header
+                .padding(.horizontal, 16)
+                .background {
+                    ChromeFade(edge: .top)
+                        .padding(.bottom, -30)
+                        .ignoresSafeArea(edges: .top)
+                }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 8) {
+                ConversationStatusView(state: conversationState)
+                    .padding(.horizontal)
+
+                if !appStore.isReachable {
+                    UnreachableAPIView()
+                } else if let banner = accountStore.banner {
+                    ClaudeBannerView(banner: banner)
+                }
+
+                composer
+                    .padding(.horizontal, 16)
+            }
+            .padding(.bottom, max(0, 8 - bottomInset))
+            .background {
+                ChromeFade(edge: .bottom)
+                    .padding(.top, -16)
+                    .ignoresSafeArea(edges: .bottom)
+            }
+            .padding(.top, 32)
+        }
         .background(Palette.background.ignoresSafeArea())
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.safeAreaInsets.bottom
+        } action: { inset in
+            bottomInset = inset
+        }
         .overlay {
             if fileDropActive {
                 DragAndDrop(cornerRadius: 10)
@@ -241,10 +247,6 @@ struct ChatView: View {
                 isFocusedInput = true
             }
         }
-    }
-
-    private static var bottomPadding: CGFloat {
-        ProcessInfo.processInfo.isiOSAppOnMac || UIDevice.current.userInterfaceIdiom == .pad ? 16 : 4
     }
 }
 #endif

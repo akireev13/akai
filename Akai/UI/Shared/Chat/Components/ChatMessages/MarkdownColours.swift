@@ -15,15 +15,16 @@ struct MarkdownColours {
     static let tertiaryText = Palette.tertiaryText
     static let background = Palette.background
     static let secondaryBackground = Palette.codeBackground
-    static let link = Palette.dynamic(0xB0532F, 0xE8957A)
-    static let border = Palette.border
-    static let divider = Palette.border
+    static let link = Palette.primary
+    static let border = Palette.ink(0.07, 0.10)
+    static let divider = Palette.divider
+    static let quoteBar = Palette.ink(0.18, 0.28)
+    static let tableHeader = Palette.ink(0.04, 0.08)
     static let checkbox = Palette.tertiaryText
     static let checkboxBackground = Palette.control
 
     static func assistant(_ scale: CGFloat) -> Theme {
         akaiTheme.text {
-            FontFamily(.system(.serif))
             FontSize((Metrics.messageSize * scale).rounded())
             ForegroundColor(Palette.text)
         }
@@ -38,19 +39,30 @@ struct MarkdownColours {
 
     static func reasoning(_ scale: CGFloat) -> Theme {
         akaiTheme.text {
-            FontSize(((Metrics.userMessageSize - 1) * scale).rounded())
+            FontSize((Metrics.messageSize * scale).rounded())
             ForegroundColor(Palette.secondaryText)
         }
     }
 
+    private static func heading(_ configuration: BlockConfiguration, size: CGFloat, color: Color = Palette.text) -> some View {
+        configuration.label
+            .relativeLineSpacing(.em(0.125))
+            .markdownMargin(top: 12, bottom: 8)
+            .markdownTextStyle {
+                FontWeight(.semibold)
+                FontSize(.em(size / 17))
+                ForegroundColor(color)
+            }
+    }
+
     static let akaiTheme = Theme()
         .text {
-            FontSize(14)
+            FontSize(17)
         }
         .code {
             FontFamilyVariant(.monospaced)
-            FontSize(.em(0.85))
-            BackgroundColor(secondaryBackground)
+            FontSize(.em(0.88))
+            BackgroundColor(Palette.inlineCode)
         }
         .strong {
             FontWeight(.semibold)
@@ -60,88 +72,47 @@ struct MarkdownColours {
             UnderlineStyle(.single)
         }
         .heading1 { configuration in
-            VStack(alignment: .leading, spacing: 0) {
-                configuration.label
-                    .relativePadding(.bottom, length: .em(0.3))
-                    .relativeLineSpacing(.em(0.125))
-                    .markdownMargin(top: 20, bottom: 10)
-                    .markdownTextStyle {
-                        FontWeight(.semibold)
-                        FontSize(.em(1.5))
-                    }
-            }
+            heading(configuration, size: 24)
         }
         .heading2 { configuration in
-            VStack(alignment: .leading, spacing: 0) {
-                configuration.label
-                    .relativePadding(.bottom, length: .em(0.3))
-                    .relativeLineSpacing(.em(0.125))
-                    .markdownMargin(top: 20, bottom: 10)
-                    .markdownTextStyle {
-                        FontWeight(.semibold)
-                        FontSize(.em(1.3))
-                    }
-            }
+            heading(configuration, size: 22)
         }
         .heading3 { configuration in
-            configuration.label
-                .relativeLineSpacing(.em(0.125))
-                .markdownMargin(top: 20, bottom: 10)
-                .markdownTextStyle {
-                    FontWeight(.semibold)
-                    FontSize(.em(1.25))
-                }
+            heading(configuration, size: 20)
         }
         .heading4 { configuration in
-            configuration.label
-                .relativeLineSpacing(.em(0.125))
-                .markdownMargin(top: 20, bottom: 10)
-                .markdownTextStyle {
-                    FontWeight(.semibold)
-                }
+            heading(configuration, size: 17)
         }
         .heading5 { configuration in
-            configuration.label
-                .relativeLineSpacing(.em(0.125))
-                .markdownMargin(top: 20, bottom: 10)
-                .markdownTextStyle {
-                    FontWeight(.semibold)
-                    FontSize(.em(0.875))
-                }
+            heading(configuration, size: 17)
         }
         .heading6 { configuration in
-            configuration.label
-                .relativeLineSpacing(.em(0.125))
-                .markdownMargin(top: 20, bottom: 10)
-                .markdownTextStyle {
-                    FontWeight(.semibold)
-                    FontSize(.em(0.85))
-                    ForegroundColor(tertiaryText)
-                }
+            heading(configuration, size: 15, color: secondaryText)
         }
         .paragraph { configuration in
             configuration.label
                 .fixedSize(horizontal: false, vertical: true)
-                .relativeLineSpacing(.em(0.25))
+                .relativeLineSpacing(.em(0.22))
                 .markdownMargin(top: 0, bottom: 16)
         }
         .blockquote { configuration in
             HStack(spacing: 0) {
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(border)
-                    .relativeFrame(width: .em(0.2))
+                Capsule()
+                    .fill(quoteBar)
+                    .frame(width: 3)
                 configuration.label
                     .markdownTextStyle { ForegroundColor(secondaryText) }
                     .relativePadding(.horizontal, length: .em(1))
             }
             .fixedSize(horizontal: false, vertical: true)
+            .markdownMargin(top: 0, bottom: 16)
         }
         .codeBlock { configuration in
             CodeBlockView(configuration: configuration)
         }
         .listItem { configuration in
             configuration.label
-                .markdownMargin(top: .em(0.3))
+                .markdownMargin(top: 6)
         }
         .taskListMarker { configuration in
             Image(systemName: configuration.isCompleted ? "checkmark.square.fill" : "square")
@@ -155,8 +126,11 @@ struct MarkdownColours {
                 .fixedSize(horizontal: false, vertical: true)
                 .markdownTableBorderStyle(.init(color: border))
                 .markdownTableBackgroundStyle(
-                    .alternatingRows(background, secondaryBackground)
+                    TableBackgroundStyle { row, _ in
+                        row == 0 ? tableHeader : Color.clear
+                    }
                 )
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .markdownMargin(top: 0, bottom: 16)
         }
         .tableCell { configuration in
@@ -165,17 +139,17 @@ struct MarkdownColours {
                     if configuration.row == 0 {
                         FontWeight(.semibold)
                     }
+                    FontSize(.em(15.0 / 17))
                     BackgroundColor(nil)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, 6)
-                .padding(.horizontal, 13)
-                .relativeLineSpacing(.em(0.25))
+                .padding(.vertical, 8)
+                .padding(.horizontal, 12)
+                .relativeLineSpacing(.em(0.15))
         }
         .thematicBreak {
             Divider()
-                .relativeFrame(height: .em(0.25))
-                .overlay(border)
-                .markdownMargin(top: 24, bottom: 24)
+                .overlay(divider)
+                .markdownMargin(top: 16, bottom: 16)
         }
 }

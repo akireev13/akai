@@ -3,6 +3,7 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 13/05/2024.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
 import SwiftUI
@@ -10,46 +11,67 @@ import MarkdownUI
 
 struct CodeBlockView: View {
     var configuration: CodeBlockConfiguration
+    @State private var copied = false
+
     var language: String {
         let language = configuration.language ?? "code"
         return language != "" ? language : "code"
     }
-    
+
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
                 Text(language)
-                    .appFont(size: 13, design: .monospaced)
-                    .fontWeight(.semibold)
+                    .appFont(size: Metrics.type(13))
+                    .foregroundStyle(Palette.secondaryText)
                 Spacer()
-                
+
                 Button(action: {
                     Clipboard.shared.setString(configuration.content)
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        copied = true
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                        withAnimation(.easeOut(duration: 0.16)) {
+                            copied = false
+                        }
+                    }
                 }) {
-                    Image(systemName: "doc.on.doc")
-                        .padding(7)
+                    Image(systemName: copied ? "checkmark" : "square.on.square")
+                        .appFont(size: Metrics.type(14))
+                        .foregroundStyle(Palette.secondaryText)
+                        .frame(width: 36, height: 36)
+                        .contentShape(Rectangle())
+                        .contentTransition(.symbolEffect(.replace))
                 }
-                .buttonStyle(GrowingButton())
+                .buttonStyle(.plain)
+                .help(Text("Copy"))
+                .accessibilityLabel(Text("Copy"))
             }
-            .padding(.horizontal)
-            .padding(.vertical, 4)
-            .background(MarkdownColours.secondaryBackground)
-            
-            Divider()
-            
+            .padding(.leading, 12)
+            .frame(height: 36)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(MarkdownColours.border)
+                    .frame(height: 0.5)
+            }
+
             ScrollView(.horizontal) {
                 configuration.label
                     .fixedSize(horizontal: false, vertical: true)
-                    .relativeLineSpacing(.em(0.225))
+                    .relativeLineSpacing(.em(0.27))
                     .markdownTextStyle {
                         FontFamilyVariant(.monospaced)
-                        FontSize(.em(0.85))
+                        FontSize(.em(13.0 / 17))
                     }
-                    .padding(16)
+                    .padding(.leading, 12)
+                    .padding(.trailing, 16)
+                    .padding(.vertical, 10)
             }
         }
         .background(MarkdownColours.secondaryBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .markdownMargin(top: .zero, bottom: .em(0.8))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(MarkdownColours.border, lineWidth: 0.5))
+        .markdownMargin(top: 0, bottom: 16)
     }
 }

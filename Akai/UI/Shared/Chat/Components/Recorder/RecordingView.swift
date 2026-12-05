@@ -36,12 +36,7 @@ struct RecordingView: View {
     var body: some View {
         Button(action: toggleRecord) {
             if isRecording {
-                Image(systemName: "stop.fill")
-                    .appFont(size: 12, weight: .bold)
-                    .foregroundStyle(Palette.accentText)
-                    .scaledFrame(width: 34, height: 34)
-                    .background(Circle().fill(Palette.accent))
-                    .contentShape(Circle())
+                PrimaryDisc(systemImage: "stop.fill", enabled: true)
             } else {
                 ComposerIcon(systemImage: "mic")
             }
