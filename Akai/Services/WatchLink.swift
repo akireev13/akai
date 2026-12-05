@@ -43,6 +43,15 @@ final class WatchLink: NSObject {
         enqueue(renew: false, reply: nil)
     }
 
+    func languageChanged() {
+        guard let session = readySession() else { return }
+        if AccountStore.shared.credentials == nil {
+            deliver(Self.signedOutPayload(), session: session)
+        } else {
+            enqueue(renew: false, reply: nil)
+        }
+    }
+
     func signedOut() {
         let record = Keychain.data(for: Self.keyAccount).flatMap { try? JSONDecoder().decode(WatchKeyRecord.self, from: $0) }
         Keychain.set(nil, for: Self.keyAccount)
@@ -115,10 +124,11 @@ final class WatchLink: NSObject {
             "baseURL": credentials.baseURL.absoluteString,
             "apiKey": key,
             "name": credentials.display ?? credentials.name ?? "",
+            "language": AppLanguage.stored.rawValue,
             "sentAt": Date().timeIntervalSince1970,
         ]
         let context = session.applicationContext
-        let current = (context["apiKey"] as? String) == key && (context["baseURL"] as? String) == credentials.baseURL.absoluteString
+        let current = (context["apiKey"] as? String) == key && (context["baseURL"] as? String) == credentials.baseURL.absoluteString && (context["language"] as? String) == AppLanguage.stored.rawValue
         if !current || reply != nil {
             deliver(payload, session: session)
         }
@@ -167,7 +177,7 @@ final class WatchLink: NSObject {
     }
 
     private static func signedOutPayload() -> [String: Any] {
-        ["signedOut": true, "sentAt": Date().timeIntervalSince1970]
+        ["signedOut": true, "language": AppLanguage.stored.rawValue, "sentAt": Date().timeIntervalSince1970]
     }
 }
 
@@ -224,6 +234,8 @@ final class WatchLink: NSObject {
     func activate() {}
 
     func signedIn() {}
+
+    func languageChanged() {}
 
     func signedOut() {}
 }

@@ -44,6 +44,7 @@ struct Settings: View {
                 signOut: { await signOut() }
             )
         }
+        .environment(\.locale, LanguageRefresh.shared.locale)
         .frame(maxWidth: 700)
 #if os(macOS)
         .frame(minWidth: 480, idealWidth: 560, minHeight: 560, idealHeight: 720)
@@ -53,12 +54,14 @@ struct Settings: View {
             await AccountStore.shared.refreshClaude(fresh: true)
         }
         .onAppear {
+            LanguageRefresh.shared.hold()
             cancellable = timer.sink { _ in
                 speechSynthesiser.fetchVoices()
             }
         }
         .onDisappear {
             cancellable?.cancel()
+            LanguageRefresh.shared.release()
         }
     }
 }

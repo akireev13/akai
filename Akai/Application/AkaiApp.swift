@@ -13,6 +13,7 @@ struct AkaiApp: App {
     @State private var appStore = AppStore.shared
 
     init() {
+        AppLanguage.start()
         UserDefaults.standard.register(defaults: ["vibrations": true])
         WatchLink.shared.activate()
 #if DEBUG
@@ -23,6 +24,7 @@ struct AkaiApp: App {
     var body: some Scene {
         WindowGroup {
             ApplicationEntry()
+                .appLanguage()
                 .appTextScale()
                 .tracksWindowWidth()
 #if os(macOS)

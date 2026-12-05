@@ -183,6 +183,16 @@
         }
       }
     },
+    "AK.AI reads answers aloud and talks in voice mode with this voice, in Russian and English.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этим голосом AK.AI читает ответы вслух и говорит в голосовом режиме — по-русски и по-английски."
+          }
+        }
+      }
+    },
     "AK.AI will not answer until you connect Claude again.": {
       "localizations": {
         "ru": {
@@ -613,6 +623,16 @@
         }
       }
     },
+    "Clear": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить"
+          }
+        }
+      }
+    },
     "Close": {
       "localizations": {
         "ru": {
@@ -903,6 +923,16 @@
         }
       }
     },
+    "Could not transcribe": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось распознать речь"
+          }
+        }
+      }
+    },
     "Couldn't load connections.": {
       "localizations": {
         "ru": {
@@ -963,6 +993,16 @@
         }
       }
     },
+    "Default": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "стандартный"
+          }
+        }
+      }
+    },
     "Delete": {
       "localizations": {
         "ru": {
@@ -1013,6 +1053,16 @@
         }
       }
     },
+    "Device": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Устройство"
+          }
+        }
+      }
+    },
     "Devices": {
       "localizations": {
         "ru": {
@@ -1039,6 +1089,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Диктовка"
+          }
+        }
+      }
+    },
+    "Dictation is unavailable": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Диктовка недоступна"
           }
         }
       }
@@ -1183,6 +1243,16 @@
         }
       }
     },
+    "Enhanced": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "улучшенный"
+          }
+        }
+      }
+    },
     "Enter a code": {
       "localizations": {
         "ru": {
@@ -1269,6 +1339,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fable недоступен до %@ — пока отвечает Opus"
+          }
+        }
+      }
+    },
+    "Female": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Женский"
           }
         }
       }
@@ -1423,6 +1503,16 @@
         }
       }
     },
+    "Hi! This is how I'll sound when I read answers aloud.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Привет! Так я буду звучать, когда читаю ответы вслух."
+          }
+        }
+      }
+    },
     "Hide details": {
       "localizations": {
         "ru": {
@@ -1439,6 +1529,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Если Claude пришлёт ссылку для входа на почту, скопируйте её и нажмите «Вставить ссылку из письма»."
+          }
+        }
+      }
+    },
+    "Interface language": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Язык интерфейса"
           }
         }
       }
@@ -1469,6 +1569,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Он удалится на всех ваших устройствах."
+          }
+        }
+      }
+    },
+    "Language: System": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Системный"
           }
         }
       }
@@ -1589,6 +1705,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Составь план тренировок на неделю для новичка"
+          }
+        }
+      }
+    },
+    "Male": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мужской"
+          }
+        }
+      }
+    },
+    "Microphone access is off": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет доступа к микрофону"
           }
         }
       }
@@ -2013,6 +2149,16 @@
         }
       }
     },
+    "Play sample": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прослушать"
+          }
+        }
+      }
+    },
     "Point the camera at the QR code on your other device": {
       "localizations": {
         "ru": {
@@ -2029,6 +2175,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Наведите камеру на код на другом устройстве"
+          }
+        }
+      }
+    },
+    "Premium": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "премиум"
           }
         }
       }
@@ -2473,12 +2629,32 @@
         }
       }
     },
+    "Some system screens switch language after you reopen AK.AI.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Часть системных экранов сменит язык после перезапуска AK.AI."
+          }
+        }
+      }
+    },
     "Speaking…": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Говорю…"
+          }
+        }
+      }
+    },
+    "Speech": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Озвучка"
           }
         }
       }
@@ -2529,6 +2705,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Остановить диктовку"
+          }
+        }
+      }
+    },
+    "Stop sample": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановить"
           }
         }
       }

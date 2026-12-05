@@ -30,6 +30,7 @@ struct ReadingAloudView: View {
                     .padding(5)
             }
             .buttonStyle(GrowingButton())
+            .accessibilityLabel(Text("Stop"))
             
         }
         .padding(.horizontal)

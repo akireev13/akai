@@ -35,6 +35,7 @@ struct AttachmentTrayView: View {
                                 .foregroundStyle(Color.white, Color(.systemGray))
                         }
                         .buttonStyle(GrowingButton())
+                        .accessibilityLabel(Text("Remove"))
                         .offset(x: 6, y: -6)
                     }
                     .padding(.top, 6)

@@ -92,6 +92,7 @@ struct SidebarView: View {
                             .foregroundStyle(Palette.secondaryText)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Clear"))
                     .showIf(!searchText.isEmpty)
                 }
                 .padding(.leading, 14)

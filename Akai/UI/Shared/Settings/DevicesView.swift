@@ -283,7 +283,7 @@ struct DevicesView: View {
             if Date().timeIntervalSince(seen) < 60 {
                 parts.append(String(localized: "Active now"))
             } else {
-                let relative = RelativeDateTimeFormatter().localizedString(for: seen, relativeTo: Date())
+                let relative = seen.formatted(.relative(presentation: .numeric).locale(AppLanguage.locale))
                 parts.append(String(localized: "Last active \(relative)"))
             }
         }

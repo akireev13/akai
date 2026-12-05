@@ -19,11 +19,11 @@ extension Date {
         }
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: self), to: calendar.startOfDay(for: .now)).day ?? 0
         if days < 7 {
-            return formatted(.dateTime.weekday(.wide)).capitalized
+            return formatted(.dateTime.weekday(.wide).locale(AppLanguage.locale)).capitalized
         }
         if calendar.isDate(self, equalTo: .now, toGranularity: .year) {
-            return formatted(.dateTime.day().month(.wide))
+            return formatted(.dateTime.day().month(.wide).locale(AppLanguage.locale))
         }
-        return formatted(.dateTime.day().month(.wide).year())
+        return formatted(.dateTime.day().month(.wide).year().locale(AppLanguage.locale))
     }
 }

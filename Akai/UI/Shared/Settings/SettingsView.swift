@@ -27,6 +27,7 @@ struct SettingsView: View {
     @AppStorage(TextScale.storageKey) private var textScale: Double = TextScale.platformDefault
     @AppStorage(DictationLanguage.storageKey) private var dictationLanguage: DictationLanguage = .automatic
     @AppStorage(DictationRecognition.storageKey) private var dictationRecognition: DictationRecognition = .automatic
+    @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .system
 
     private var account: AccountStore {
         AccountStore.shared
@@ -291,7 +292,16 @@ struct SettingsView: View {
     }
 
     private var appSection: some View {
-        Section(header: Text("App").appFont(.headline)) {
+        Section {
+            Picker(selection: languageBinding) {
+                Text("Language: System").tag(AppLanguage.system)
+                Text(verbatim: "Русский").tag(AppLanguage.russian)
+                Text(verbatim: "English").tag(AppLanguage.english)
+            } label: {
+                Label("Interface language", systemImage: "character.bubble")
+                    .foregroundStyle(Color(.label))
+            }
+
             Picker(selection: $colorScheme) {
                 ForEach(AppColorScheme.allCases) { scheme in
                     Self.schemeTitle(scheme).tag(scheme)
@@ -303,7 +313,7 @@ struct SettingsView: View {
 
             Picker(selection: $textScale) {
                 ForEach(TextScale.steps, id: \.self) { step in
-                    Text(step.formatted(.percent.precision(.fractionLength(0)))).tag(step)
+                    Text(step.formatted(.percent.precision(.fractionLength(0)).locale(AppLanguage.locale))).tag(step)
                 }
             } label: {
                 Label("Interface size", systemImage: "textformat.size")
@@ -316,6 +326,13 @@ struct SettingsView: View {
                     .foregroundStyle(Color(.label))
             }
 #endif
+        } header: {
+            Text("App").appFont(.headline)
+        } footer: {
+            if AppLanguage.resolve(language) != AppLanguage.launchCode {
+                Text("Some system screens switch language after you reopen AK.AI.")
+                    .appFont(.footnote)
+            }
         }
     }
 
@@ -373,6 +390,17 @@ struct SettingsView: View {
         Binding(
             get: { AccountStore.shared.level },
             set: { AccountStore.shared.selectLevel($0) }
+        )
+    }
+
+    private var languageBinding: Binding<AppLanguage> {
+        Binding(
+            get: { language },
+            set: { value in
+                guard value != language else { return }
+                AppLanguage.select(value)
+                WatchLink.shared.languageChanged()
+            }
         )
     }
 

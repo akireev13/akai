@@ -18,7 +18,7 @@ enum RecencyStamp {
             return String(localized: "Yesterday")
         }
         if days(from: date, to: now) < 7 {
-            return date.formatted(.dateTime.weekday(.wide)).capitalizedFirst
+            return date.formatted(.dateTime.weekday(.wide).locale(AppLanguage.locale)).capitalizedFirst
         }
         return date.formatted(.dateTime.day().month(.defaultDigits).year(.twoDigits))
     }

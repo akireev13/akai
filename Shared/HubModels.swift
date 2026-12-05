@@ -564,7 +564,7 @@ struct HubDevice: Decodable, Identifiable, Hashable {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "no device id"))
         }
         self.id = id
-        name = c.string("name") ?? "Device"
+        name = c.string("name") ?? String(localized: "Device")
         createdAt = hubDate(c.double("created_at"))
         lastSeen = hubDate(c.double("last_seen"))
         current = c.bool("current") ?? false

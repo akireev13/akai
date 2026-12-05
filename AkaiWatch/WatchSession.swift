@@ -61,6 +61,7 @@ final class WatchSession: NSObject {
         }
         WatchStore.shared.isRequestingKey = true
         session.sendMessage(request, replyHandler: { @Sendable reply in
+            AppLanguage.receive(reply)
             let message = PhoneMessage(reply)
             Task { @MainActor in
                 WatchStore.shared.isRequestingKey = false
@@ -105,6 +106,7 @@ extension WatchSession: WCSessionDelegate {
             }
             return
         }
+        AppLanguage.receive(session.receivedApplicationContext)
         let context = PhoneMessage(session.receivedApplicationContext)
         Task { @MainActor in
             WatchSession.shared.activated(context)
@@ -119,10 +121,12 @@ extension WatchSession: WCSessionDelegate {
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        AppLanguage.receive(applicationContext)
         deliver(PhoneMessage(applicationContext))
     }
 
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        AppLanguage.receive(userInfo)
         deliver(PhoneMessage(userInfo))
     }
 

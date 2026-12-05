@@ -72,9 +72,7 @@ final class HubClient: @unchecked Sendable {
         request.httpMethod = method
         request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let language = Bundle.main.preferredLocalizations.first {
-            request.setValue(language, forHTTPHeaderField: "Accept-Language")
-        }
+        request.setValue(AppLanguage.code, forHTTPHeaderField: "Accept-Language")
         if let apiKey {
             request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         }

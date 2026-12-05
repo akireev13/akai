@@ -18,7 +18,7 @@ struct ClaudeBannerText {
         case "expiring":
             title = String(localized: "Claude sign-in ends soon")
             if let expiresAt {
-                let day = expiresAt.formatted(.dateTime.day().month())
+                let day = expiresAt.formatted(.dateTime.day().month().locale(AppLanguage.locale))
                 text = String(localized: "The sign-in is valid until \(day). Reconnect in advance, it takes a minute.")
             } else {
                 text = String(localized: "Reconnect in advance, it takes a minute.")

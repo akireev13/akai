@@ -17,10 +17,10 @@ extension AVSpeechSynthesisVoice {
         
         let qualityString = {
             switch self.quality.rawValue {
-            case 1: return "Default"
-            case 2: return "Enhanced"
-            case 3: return "Premium"
-            default: return "Unknown"
+            case 1: return String(localized: "Default")
+            case 2: return String(localized: "Enhanced")
+            case 3: return String(localized: "Premium")
+            default: return String(localized: "Unknown")
             }
         }()
         

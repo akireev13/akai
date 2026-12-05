@@ -111,6 +111,16 @@
         }
       }
     },
+    "Device": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Устройство"
+          }
+        }
+      }
+    },
     "Done.": {
       "localizations": {
         "ru": {

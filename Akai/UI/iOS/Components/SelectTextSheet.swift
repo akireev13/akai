@@ -29,6 +29,7 @@ struct SelectTextSheet: View {
                             .padding(7)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Close"))
                 }
                 .padding()
             }
