@@ -653,6 +653,16 @@
         }
       }
     },
+    "Details": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подробности"
+          }
+        }
+      }
+    },
     "Devices": {
       "localizations": {
         "ru": {
@@ -1003,6 +1013,16 @@
         }
       }
     },
+    "Hide details": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть подробности"
+          }
+        }
+      }
+    },
     "How can I help you today?": {
       "localizations": {
         "ru": {
@@ -1059,6 +1079,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Последняя активность %@"
+          }
+        }
+      }
+    },
+    "Last page: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последняя страница: %@"
           }
         }
       }
