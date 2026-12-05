@@ -10,7 +10,7 @@ on:
         default: both
 
 concurrency:
-  group: screens
+  group: screens-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
