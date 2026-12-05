@@ -149,16 +149,18 @@ struct MarkdownColours {
                     .relativeFrame(minWidth: .em(1.5), alignment: .trailing)
             }
             .table { configuration in
-                configuration.label
-                    .fixedSize(horizontal: false, vertical: true)
-                    .markdownTableBorderStyle(.init(color: tableRule))
-                    .markdownTableBackgroundStyle(
-                        TableBackgroundStyle { row, _ in
-                            row == 0 ? tableHeader : Color.clear
-                        }
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .markdownMargin(top: 0, bottom: rule)
+                TableScroll {
+                    configuration.label
+                        .fixedSize(horizontal: false, vertical: true)
+                        .markdownTableBorderStyle(.init(color: tableRule))
+                        .markdownTableBackgroundStyle(
+                            TableBackgroundStyle { row, _ in
+                                row == 0 ? tableHeader : Color.clear
+                            }
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .markdownMargin(top: 0, bottom: rule)
             }
             .tableCell { configuration in
                 configuration.label
@@ -179,5 +181,34 @@ struct MarkdownColours {
                     .overlay(divider)
                     .markdownMargin(top: rule, bottom: rule)
             }
+    }
+}
+
+private struct TableScroll<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            TableMinimumWidth {
+                content
+            }
+            ScrollView(.horizontal) {
+                TableMinimumWidth {
+                    content
+                }
+            }
+        }
+    }
+}
+
+private struct TableMinimumWidth: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let table = subviews.first else { return .zero }
+        let width = proposal.width ?? table.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width
+        return table.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
     }
 }
