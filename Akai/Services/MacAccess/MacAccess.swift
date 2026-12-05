@@ -214,7 +214,7 @@ final class MacAccess {
             state = .signedOut
             return
         }
-        if let link, link.credentials == credentials {
+        if let link, link.credentials.baseURL == credentials.baseURL, link.credentials.apiKey == credentials.apiKey {
             link.sendUpdate()
         } else {
             link?.stop()
