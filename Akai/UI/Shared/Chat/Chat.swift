@@ -23,7 +23,7 @@ struct Chat: View {
     }
 
     func toggleMenu() {
-        withAnimation(.spring) {
+        withAnimation(.interpolatingSpring(stiffness: 600, damping: 44)) {
             showMenu.toggle()
         }
         Haptics.shared.mediumTap()
@@ -61,7 +61,7 @@ struct Chat: View {
                 onConversationTap: onConversationTap
             )
 #else
-            SideBarStack(sidebarWidth: 300, showSidebar: $showMenu, sidebar: {
+            SideBarStack(showSidebar: $showMenu, sidebar: {
                 SidebarView(
                     conversationStore: conversationStore,
                     accountStore: accountStore,

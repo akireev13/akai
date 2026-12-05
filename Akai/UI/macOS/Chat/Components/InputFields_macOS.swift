@@ -55,6 +55,7 @@ struct InputFieldsView: View {
             accountStore: accountStore,
             canSend: canSend,
             onSend: { sendMessage() },
+            expandable: !message.isEmpty,
             field: {
                 TextField("", text: $message.animation(.easeOut(duration: 0.2)), prompt: ComposerPrompt.text, axis: .vertical)
                     .focused($isFocusedInput)

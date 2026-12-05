@@ -7,6 +7,7 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
     var canSend: Bool
     var onSend: () -> Void
     var onVoice: (() -> Void)?
+    var expandable: Bool
     private let field: Field
     private let attach: Attach
     private let mic: Mic
@@ -17,6 +18,7 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
         canSend: Bool,
         onSend: @escaping () -> Void,
         onVoice: (() -> Void)? = nil,
+        expandable: Bool = true,
         @ViewBuilder field: () -> Field,
         @ViewBuilder attach: () -> Attach,
         @ViewBuilder mic: () -> Mic
@@ -26,6 +28,7 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
         self.canSend = canSend
         self.onSend = onSend
         self.onVoice = onVoice
+        self.expandable = expandable
         self.field = field()
         self.attach = attach()
         self.mic = mic()
@@ -41,7 +44,7 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
                 AttachmentTrayView(items: conversationStore.draft, onRemove: conversationStore.removeAttachment)
             }
 
-            ComposerLayout(control: control) {
+            ComposerLayout(control: control, expandable: expandable) {
                 attach
                 field
                 mic
@@ -86,6 +89,7 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
 
 struct ComposerLayout: Layout {
     var control: CGFloat
+    var expandable: Bool = true
     var spacing: CGFloat = 4
 
     private func height(of field: LayoutSubview, width: CGFloat) -> CGFloat {
@@ -97,7 +101,7 @@ struct ComposerLayout: Layout {
     }
 
     private func expanded(_ field: LayoutSubview, width: CGFloat) -> Bool {
-        height(of: field, width: compactFieldWidth(width)) > control * 0.7
+        expandable && height(of: field, width: compactFieldWidth(width)) > control * 0.7
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -120,7 +124,7 @@ struct ComposerLayout: Layout {
         attach.place(at: CGPoint(x: bounds.minX, y: rowY), proposal: square)
         mic.place(at: CGPoint(x: bounds.maxX - control * 2 - spacing, y: rowY), proposal: square)
         send.place(at: CGPoint(x: bounds.maxX - control, y: rowY), proposal: square)
-        if bounds.height > control + 1 {
+        if expandable && bounds.height > control + 1 {
             let width = max(bounds.width - 16, 1)
             field.place(
                 at: CGPoint(x: bounds.minX + 8, y: bounds.minY + 12),
@@ -128,7 +132,7 @@ struct ComposerLayout: Layout {
             )
         } else {
             let width = compactFieldWidth(bounds.width)
-            let fieldHeight = height(of: field, width: width)
+            let fieldHeight = min(height(of: field, width: width), control)
             field.place(
                 at: CGPoint(x: bounds.minX + control + spacing + 4, y: bounds.midY - fieldHeight / 2),
                 proposal: ProposedViewSize(width: width, height: fieldHeight)

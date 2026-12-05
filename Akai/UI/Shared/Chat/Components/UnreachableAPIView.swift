@@ -9,30 +9,43 @@
 import SwiftUI
 import ActivityIndicatorView
 
+struct PromptCardSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(Palette.border, lineWidth: 1)
+            }
+            .shadow(color: Color.black.opacity(0.06), radius: 6, x: 0, y: 3)
+    }
+}
+
+extension View {
+    func promptCardSurface() -> some View {
+        modifier(PromptCardSurface())
+    }
+}
+
 struct UnreachableAPIView: View {
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("No connection to the server. Reconnecting…")
-                    .lineLimit(nil)
-                    .fontWeight(.medium)
-                    .appFont(size: 14)
-                    .foregroundStyle(Color(.label))
-            }
+            Text("No connection to the server. Reconnecting…")
+                .appFont(size: Metrics.type(16), weight: .semibold)
+                .foregroundStyle(Palette.text)
+                .fixedSize(horizontal: false, vertical: true)
 
-            Spacer()
+            Spacer(minLength: 0)
 
             ActivityIndicatorView(isVisible: .constant(true), type: .growingCircle)
+                .foregroundStyle(Palette.secondaryText)
                 .scaledFrame(width: 21, height: 21)
                 .accessibilityLabel(Text("Reconnecting to the server"))
         }
-        .padding()
-        .background(Color(.systemRed).opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color(.systemRed).opacity(0.2), lineWidth: 1)
-        }
-        .padding()
+        .promptCardSurface()
+        .padding(.horizontal, 16)
     }
 }
 
@@ -41,45 +54,37 @@ struct ClaudeBannerView: View {
     @State private var showConnect = false
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .appFont(size: 14, weight: .medium)
-                    .foregroundStyle(Color(.label))
-                    .lineLimit(2)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .appFont(size: Metrics.type(16), weight: .semibold)
+                .foregroundStyle(Palette.text)
+                .lineLimit(2)
 
-                if !content.text.isEmpty {
-                    Text(content.text)
-                        .appFont(size: 13)
-                        .foregroundStyle(Color(.systemGray))
-                        .lineLimit(4)
-                }
+            if !content.text.isEmpty {
+                Text(content.text)
+                    .appFont(size: Metrics.type(13))
+                    .foregroundStyle(Palette.secondaryText)
+                    .lineLimit(4)
             }
-
-            Spacer()
 
             Button(action: {
                 Haptics.shared.mediumTap()
                 showConnect = true
             }) {
                 Text(actionTitle)
-                    .appFont(size: 14, weight: .semibold)
-                    .foregroundStyle(Color.white)
+                    .appFont(size: Metrics.type(16), weight: .semibold)
+                    .foregroundStyle(Palette.onPrimary)
                     .lineLimit(1)
+                    .padding(.horizontal, 16)
+                    .scaledFrame(height: Metrics.control)
+                    .background(Palette.primary, in: Capsule())
+                    .contentShape(Capsule())
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(Color.accentColor, in: Capsule())
-            .buttonStyle(GrowingButton())
-            .layoutPriority(1)
+            .buttonStyle(PrimaryDiscStyle())
+            .padding(.top, 12)
         }
-        .padding()
-        .background(Color(.systemRed).opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color(.systemRed).opacity(0.2), lineWidth: 1)
-        }
-        .padding()
+        .promptCardSurface()
+        .padding(.horizontal, 16)
         .sheet(isPresented: $showConnect, onDismiss: {
             Task {
                 await AccountStore.shared.refreshClaude(fresh: true)

@@ -27,7 +27,7 @@ enum RecencyStamp {
         if days(from: date, to: now) < 7 {
             return date.formatted(.dateTime.weekday(.wide)).capitalizedFirst
         }
-        return date.formatted(date: .numeric, time: .omitted)
+        return date.formatted(.dateTime.day().month(.defaultDigits).year(.twoDigits))
     }
 
     static func days(from date: Date, to now: Date) -> Int {

@@ -69,10 +69,10 @@ struct ChatView: View {
 
                     if !appStore.isReachable {
                         UnreachableAPIView()
-                            .frame(maxWidth: Metrics.column)
+                            .frame(maxWidth: Metrics.column + 32)
                     } else if let banner = accountStore.banner {
                         ClaudeBannerView(banner: banner)
-                            .frame(maxWidth: Metrics.column)
+                            .frame(maxWidth: Metrics.column + 32)
                     }
 
                     composer

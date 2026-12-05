@@ -3,6 +3,7 @@
 //  Enchanted
 //
 //  Created by Augustinas Malinauskas on 09/12/2023.
+//  Modified for Akai by Andrei Kireyeu, 2026.
 //
 
 import SwiftUI
@@ -10,68 +11,99 @@ import SwiftUI
 struct SideBarStack<SidebarContent: View, Content: View>: View {
     let sidebarContent: SidebarContent
     let mainContent: Content
-    let sidebarWidth: CGFloat
-    @State var offset: CGFloat = 0
+    let fraction: CGFloat
     @Binding var showSidebar: Bool
-    
-    init(sidebarWidth: CGFloat, showSidebar: Binding<Bool>, @ViewBuilder sidebar: ()->SidebarContent, @ViewBuilder content: ()->Content) {
+    @GestureState private var drag: CGFloat = 0
+
+    static var spring: Animation {
+        .interpolatingSpring(stiffness: 600, damping: 44)
+    }
+
+    init(fraction: CGFloat = 0.84, showSidebar: Binding<Bool>, @ViewBuilder sidebar: () -> SidebarContent, @ViewBuilder content: () -> Content) {
         self.mainContent = content()
         self.sidebarContent = sidebar()
-        self.sidebarWidth = sidebarWidth
+        self.fraction = fraction
         self._showSidebar = showSidebar
-        self._offset = State(initialValue: showSidebar.wrappedValue ? sidebarWidth : 0)
     }
-    
+
     var body: some View {
-        ZStack(alignment: .leading) {
-            sidebarContent
-                .frame(width: sidebarWidth, alignment: .center)
-                .offset(x: showSidebar ? offset - sidebarWidth : -sidebarWidth, y: 0)
-                .gesture(DragGesture().onChanged({ gesture in
-                    let t = gesture.translation.width
-                    if t > 0 {
-                        return
-                    }
-                    
-                    withAnimation(.spring) {
-                        offset = sidebarWidth + t
-                    }
-                }).onEnded({ gesture in
-                    withAnimation(.spring) {
-                        if -offset < 100 {
-                            offset = 0
-                        } else {
-                            offset = sidebarWidth
-                        }
-                        showSidebar = false
-                    }
-                    
-                }))
-            mainContent
-                .overlay(
-                    Group {
-                        if showSidebar {
-                            Color.black
+        GeometryReader { proxy in
+            let width = (proxy.size.width * fraction).rounded()
+            let offset = min(max((showSidebar ? width : 0) + drag, 0), width)
+            let progress = width > 0 ? offset / width : 0
+            let radius = 36 * progress
+
+            ZStack(alignment: .leading) {
+                sidebarContent
+                    .frame(width: width)
+                    .offset(x: offset - width)
+                    .gesture(closeGesture(width: width))
+
+                mainContent
+                    .overlay {
+                        if progress > 0 {
+                            Palette.dynamic(0xD6D6D6, 0x262626)
+                                .opacity(0.5 * progress)
                                 .ignoresSafeArea()
-                                .opacity(showSidebar ? (offset/sidebarWidth * 0.22) : 0.08)
-                                .onTapGesture {
-                                    withAnimation(.spring) {
-                                        self.offset = 0
-                                        self.showSidebar = false
-                                    }
-                                }
+                                .contentShape(Rectangle())
+                                .onTapGesture(perform: close)
+                                .gesture(closeGesture(width: width))
                         }
                     }
-                )
-                .offset(x: showSidebar ? offset : 0, y: 0)
-            
-        }
-        .onChange(of: showSidebar) { oldValue, newValue in
-            if newValue {
-                withAnimation(.spring) {
-                    offset = sidebarWidth
-                }
+                    .mask {
+                        RoundedRectangle(cornerRadius: radius, style: .continuous)
+                            .ignoresSafeArea()
+                    }
+                    .overlay {
+                        if progress > 0 {
+                            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                                .stroke(Palette.text.opacity(0.12 * progress), lineWidth: 1)
+                                .ignoresSafeArea()
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .overlay(alignment: .leading) {
+                        if !showSidebar {
+                            Color.clear
+                                .frame(width: 16)
+                                .contentShape(Rectangle())
+                                .gesture(openGesture(width: width))
+                        }
+                    }
+                    .offset(x: offset)
             }
         }
+    }
+
+    private func close() {
+        withAnimation(Self.spring) {
+            showSidebar = false
+        }
+    }
+
+    private func closeGesture(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 10)
+            .updating($drag) { value, state, _ in
+                state = min(value.translation.width, 0)
+            }
+            .onEnded { value in
+                let projected = value.predictedEndTranslation.width
+                withAnimation(Self.spring) {
+                    showSidebar = !(value.translation.width < -width / 3 || projected < -width / 2)
+                }
+            }
+    }
+
+    private func openGesture(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 10)
+            .updating($drag) { value, state, _ in
+                state = max(value.translation.width, 0)
+            }
+            .onEnded { value in
+                let projected = value.predictedEndTranslation.width
+                withAnimation(Self.spring) {
+                    showSidebar = value.translation.width > width / 3 || projected > width / 2
+                }
+            }
     }
 }

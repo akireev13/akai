@@ -125,6 +125,7 @@ struct ChatView: View {
             canSend: canSend,
             onSend: onMessageSubmit,
             onVoice: voiceAction,
+            expandable: !message.isEmpty,
             field: {
                 TextField("", text: $message, prompt: ComposerPrompt.text, axis: .vertical)
                     .focused($isFocusedInput)
