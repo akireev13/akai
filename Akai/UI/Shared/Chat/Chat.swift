@@ -23,7 +23,7 @@ struct Chat: View {
     }
 
     func toggleMenu() {
-        withAnimation(.interpolatingSpring(stiffness: 600, damping: 44)) {
+        withAnimation(SidebarMotion.spring) {
             showMenu.toggle()
         }
     }
@@ -32,14 +32,14 @@ struct Chat: View {
         Task {
             await conversationStore.selectConversation(conversation)
         }
-        withAnimation(.interpolatingSpring(stiffness: 600, damping: 44)) {
+        withAnimation(SidebarMotion.spring) {
             showMenu = false
         }
     }
 
     func newConversation() {
         conversationStore.newConversation()
-        withAnimation(.interpolatingSpring(stiffness: 600, damping: 44)) {
+        withAnimation(SidebarMotion.spring) {
             showMenu = false
         }
 #if os(iOS)
