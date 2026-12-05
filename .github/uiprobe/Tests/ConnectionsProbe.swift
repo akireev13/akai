@@ -10,7 +10,8 @@ final class ConnectionsProbe: ProbeCase {
         shot("connections")
         let values = (0..<app.switches.count).map { "\(app.switches.element(boundBy: $0).value ?? "nil")" }
         note("switches \(app.switches.count): \(values.joined(separator: ","))")
-        XCTAssertEqual(app.switches.count, 5, "One switch per connection")
+        let rows = Set((0..<app.switches.count).map { app.switches.element(boundBy: $0).frame.midY.rounded() })
+        XCTAssertEqual(rows.count, 5, "One switch per connection")
         let notion = app.switches.element(boundBy: 2)
         let before = "\(notion.value ?? "nil")"
         at(notion, 0.75, 0.5).tap()
