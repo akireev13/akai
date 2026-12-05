@@ -65,7 +65,7 @@ struct ClaudeConnectView: View {
         if let reconnect {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Sign in to Claude below and press “Authorize”. Akai connects by itself.")
+                    Text("Sign in to Claude below and press “Authorize”. AK.AI connects by itself.")
                     Text("If Claude emails you a sign-in link, copy the link and press “Paste the link from the email”.")
                 }
                 .appFont(size: 14)
@@ -354,7 +354,7 @@ struct ClaudeConnectView: View {
 
     private struct ProxyFailure: LocalizedError {
         var errorDescription: String? {
-            String(localized: "The server sent a sign-in proxy Akai cannot use.")
+            String(localized: "The server sent a sign-in proxy AK.AI cannot use.")
         }
     }
 

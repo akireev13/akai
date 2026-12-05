@@ -16,11 +16,6 @@ struct EmptyConversaitonView: View, KeyboardReadable {
     @State private var isKeyboardVisible = false
 #endif
     
-#if os(macOS)
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 15), count: 4)
-#else
-    private let columns = [GridItem(.flexible()), GridItem(.flexible())]
-#endif
     @State private var visibleItems = Set<Int>()
     
     var body: some View {
@@ -60,7 +55,7 @@ struct EmptyConversaitonView: View, KeyboardReadable {
     private var content: some View {
         VStack(spacing: 25) {
             VStack(alignment: .center) {
-                Text("Akai")
+                Text(verbatim: "AK.AI")
                     .appFont(size: 46, weight: .thin)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(
@@ -72,24 +67,49 @@ struct EmptyConversaitonView: View, KeyboardReadable {
                     )
             }
             
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 15) {
-                ForEach(0..<prompts.prefix(4).count, id: \.self) { index in
-                    promptButton(for: prompts[index], index: index)
+            cards
+                .onAppear {
+                    for index in 0..<4 {
+                        DispatchQueue.main.async {
+                            visibleItems.insert(index)
+                        }
+                    }
                 }
-            }
-            .onAppear {
-                for index in 0..<4 {
-                    DispatchQueue.main.async {
-                        visibleItems.insert(index)
+                .frame(maxWidth: 700)
+                .padding()
+                .transition(AnyTransition(.opacity).combined(with: .slide))
+#if os(iOS)
+                .showIf(!isKeyboardVisible)
+#endif
+        }
+    }
+
+    @ViewBuilder
+    private var cards: some View {
+#if os(macOS)
+        ViewThatFits(in: .horizontal) {
+            cardGrid(columns: 4)
+            cardGrid(columns: 2)
+        }
+#else
+        cardGrid(columns: 2)
+#endif
+    }
+
+    private func cardGrid(columns: Int) -> some View {
+        let count = min(prompts.count, 4)
+        let rows = stride(from: 0, to: count, by: columns).map { Array($0..<min($0 + columns, count)) }
+        return Grid(horizontalSpacing: 15, verticalSpacing: 15) {
+            ForEach(rows, id: \.self) { row in
+                GridRow {
+                    ForEach(row, id: \.self) { index in
+                        promptButton(for: prompts[index], index: index)
+#if os(macOS)
+                            .frame(minWidth: 150, idealWidth: 150, maxWidth: .infinity)
+#endif
                     }
                 }
             }
-            .frame(maxWidth: 700)
-            .padding()
-            .transition(AnyTransition(.opacity).combined(with: .slide))
-#if os(iOS)
-            .showIf(!isKeyboardVisible)
-#endif
         }
     }
 

@@ -6,6 +6,8 @@
 	<string>$(AKAI_GOOGLE_CLIENT_ID)</string>
 	<key>AkaiGoogleServerClientID</key>
 	<string>$(AKAI_GOOGLE_SERVER_CLIENT_ID)</string>
+	<key>CFBundleName</key>
+	<string>AK.AI</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

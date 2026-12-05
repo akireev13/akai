@@ -29,7 +29,7 @@ struct SignedOutView: View {
                 VStack(spacing: 12) {
                     AkaiMark(size: 44)
                         .padding(.top, 4)
-                    Text("Open Akai on your iPhone to connect the watch")
+                    Text("Open AK.AI on your iPhone to connect the watch")
                         .font(.footnote)
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)

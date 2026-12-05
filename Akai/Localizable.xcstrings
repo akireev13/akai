@@ -63,6 +63,56 @@
         }
       }
     },
+    "AK.AI account": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аккаунт AK.AI"
+          }
+        }
+      }
+    },
+    "AK.AI is based on Enchanted by Augustinas Malinauskas and has been modified.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AK.AI создан на основе Enchanted (автор — Augustinas Malinauskas) и изменён."
+          }
+        }
+      }
+    },
+    "AK.AI is built with these open-source components.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В AK.AI используются эти компоненты с открытым кодом."
+          }
+        }
+      }
+    },
+    "AK.AI needs your Claude subscription to answer. You do this once.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы отвечать, нужна ваша подписка Claude. Это делается один раз."
+          }
+        }
+      }
+    },
+    "AK.AI will not answer until you connect Claude again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AK.AI не будет отвечать, пока вы снова не подключите Claude."
+          }
+        }
+      }
+    },
     "Account": {
       "localizations": {
         "ru": {
@@ -103,66 +153,6 @@
         }
       }
     },
-    "Akai": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Akai"
-          }
-        }
-      }
-    },
-    "Akai account": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Аккаунт Akai"
-          }
-        }
-      }
-    },
-    "Akai is based on Enchanted by Augustinas Malinauskas and has been modified.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Akai создан на основе Enchanted (автор — Augustinas Malinauskas) и изменён."
-          }
-        }
-      }
-    },
-    "Akai is built with these open-source components.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "В Akai используются эти компоненты с открытым кодом."
-          }
-        }
-      }
-    },
-    "Akai needs your Claude subscription to answer. You do this once.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Чтобы отвечать, нужна ваша подписка Claude. Это делается один раз."
-          }
-        }
-      }
-    },
-    "Akai will not answer until you connect Claude again.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Akai не будет отвечать, пока вы снова не подключите Claude."
-          }
-        }
-      }
-    },
     "Allow": {
       "localizations": {
         "ru": {
@@ -173,12 +163,12 @@
         }
       }
     },
-    "Allow Akai to use the camera in Settings to scan the QR code.": {
+    "Allow AK.AI to use the camera in Settings to scan the QR code.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Разрешите Akai доступ к камере в Настройках, чтобы сканировать QR-код."
+            "value": "Разрешите AK.AI доступ к камере в Настройках, чтобы сканировать QR-код."
           }
         }
       }
@@ -1093,12 +1083,12 @@
         }
       }
     },
-    "On the new device open Akai and scan this code, or enter the code": {
+    "On the new device open AK.AI and scan this code, or enter the code": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "На новом устройстве откройте Akai и отсканируйте этот QR-код или введите код"
+            "value": "На новом устройстве откройте AK.AI и отсканируйте этот QR-код или введите код"
           }
         }
       }
@@ -1483,12 +1473,12 @@
         }
       }
     },
-    "Sign in to Claude below and press “Authorize”. Akai connects by itself.": {
+    "Sign in to Claude below and press “Authorize”. AK.AI connects by itself.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Войдите в Claude ниже и нажмите «Authorize». Akai подключится сам."
+            "value": "Войдите в Claude ниже и нажмите «Authorize». AK.AI подключится сам."
           }
         }
       }
@@ -1503,12 +1493,12 @@
         }
       }
     },
-    "Sign out of Akai?": {
+    "Sign out of AK.AI?": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выйти из Akai?"
+            "value": "Выйти из AK.AI?"
           }
         }
       }
@@ -1643,12 +1633,12 @@
         }
       }
     },
-    "The clipboard has no Akai pairing link. Copy the link on another device first.": {
+    "The clipboard has no AK.AI pairing link. Copy the link on another device first.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "В буфере обмена нет ссылки для входа в Akai. Сначала скопируйте ссылку на другом устройстве."
+            "value": "В буфере обмена нет ссылки для входа в AK.AI. Сначала скопируйте ссылку на другом устройстве."
           }
         }
       }
@@ -1683,12 +1673,12 @@
         }
       }
     },
-    "The server sent a sign-in proxy Akai cannot use.": {
+    "The server sent a sign-in proxy AK.AI cannot use.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сервер прислал прокси для входа, которым Akai не может воспользоваться."
+            "value": "Сервер прислал прокси для входа, которым AK.AI не может воспользоваться."
           }
         }
       }
@@ -1733,12 +1723,12 @@
         }
       }
     },
-    "This QR code is not an Akai pairing code.": {
+    "This QR code is not an AK.AI pairing code.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Это не QR-код для входа в Akai."
+            "value": "Это не QR-код для входа в AK.AI."
           }
         }
       }

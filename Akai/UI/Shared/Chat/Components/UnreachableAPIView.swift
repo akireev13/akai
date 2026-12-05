@@ -71,6 +71,7 @@ struct ClaudeBannerView: View {
             .padding(.vertical, 8)
             .background(Color.accentColor, in: Capsule())
             .buttonStyle(GrowingButton())
+            .layoutPriority(1)
         }
         .padding()
         .background(Color(.systemRed).opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))

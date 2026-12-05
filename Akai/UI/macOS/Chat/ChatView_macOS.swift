@@ -75,7 +75,7 @@ struct ChatView: View {
             .frame(minWidth: 400, maxWidth: .infinity, minHeight: 400, maxHeight: .infinity)
             .toolbar {
                 ToolbarItem(placement: .navigation) {
-                    Text(conversationStore.selectedConversation?.name ?? "Akai")
+                    Text(conversationStore.selectedConversation?.name ?? "AK.AI")
                         .appFont(.headline)
                         .lineLimit(1)
                 }

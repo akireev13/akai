@@ -8,6 +8,11 @@ flags=(-project Akai.xcodeproj -scheme Akai -configuration Debug -clonedSourcePa
 xcodebuild build "${flags[@]}" -destination "generic/platform=macOS" CODE_SIGN_STYLE=Manual "CODE_SIGN_IDENTITY=-" DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= | xcbeautify --renderer github-actions
 app="$PWD/.build/Build/Products/Debug/Akai.app"
 containers="$HOME/Library/Containers/dev.kireyeu.akai/Data/Documents"
+plutil -extract CFBundleName raw "$app/Contents/Info.plist" | sed 's/^/CFBundleName: /'
+plutil -extract CFBundleDisplayName raw "$app/Contents/Info.plist" | sed 's/^/CFBundleDisplayName: /'
+for lang in en ru; do
+  find "$app/Contents/Resources" -path "*$lang.lproj/InfoPlist.strings" -exec plutil -convert json -o - {} \; | sed "s/^/$lang InfoPlist.strings: /"
+done
 
 macshot() {
   local name=$1 screen=$2 size=$3

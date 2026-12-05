@@ -9,7 +9,7 @@ struct ClaudeBannerText {
         switch banner.state {
         case "not_connected":
             title = String(localized: "Connect your Claude")
-            text = String(localized: "Akai needs your Claude subscription to answer. You do this once.")
+            text = String(localized: "AK.AI needs your Claude subscription to answer. You do this once.")
             action = String(localized: "Connect Claude")
         case "disconnected":
             title = String(localized: "Claude signed you out")
