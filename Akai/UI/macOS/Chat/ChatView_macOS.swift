@@ -32,6 +32,18 @@ struct ChatView: View {
         .frame(maxWidth: Metrics.column)
     }
 
+    private var sidebarToggle: some View {
+        Button {
+            withAnimation {
+                columnVisibility = columnVisibility == .detailOnly ? .doubleColumn : .detailOnly
+            }
+        } label: {
+            Label("Chats", systemImage: "sidebar.left")
+        }
+        .controlSize(.large)
+        .help(Text("Chats"))
+    }
+
     private var hasConversation: Bool {
         conversationStore.selectedConversation != nil || !conversationStore.messages.isEmpty
     }
@@ -44,6 +56,12 @@ struct ChatView: View {
                 onConversationTap: onConversationTap,
                 onNewConversationTap: onNewConversationTap
             )
+            .toolbar(removing: .sidebarToggle)
+            .toolbar {
+                ToolbarItem {
+                    sidebarToggle
+                }
+            }
             .navigationSplitViewColumnWidth(min: 320, ideal: 320, max: 480)
         } detail: {
             ZStack {
@@ -109,6 +127,7 @@ struct ChatView: View {
                 if hasConversation {
                     ToolbarItem(placement: .primaryAction) {
                         MoreOptionsMenuView(conversationStore: conversationStore, action: $chatAction)
+                            .controlSize(.large)
                     }
                 }
             }
