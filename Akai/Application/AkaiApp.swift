@@ -15,6 +15,9 @@ struct AkaiApp: App {
     init() {
         UserDefaults.standard.register(defaults: ["vibrations": true])
         WatchLink.shared.activate()
+#if DEBUG
+        DemoMode.apply()
+#endif
     }
 
     var body: some Scene {

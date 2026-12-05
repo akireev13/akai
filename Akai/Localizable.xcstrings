@@ -103,16 +103,6 @@
         }
       }
     },
-    "Akai": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Akai"
-          }
-        }
-      }
-    },
     "Akai account": {
       "localizations": {
         "ru": {
@@ -243,6 +233,16 @@
         }
       }
     },
+    "Attach": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прикрепить"
+          }
+        }
+      }
+    },
     "Attach Files": {
       "localizations": {
         "ru": {
@@ -279,6 +279,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Отменить"
+          }
+        }
+      }
+    },
+    "Chat with Akai": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Напишите Akai"
+          }
+        }
+      }
+    },
+    "Chats": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чаты"
           }
         }
       }
@@ -643,6 +663,16 @@
         }
       }
     },
+    "Dictate": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Диктовка"
+          }
+        }
+      }
+    },
     "Disconnect": {
       "localizations": {
         "ru": {
@@ -763,6 +793,16 @@
         }
       }
     },
+    "FILE": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ФАЙЛ"
+          }
+        }
+      }
+    },
     "Fable is unavailable until %@ — answers come from Opus": {
       "localizations": {
         "ru": {
@@ -789,6 +829,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "Подкинь десять идей подарка для друга, который любит книги"
+          }
+        }
+      }
+    },
+    "Good afternoon": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добрый день"
+          }
+        }
+      }
+    },
+    "Good afternoon, %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добрый день, %@"
+          }
+        }
+      }
+    },
+    "Good evening": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добрый вечер"
+          }
+        }
+      }
+    },
+    "Good evening, %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добрый вечер, %@"
+          }
+        }
+      }
+    },
+    "Good morning": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доброе утро"
+          }
+        }
+      }
+    },
+    "Good morning, %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доброе утро, %@"
+          }
+        }
+      }
+    },
+    "Good night": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доброй ночи"
+          }
+        }
+      }
+    },
+    "Good night, %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доброй ночи, %@"
           }
         }
       }
@@ -879,6 +999,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Помоги вежливо ответить на неприятное письмо"
+          }
+        }
+      }
+    },
+    "How can I help you today?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чем помочь сегодня?"
           }
         }
       }
@@ -983,22 +1113,22 @@
         }
       }
     },
-    "Message": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сообщение"
-          }
-        }
-      }
-    },
     "Model": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Модель"
+          }
+        }
+      }
+    },
+    "More": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё"
           }
         }
       }
@@ -1339,6 +1469,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Переименовать чат"
+          }
+        }
+      }
+    },
+    "Reply to Akai…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ответить Akai…"
           }
         }
       }

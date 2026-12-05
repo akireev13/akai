@@ -13,6 +13,7 @@ import UniformTypeIdentifiers
 struct InputFieldsView: View {
     @Binding var message: String
     var conversationStore: ConversationStore
+    var accountStore: AccountStore
     @Binding var editMessage: ChatMessage?
     @State var isRecording = false
 
@@ -49,19 +50,17 @@ struct InputFieldsView: View {
 #endif
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if !conversationStore.draft.isEmpty {
-                AttachmentTrayView(items: conversationStore.draft, onRemove: conversationStore.removeAttachment)
-                    .padding(.top, 8)
-            }
-
-            ZStack(alignment: .trailing) {
-                TextField("Message", text: $message.animation(.easeOut(duration: 0.3)), axis: .vertical)
+        ComposerView(
+            conversationStore: conversationStore,
+            accountStore: accountStore,
+            canSend: canSend,
+            onSend: { sendMessage() },
+            field: {
+                TextField(conversationStore.messages.isEmpty ? String(localized: "How can I help you today?") : String(localized: "Reply to Akai…"), text: $message.animation(.easeOut(duration: 0.2)), axis: .vertical)
                     .focused($isFocusedInput)
-                    .appFont(size: 14)
-                    .frame(maxWidth: .infinity)
-                    .scaledFrame(minHeight: 40)
-                    .clipped()
+                    .lineLimit(1...12)
+                    .appFont(size: Metrics.composerSize)
+                    .foregroundStyle(Palette.text)
                     .textFieldStyle(.plain)
 #if os(macOS)
                     .onSubmit {
@@ -76,58 +75,35 @@ struct InputFieldsView: View {
 #if os(macOS)
                     .addCustomHotkeys(hotkeys)
 #endif
-                    .padding(.trailing, 100)
-
-                HStack {
-                    RecordingView(isRecording: $isRecording.animation()) { transcription in
-                        withAnimation(.easeIn(duration: 0.3)) {
-                            self.message = transcription
+            },
+            attach: {
+                Button(action: { fileSelectingActive.toggle() }) {
+                    ComposerIcon(systemImage: "plus")
+                }
+                .buttonStyle(.plain)
+                .help(Text("Attach Files"))
+                .fileImporter(isPresented: $fileSelectingActive,
+                              allowedContentTypes: [.item],
+                              allowsMultipleSelection: true,
+                              onCompletion: { result in
+                    if case .success(let urls) = result {
+                        for url in urls {
+                            conversationStore.addAttachment(fileURL: url)
                         }
                     }
-
-                    SimpleFloatingButton(systemImage: "paperclip", onClick: { fileSelectingActive.toggle() })
-                        .help(Text("Attach Files"))
-                        .fileImporter(isPresented: $fileSelectingActive,
-                                      allowedContentTypes: [.item],
-                                      allowsMultipleSelection: true,
-                                      onCompletion: { result in
-                            if case .success(let urls) = result {
-                                for url in urls {
-                                    conversationStore.addAttachment(fileURL: url)
-                                }
-                            }
-                        })
-
-                    Group {
-                        switch conversationStore.conversationState {
-                        case .loading:
-                            SimpleFloatingButton(systemImage: "square.fill", onClick: conversationStore.stopGenerate)
-                                .help(Text("Stop"))
-                        default:
-                            if conversationStore.draftIsUploading {
-                                ProgressView()
-                                    .controlSize(.small)
-                            } else {
-                                SimpleFloatingButton(systemImage: "paperplane.fill", onClick: { Task { sendMessage() } })
-                                    .showIf(canSend)
-                            }
-                        }
+                })
+            },
+            mic: {
+                RecordingView(isRecording: $isRecording.animation()) { transcription in
+                    withAnimation(.easeIn(duration: 0.3)) {
+                        self.message = transcription
                     }
                 }
             }
-        }
-        .transition(.slide)
-        .padding(.horizontal)
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .strokeBorder(
-                    Color.gray2Custom,
-                    style: StrokeStyle(lineWidth: 1)
-                )
         )
         .overlay {
             if fileDropActive {
-                DragAndDrop(cornerRadius: 10)
+                DragAndDrop(cornerRadius: 26)
             }
         }
         .animation(.default, value: fileDropActive)

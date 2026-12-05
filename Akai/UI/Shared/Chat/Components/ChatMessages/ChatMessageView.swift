@@ -8,7 +8,6 @@
 
 import SwiftUI
 import MarkdownUI
-import ActivityIndicatorView
 import Splash
 
 struct ChatMessageView: View {
@@ -24,6 +23,7 @@ struct ChatMessageView: View {
     @State private var mouseHover = false
     @State private var isSpeaking = false
     @State private var showThink = false
+    @State private var copied = false
 
     private var codeHighlightColorScheme: Splash.Theme {
         switch colorScheme {
@@ -43,115 +43,152 @@ struct ChatMessageView: View {
     }
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Group {
-                    if message.isUser {
-                        Spacer()
-                    } else {
-                        if showLoader {
-                            ActivityIndicatorView(isVisible: .constant(true), type: .rotatingDots(count: 5))
-                                .scaledFrame(width: 24, height: 24)
-                                .rotationEffect(.degrees(90))
-                        } else {
-                            Image("akai-mark")
-                                .resizable()
-                                .scaledToFit()
-                                .scaledFrame(width: 24, height: 24)
-                        }
-                    }
-                }
-                .offset(CGSize(width: 0, height: 6))
-
-                VStack(alignment: message.isUser ? .trailing : .leading, spacing: 10) {
-                    if !message.reasoning.isEmpty {
-                        HStack(spacing: 10.0, content: {
-                            Rectangle()
-                                .fill(Color.gray3Custom)
-                                .scaledFrame(width: 3)
-                            if showThink {
-                                Markdown(message.reasoning)
+        Group {
+            if message.isUser {
+                userBody
+            } else {
+                assistantBody
+            }
+        }
 #if os(macOS)
-                                    .textSelection(.enabled)
+        .onHover { over in
+            withAnimation(.easeInOut(duration: 0.2)) {
+                mouseHover = over
+            }
+        }
 #endif
-                                    .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
-                                    .markdownTheme(MarkdownColours.akaiTheme.text { FontSize((14 * textScale).rounded()) })
-                                    .opacity(0.8)
-                            } else {
-                                if message.done || !content.isEmpty {
-                                    Text("Thought for a few seconds.")
-                                        .foregroundStyle(Color(.systemGray))
-                                } else {
-                                    Text("Thinking...")
-                                        .foregroundStyle(Color(.systemGray))
-                                }
-                            }
-                        })
-                        .fixedSize(horizontal: false, vertical: true)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            withAnimation(.easeOut(duration: 0.2)) {
-                                showThink.toggle()
-                            }
-                        }
-                    }
+    }
 
-                    if !message.isUser && !message.tools.isEmpty {
-                        ToolActivityView(tools: message.tools)
-                    }
+    private var userBody: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            if !attachments.isEmpty {
+                MessageAttachmentsView(attachments: attachments, trailing: true)
+            }
 
-                    if message.isUser && !attachments.isEmpty {
-                        MessageAttachmentsView(attachments: attachments, trailing: true)
-                    }
-
-                    if !content.isEmpty {
-                        Markdown(content)
+            if !content.isEmpty {
+                HStack(spacing: 0) {
+                    Spacer(minLength: 56)
+                    Markdown(content)
 #if os(macOS)
-                            .textSelection(.enabled)
+                        .textSelection(.enabled)
 #endif
-                            .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
-                            .markdownTheme(MarkdownColours.akaiTheme.text { FontSize((14 * textScale).rounded()) })
-                            .if(message.isUser, transform: { v in
-                                v.padding()
-                                    .background(RoundedRectangle(cornerRadius: 25).fill(.regularMaterial))
-                            })
-                    }
-
-                    if !message.isUser && !attachments.isEmpty {
-                        MessageAttachmentsView(attachments: attachments)
-                    }
-
-                    ForEach(message.prompts) { prompt in
-                        PromptCardView(prompt: prompt, onAnswer: onAnswer)
-                            .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
-                    }
-
-                    if message.error {
-                        Label("The answer failed. Try again.", systemImage: "exclamationmark.triangle.fill")
-                            .appFont(size: 14)
-                            .foregroundStyle(Color(.systemRed))
-                    } else if message.stopped {
-                        Label("Stopped", systemImage: "stop.circle")
-                            .appFont(size: 14)
-                            .foregroundStyle(Color(.systemGray))
-                    }
-                }
-
-                if !message.isUser {
-                    Spacer()
+                        .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
+                        .markdownTheme(MarkdownColours.user(textScale))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 11)
+                        .background(Palette.userBubble, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 }
             }
-#if os(macOS)
-            HStack(spacing: 0) {
-                Button(action: { Clipboard.shared.setString(content) }) {
-                    Image(systemName: "doc.on.doc")
-                        .padding(8)
-                }
-                .buttonStyle(GrowingButton())
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .help(Text("Copy"))
 
-                Button(action: {
+#if os(macOS)
+            HStack(spacing: 2) {
+                actionButton("pencil", help: "Edit") {
+                    editMessage = message
+                }
+                copyButton
+            }
+            .opacity(mouseHover ? 1 : 0.0001)
+#endif
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    private var assistantBody: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if !message.reasoning.isEmpty {
+                reasoning
+            }
+
+            if !message.tools.isEmpty {
+                ToolActivityView(tools: message.tools)
+            }
+
+            if !content.isEmpty {
+                Markdown(content)
+#if os(macOS)
+                    .textSelection(.enabled)
+#endif
+                    .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
+                    .markdownTheme(MarkdownColours.assistant(textScale))
+            }
+
+            if !attachments.isEmpty {
+                MessageAttachmentsView(attachments: attachments)
+            }
+
+            ForEach(message.prompts) { prompt in
+                PromptCardView(prompt: prompt, onAnswer: onAnswer)
+                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+            }
+
+            if message.error {
+                Label("The answer failed. Try again.", systemImage: "exclamationmark.triangle.fill")
+                    .appFont(size: 14)
+                    .foregroundStyle(Palette.danger)
+            } else if message.stopped {
+                Label("Stopped", systemImage: "stop.circle")
+                    .appFont(size: 14)
+                    .foregroundStyle(Palette.secondaryText)
+            }
+
+            if showLoader {
+                ThinkingMark()
+            } else if !content.isEmpty {
+                actions
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var reasoning: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button(action: {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    showThink.toggle()
+                }
+            }) {
+                HStack(spacing: 6) {
+                    Text(message.done || !content.isEmpty ? String(localized: "Thought for a few seconds.") : String(localized: "Thinking..."))
+                        .appFont(size: 14)
+                    Image(systemName: "chevron.right")
+                        .appFont(size: 10, weight: .semibold)
+                        .rotationEffect(.degrees(showThink ? 90 : 0))
+                }
+                .foregroundStyle(Palette.secondaryText)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if showThink {
+                HStack(spacing: 12) {
+                    Rectangle()
+                        .fill(Palette.border)
+                        .frame(width: 2)
+                    Markdown(message.reasoning)
+#if os(macOS)
+                        .textSelection(.enabled)
+#endif
+                        .markdownTheme(MarkdownColours.reasoning(textScale))
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .transition(.opacity)
+            }
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 2) {
+            copyButton
+
+            if isSpeaking {
+                actionButton("speaker.slash", help: "Stop") {
+                    Task {
+                        isSpeaking = false
+                        await speechSynthesizer.stopSpeaking()
+                    }
+                }
+            } else {
+                actionButton("speaker.wave.2", help: "Read Aloud") {
                     Task {
                         await speechSynthesizer.stopSpeaking()
                         await speechSynthesizer.speak(text: SpeechText.plain(content), onFinished: { isSpeaking = false })
@@ -159,57 +196,62 @@ struct ChatMessageView: View {
                             isSpeaking = true
                         }
                     }
-                }) {
-                    Image(systemName: "speaker.wave.2.fill")
-                        .scaledFrame(width: 10)
-                        .padding(8)
                 }
-                .buttonStyle(GrowingButton())
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .help(Text("Read Aloud"))
-                .showIf(!isSpeaking)
-
-                Button(action: {
-                    Task {
-                        isSpeaking = false
-                        await speechSynthesizer.stopSpeaking()
-                    }
-                }) {
-                    Image(systemName: "speaker.slash.fill")
-                        .scaledFrame(width: 10)
-                        .padding(8)
-                }
-                .buttonStyle(GrowingButton())
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .showIf(isSpeaking)
-
-                Button(action: { editMessage = message }) {
-                    Image(systemName: "pencil")
-                        .padding(8)
-                }
-                .buttonStyle(GrowingButton())
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .help(Text("Edit"))
-                .showIf(message.isUser)
-
-                Button(action: { onRegenerate(message) }) {
-                    Image(systemName: "arrow.clockwise")
-                        .padding(8)
-                }
-                .buttonStyle(GrowingButton())
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .help(Text("Regenerate"))
-                .showIf(!message.isUser && canRegenerate)
             }
-            .opacity(mouseHover ? 1 : 0.0001)
-#endif
-        }
-#if os(macOS)
-        .onHover { over in
-            withAnimation(.easeInOut(duration: 0.3)) {
-                mouseHover = over
+
+            if canRegenerate {
+                actionButton("arrow.clockwise", help: "Regenerate") {
+                    onRegenerate(message)
+                }
             }
         }
-#endif
+        .padding(.leading, -8)
+    }
+
+    private var copyButton: some View {
+        actionButton(copied ? "checkmark" : "doc.on.doc", help: "Copy") {
+            Clipboard.shared.setString(content)
+            Haptics.shared.mediumTap()
+            withAnimation {
+                copied = true
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                withAnimation {
+                    copied = false
+                }
+            }
+        }
+    }
+
+    private func actionButton(_ systemImage: String, help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .appFont(size: 14)
+                .foregroundStyle(Palette.secondaryText)
+                .scaledFrame(width: 32, height: 30)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(Text(help))
+        .accessibilityLabel(Text(help))
+    }
+}
+
+struct ThinkingMark: View {
+    @State private var pulse = false
+
+    var body: some View {
+        Image("akai-mark")
+            .resizable()
+            .scaledToFit()
+            .scaledFrame(width: 22, height: 22)
+            .opacity(pulse ? 1 : 0.35)
+            .scaleEffect(pulse ? 1 : 0.88)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
+                    pulse = true
+                }
+            }
+            .accessibilityLabel(Text("Thinking..."))
     }
 }

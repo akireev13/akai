@@ -53,27 +53,44 @@ struct ChatView: View {
         HStack(alignment: .center) {
             Button(action: onMenuTap) {
                 Image(systemName: "line.3.horizontal")
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFit()
-                    .scaledFrame(width: 22)
-                    .foregroundColor(Color(.label))
+                    .appFont(size: 17, weight: .medium)
+                    .scaledFrame(width: 44, height: 44)
             }
+            .buttonStyle(CircleIconButtonStyle(fill: Palette.surface))
+            .floatingBar(Circle())
+            .accessibilityLabel(Text("Chats"))
 
             Spacer()
 
-            ModelSelectorView(accountStore: accountStore)
+            HStack(spacing: 0) {
+                Button(action: onNewConversationTap) {
+                    Image(systemName: "plus.bubble.fill")
+                        .appFont(size: 17)
+                        .foregroundStyle(Palette.text)
+                        .scaledFrame(width: 46, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("New chat"))
 
-            Spacer()
-
-            Button(action: onNewConversationTap) {
-                Image(systemName: "square.and.pencil")
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFit()
-                    .scaledFrame(width: 22)
-                    .foregroundColor(Color(.label))
+                Menu {
+                    Button(action: { conversationStore.copyChat(false) }) {
+                        Label("Copy Chat", systemImage: "doc.on.doc")
+                    }
+                    Button(action: { conversationStore.copyChat(true) }) {
+                        Label("Copy Chat as JSON", systemImage: "curlybraces")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .appFont(size: 17, weight: .semibold)
+                        .foregroundStyle(Palette.text)
+                        .scaledFrame(width: 46, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text("More"))
             }
+            .padding(.horizontal, 2)
+            .floatingBar(Capsule())
         }
     }
 
@@ -95,68 +112,42 @@ struct ChatView: View {
                 }
             }
         } label: {
-            Image(systemName: "plus")
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(.foreground)
-                .scaledFrame(height: 19)
-                .padding(.vertical, 10)
-                .contentShape(Rectangle())
+            ComposerIcon(systemImage: "plus")
+        }
+        .accessibilityLabel(Text("Attach"))
+    }
+
+    private var voiceAction: (() -> Void)? {
+        guard VoiceMode.enabled else { return nil }
+        return {
+            withAnimation {
+                appStore.appState = .voice
+            }
         }
     }
 
-    var inputFields: some View {
-        HStack(spacing: 10) {
-            attachMenu
-
-            HStack {
-                TextField("Message", text: $message, axis: .vertical)
+    var composer: some View {
+        ComposerView(
+            conversationStore: conversationStore,
+            accountStore: accountStore,
+            canSend: canSend,
+            onSend: onMessageSubmit,
+            onVoice: voiceAction,
+            field: {
+                TextField(conversationStore.messages.isEmpty ? String(localized: "Chat with Akai") : String(localized: "Reply to Akai…"), text: $message, axis: .vertical)
                     .focused($isFocusedInput)
-                    .scaledFrame(minHeight: 40)
-                    .appFont(size: 14)
-
+                    .lineLimit(1...8)
+                    .appFont(size: Metrics.composerSize)
+                    .foregroundStyle(Palette.text)
+                    .tint(Palette.accent)
+            },
+            attach: { attachMenu },
+            mic: {
                 RecordingView(speechRecognizer: speechRecognizer, isRecording: $isRecording.animation()) { transcription in
                     self.message = transcription
                 }
             }
-            .onChange(of: isFocusedInput, { oldValue, newValue in
-                withAnimation {
-                    isFocusedInput = newValue
-                }
-            })
-            .padding(.horizontal)
-            .overlay(
-                RoundedRectangle(cornerRadius: 20)
-                    .strokeBorder(
-                        isRecording ? Color(.systemBlue) : Color(.systemGray2),
-                        style: StrokeStyle(lineWidth: isRecording ? 2 : 0.5)
-                    )
-            )
-
-            switch conversationState {
-            case .loading:
-                SimpleFloatingButton(systemImage: "square.fill", onClick: conversationStore.stopGenerate)
-                    .scaledFrame(width: 12)
-            default:
-                if VoiceMode.enabled && message.isEmpty && conversationStore.draft.isEmpty {
-                    SimpleFloatingButton(systemImage: "waveform.circle.fill", onClick: {
-                        withAnimation {
-                            appStore.appState = .voice
-                        }
-                    })
-                    .scaledFrame(width: 22)
-                } else if conversationStore.draftIsUploading {
-                    ProgressView()
-                        .controlSize(.small)
-                        .scaledFrame(width: 18)
-                } else {
-                    SimpleFloatingButton(systemImage: "paperplane.fill", onClick: onMessageSubmit)
-                        .scaledFrame(width: 18)
-                        .opacity(canSend ? 1 : 0.4)
-                        .disabled(!canSend)
-                }
-            }
-        }
+        )
         .contentShape(Rectangle())
         .onTapGesture {
             isFocusedInput = true
@@ -164,9 +155,11 @@ struct ChatView: View {
     }
 
     var body: some View {
-        VStack {
+        VStack(spacing: 0) {
             header
-                .padding(.horizontal)
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+                .padding(.bottom, 4)
 
             if conversationStore.selectedConversation != nil || !conversationStore.messages.isEmpty {
                 ZStack {
@@ -182,7 +175,7 @@ struct ChatView: View {
                     }
                 }
             } else {
-                EmptyConversaitonView(sendPrompt: { selectedMessage in
+                EmptyConversaitonView(name: accountStore.displayName, sendPrompt: { selectedMessage in
                     _ = conversationStore.send(text: selectedMessage)
                 })
             }
@@ -196,15 +189,12 @@ struct ChatView: View {
                 ClaudeBannerView(banner: banner)
             }
 
-            if !conversationStore.draft.isEmpty {
-                AttachmentTrayView(items: conversationStore.draft, onRemove: conversationStore.removeAttachment)
-                    .padding(.horizontal)
-            }
-
-            inputFields
-                .padding(.horizontal)
+            composer
+                .padding(.horizontal, 12)
+                .padding(.top, 6)
         }
         .padding(.bottom, Self.bottomPadding)
+        .background(Palette.background.ignoresSafeArea())
         .overlay {
             if fileDropActive {
                 DragAndDrop(cornerRadius: 10)
@@ -254,7 +244,7 @@ struct ChatView: View {
     }
 
     private static var bottomPadding: CGFloat {
-        ProcessInfo.processInfo.isiOSAppOnMac || UIDevice.current.userInterfaceIdiom == .pad ? 16 : 5
+        ProcessInfo.processInfo.isiOSAppOnMac || UIDevice.current.userInterfaceIdiom == .pad ? 16 : 4
     }
 }
 #endif

@@ -20,16 +20,32 @@ struct ChatView: View {
     @State private var message = ""
     @State private var editMessage: ChatMessage?
 
+    private var composer: some View {
+        InputFieldsView(
+            message: $message,
+            conversationStore: conversationStore,
+            accountStore: accountStore,
+            editMessage: $editMessage
+        )
+        .frame(maxWidth: Metrics.column)
+    }
+
+    private var hasConversation: Bool {
+        conversationStore.selectedConversation != nil || !conversationStore.messages.isEmpty
+    }
+
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView(
                 conversationStore: conversationStore,
-                onConversationTap: onConversationTap
+                accountStore: accountStore,
+                onConversationTap: onConversationTap,
+                onNewConversationTap: onNewConversationTap
             )
-            .navigationSplitViewColumnWidth(min: 220, ideal: 260)
+            .navigationSplitViewColumnWidth(min: 230, ideal: 270)
         } detail: {
-            VStack(alignment: .center) {
-                if conversationStore.selectedConversation != nil || !conversationStore.messages.isEmpty {
+            VStack(spacing: 0) {
+                if hasConversation {
                     ZStack {
                         MessageListView(
                             messages: conversationStore.messages,
@@ -43,35 +59,37 @@ struct ChatView: View {
                         }
                     }
                 } else {
-                    EmptyConversaitonView(sendPrompt: { selectedMessage in
+                    EmptyConversaitonView(name: accountStore.displayName, accessory: AnyView(composer.padding(.horizontal, 24)), sendPrompt: { selectedMessage in
                         _ = conversationStore.send(text: selectedMessage)
                     })
                 }
 
                 ConversationStatusView(state: conversationStore.conversationState)
                     .padding(.horizontal)
-                    .frame(maxWidth: 800)
+                    .frame(maxWidth: Metrics.column)
 
                 if !appStore.isReachable {
                     UnreachableAPIView()
-                        .frame(maxWidth: 800)
+                        .frame(maxWidth: Metrics.column)
                 } else if let banner = accountStore.banner {
                     ClaudeBannerView(banner: banner)
-                        .frame(maxWidth: 800)
+                        .frame(maxWidth: Metrics.column)
                 }
 
-                InputFieldsView(
-                    message: $message,
-                    conversationStore: conversationStore,
-                    editMessage: $editMessage
-                )
-                .padding()
-                .frame(maxWidth: 800)
+                if hasConversation {
+                    composer
+                        .padding(.horizontal, 24)
+                        .padding(.top, 4)
+                        .padding(.bottom, 22)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Palette.background)
             .toolbar {
                 ToolbarItem(placement: .navigation) {
-                    Text(conversationStore.selectedConversation?.name ?? "Akai")
-                        .appFont(.headline)
+                    Text(hasConversation ? (conversationStore.selectedConversation?.name ?? String(localized: "New chat")) : "")
+                        .appFont(size: 14, weight: .medium)
+                        .foregroundStyle(Palette.text)
                         .lineLimit(1)
                 }
 
@@ -83,6 +101,7 @@ struct ChatView: View {
                     )
                 }
             }
+            .toolbarBackground(Palette.background, for: .windowToolbar)
         }
         .navigationTitle("")
         .onChange(of: editMessage, initial: false) { _, newMessage in

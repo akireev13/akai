@@ -36,25 +36,18 @@ struct RecordingView: View {
     var body: some View {
         Button(action: toggleRecord) {
             if isRecording {
-                ZStack {
-                    Color(.systemBlue)
-                    
-                    Image(systemName: "square.fill")
-                        .resizable()
-                        .scaledToFit()
-                        .foregroundColor(.white)
-                        .scaledFrame(width: 8)
-                }
-                .clipShape(Circle())
-                .scaledFrame(width: 20, height: 20)
+                Image(systemName: "stop.fill")
+                    .appFont(size: 12, weight: .bold)
+                    .foregroundStyle(Palette.accentText)
+                    .scaledFrame(width: 34, height: 34)
+                    .background(Circle().fill(Palette.accent))
+                    .contentShape(Circle())
             } else {
-                Image(systemName: "waveform")
-                    .resizable()
-                    .scaledToFit()
-                    .scaledFrame(height: 20)
-                    .foregroundStyle(Color(.systemGray))
+                ComposerIcon(systemImage: "mic")
             }
         }
+        .help(Text("Dictate"))
+        .accessibilityLabel(Text("Dictate"))
         .buttonStyle(PlainButtonStyle())
         .onChange(of: isRecording) { oldValue, newValue in
             if newValue == false {

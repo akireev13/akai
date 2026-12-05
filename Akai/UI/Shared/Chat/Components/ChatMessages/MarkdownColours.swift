@@ -10,33 +10,39 @@ import SwiftUI
 import MarkdownUI
 
 struct MarkdownColours {
-    static let text = Color(
-        light: Color(rgba: 0x0606_06ff), dark: Color(rgba: 0xfbfb_fcff)
-    )
-    static let secondaryText = Color(
-        light: Color(rgba: 0x6b6e_7bff), dark: Color(rgba: 0x9294_a0ff)
-    )
-    static let tertiaryText = Color(
-        light: Color(rgba: 0x6b6e_7bff), dark: Color(rgba: 0x6d70_7dff)
-    )
-    static let background = Color(
-        light: .white, dark: Color(rgba: 0x1819_1dff)
-    )
-    static let secondaryBackground = Color(
-        light: Color(rgba: 0xf7f7_f9ff), dark: Color(rgba: 0x2526_2aff)
-    )
-    static let link = Color(
-        light: Color(rgba: 0x2c65_cfff), dark: Color(rgba: 0x4c8e_f8ff)
-    )
-    static let border = Color(
-        light: Color(rgba: 0xe4e4_e8ff), dark: Color(rgba: 0x4244_4eff)
-    )
-    static let divider = Color(
-        light: Color(rgba: 0xd0d0_d3ff), dark: Color(rgba: 0x3334_38ff)
-    )
-    static let checkbox = Color(rgba: 0xb9b9_bbff)
-    static let checkboxBackground = Color(rgba: 0xeeee_efff)
-    
+    static let text = Palette.text
+    static let secondaryText = Palette.secondaryText
+    static let tertiaryText = Palette.tertiaryText
+    static let background = Palette.background
+    static let secondaryBackground = Palette.codeBackground
+    static let link = Palette.dynamic(0xB0532F, 0xE8957A)
+    static let border = Palette.border
+    static let divider = Palette.border
+    static let checkbox = Palette.tertiaryText
+    static let checkboxBackground = Palette.control
+
+    static func assistant(_ scale: CGFloat) -> Theme {
+        akaiTheme.text {
+            FontFamily(.system(.serif))
+            FontSize((Metrics.messageSize * scale).rounded())
+            ForegroundColor(Palette.text)
+        }
+    }
+
+    static func user(_ scale: CGFloat) -> Theme {
+        akaiTheme.text {
+            FontSize((Metrics.userMessageSize * scale).rounded())
+            ForegroundColor(Palette.text)
+        }
+    }
+
+    static func reasoning(_ scale: CGFloat) -> Theme {
+        akaiTheme.text {
+            FontSize(((Metrics.userMessageSize - 1) * scale).rounded())
+            ForegroundColor(Palette.secondaryText)
+        }
+    }
+
     static let akaiTheme = Theme()
         .text {
             FontSize(14)
@@ -51,18 +57,18 @@ struct MarkdownColours {
         }
         .link {
             ForegroundColor(link)
+            UnderlineStyle(.single)
         }
         .heading1 { configuration in
             VStack(alignment: .leading, spacing: 0) {
                 configuration.label
                     .relativePadding(.bottom, length: .em(0.3))
                     .relativeLineSpacing(.em(0.125))
-                    .markdownMargin(top: 24, bottom: 16)
+                    .markdownMargin(top: 20, bottom: 10)
                     .markdownTextStyle {
                         FontWeight(.semibold)
-                        FontSize(.em(2))
+                        FontSize(.em(1.5))
                     }
-                Divider().overlay(divider)
             }
         }
         .heading2 { configuration in
@@ -70,18 +76,17 @@ struct MarkdownColours {
                 configuration.label
                     .relativePadding(.bottom, length: .em(0.3))
                     .relativeLineSpacing(.em(0.125))
-                    .markdownMargin(top: 24, bottom: 16)
+                    .markdownMargin(top: 20, bottom: 10)
                     .markdownTextStyle {
                         FontWeight(.semibold)
-                        FontSize(.em(1.5))
+                        FontSize(.em(1.3))
                     }
-                Divider().overlay(divider)
             }
         }
         .heading3 { configuration in
             configuration.label
                 .relativeLineSpacing(.em(0.125))
-                .markdownMargin(top: 24, bottom: 16)
+                .markdownMargin(top: 20, bottom: 10)
                 .markdownTextStyle {
                     FontWeight(.semibold)
                     FontSize(.em(1.25))
@@ -90,7 +95,7 @@ struct MarkdownColours {
         .heading4 { configuration in
             configuration.label
                 .relativeLineSpacing(.em(0.125))
-                .markdownMargin(top: 24, bottom: 16)
+                .markdownMargin(top: 20, bottom: 10)
                 .markdownTextStyle {
                     FontWeight(.semibold)
                 }
@@ -98,7 +103,7 @@ struct MarkdownColours {
         .heading5 { configuration in
             configuration.label
                 .relativeLineSpacing(.em(0.125))
-                .markdownMargin(top: 24, bottom: 16)
+                .markdownMargin(top: 20, bottom: 10)
                 .markdownTextStyle {
                     FontWeight(.semibold)
                     FontSize(.em(0.875))
@@ -107,7 +112,7 @@ struct MarkdownColours {
         .heading6 { configuration in
             configuration.label
                 .relativeLineSpacing(.em(0.125))
-                .markdownMargin(top: 24, bottom: 16)
+                .markdownMargin(top: 20, bottom: 10)
                 .markdownTextStyle {
                     FontWeight(.semibold)
                     FontSize(.em(0.85))
@@ -136,7 +141,7 @@ struct MarkdownColours {
         }
         .listItem { configuration in
             configuration.label
-                .padding(.bottom, 10)
+                .markdownMargin(top: .em(0.3))
         }
         .taskListMarker { configuration in
             Image(systemName: configuration.isCompleted ? "checkmark.square.fill" : "square")

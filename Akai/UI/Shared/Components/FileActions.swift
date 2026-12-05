@@ -116,46 +116,54 @@ struct FileChip: View {
     let systemImage: String
     var isLoading: Bool = false
 
+    private var badge: String {
+        let ext = (name as NSString).pathExtension.uppercased()
+        return ext.isEmpty ? String(localized: "FILE") : String(ext.prefix(4))
+    }
+
     var body: some View {
-        let layout = FileChipWidthLayout(maxWidth: 260)
-        layout {
-            HStack(spacing: 10) {
-                ZStack {
-                    if isLoading {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Image(systemName: systemImage)
-                            .appFont(size: 18)
-                            .foregroundStyle(Color(.systemGray))
-                    }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                if isLoading {
+                    ProgressView()
+                        .controlSize(.mini)
+                } else {
+                    Image(systemName: systemImage)
+                        .appFont(size: 10)
                 }
-                .scaledFrame(width: 24, height: 24)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: name)
-                        .appFont(size: 14)
-                        .foregroundStyle(Color.labelCustom)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-
-                    if let detail, !detail.isEmpty {
-                        Text(verbatim: detail)
-                            .appFont(size: 12)
-                            .foregroundStyle(Color(.systemGray))
-                            .lineLimit(1)
-                    }
-                }
+                Text(verbatim: badge)
+                    .appFont(size: 10, weight: .semibold)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .background(Color.gray5Custom, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color.gray4Custom.opacity(0.35), lineWidth: 1)
+            .foregroundStyle(Palette.secondaryText)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Palette.border, lineWidth: 1))
+
+            Spacer(minLength: 0)
+
+            Text(verbatim: name)
+                .appFont(size: 13)
+                .foregroundStyle(Palette.text)
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .multilineTextAlignment(.leading)
+
+            if let detail, !detail.isEmpty {
+                Text(verbatim: detail)
+                    .appFont(size: 11)
+                    .foregroundStyle(Palette.tertiaryText)
+                    .lineLimit(1)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(10)
+        .scaledFrame(width: 124, height: 108)
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(Palette.border, lineWidth: 1)
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
@@ -205,24 +213,6 @@ struct FileChip: View {
 
     static func sizeText(_ bytes: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
-    }
-}
-
-private struct FileChipWidthLayout: Layout {
-    let maxWidth: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let subview = subviews.first else { return .zero }
-        let width = min(proposal.width ?? maxWidth, maxWidth)
-        return subview.sizeThatFits(ProposedViewSize(width: width, height: proposal.height))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(
-            at: bounds.origin,
-            anchor: .topLeading,
-            proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
-        )
     }
 }
 

@@ -25,7 +25,12 @@ final class AccountStore {
     }
 
     var client: HubClient? {
-        credentials.map { HubClient($0) }
+#if DEBUG
+        if DemoMode.isOn {
+            return nil
+        }
+#endif
+        return credentials.map { HubClient($0) }
     }
 
     var displayName: String {

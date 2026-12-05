@@ -15,9 +15,6 @@ struct ToolbarView: View {
     var copyChat: (_ json: Bool) -> ()
 
     var body: some View {
-        ModelSelectorView(accountStore: accountStore, showChevron: false)
-            .frame(height: 20)
-
         MoreOptionsMenuView(copyChat: copyChat)
 
         Button(action: onNewConversationTap) {

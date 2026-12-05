@@ -45,7 +45,7 @@ struct MessageListView: View {
         ZStack(alignment: .top) {
             ScrollViewReader { scrollViewProxy in
                 ScrollView {
-                    VStack {
+                    VStack(spacing: 24) {
                         ForEach(messages) { message in
                             let contextMenu = ContextMenu(menuItems: {
                                 Button(action: { Clipboard.shared.setString(text(of: message)) }) {
@@ -95,17 +95,19 @@ struct MessageListView: View {
                                 onAnswer: onAnswer,
                                 onRegenerate: onRegenerate
                             )
-                            .listRowInsets(EdgeInsets())
-                            .listRowSeparator(.hidden)
-                            .padding(.vertical, 10)
-                            .padding(.horizontal, 10)
+                            .frame(maxWidth: Metrics.column)
+                            .padding(.horizontal, 18)
+                            .frame(maxWidth: .infinity)
                             .contentShape(Rectangle())
                             .contextMenu(contextMenu)
                             .runningBorder(animated: message.id == editMessage?.id)
                             .id(message.id)
                         }
                     }
+                    .padding(.top, 12)
+                    .padding(.bottom, 20)
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .onAppear {
                     scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
                 }

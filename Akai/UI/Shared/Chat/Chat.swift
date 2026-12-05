@@ -12,7 +12,15 @@ struct Chat: View {
     var accountStore: AccountStore
     var conversationStore: ConversationStore
     var appStore: AppStore
-    @State var showMenu = false
+    @State var showMenu = Chat.startsWithMenu
+
+    private static var startsWithMenu: Bool {
+#if DEBUG
+        return DemoMode.screen == "sidebar"
+#else
+        return false
+#endif
+    }
 
     func toggleMenu() {
         withAnimation(.spring) {
@@ -56,7 +64,9 @@ struct Chat: View {
             SideBarStack(sidebarWidth: 300, showSidebar: $showMenu, sidebar: {
                 SidebarView(
                     conversationStore: conversationStore,
-                    onConversationTap: onConversationTap
+                    accountStore: accountStore,
+                    onConversationTap: onConversationTap,
+                    onNewConversationTap: newConversation
                 )
             }) {
                 ChatView(

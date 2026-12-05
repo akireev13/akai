@@ -56,51 +56,52 @@ struct ConversationHistoryList: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 17) {
+        VStack(alignment: .leading, spacing: 2) {
             if conversations.isEmpty {
                 Text(isSearching ? String(localized: "Nothing found") : String(localized: "No chats yet"))
                     .appFont(size: 14)
-                    .foregroundColor(Color(.systemGray))
+                    .foregroundStyle(Palette.secondaryText)
+                    .padding(.horizontal, 8)
                     .padding(.top, 8)
             }
 
             ForEach(conversationGroups, id: \.self) { conversationGroup in
-                HStack {
+                Group {
                     if conversationGroup.pinned {
                         Label("Pinned", systemImage: "pin.fill")
-                            .appFont(size: 14)
-                            .fontWeight(.semibold)
-                            .foregroundColor(Color(.systemGray))
                     } else {
                         Text(conversationGroup.date.daysAgoString())
-                            .appFont(size: 14)
-                            .fontWeight(.semibold)
-                            .foregroundColor(Color(.systemGray))
                     }
-
-                    Spacer()
                 }
+                .appFont(size: 12, weight: .medium)
+                .foregroundStyle(Palette.secondaryText)
+                .padding(.horizontal, 8)
+                .padding(.top, 14)
+                .padding(.bottom, 4)
 
                 ForEach(conversationGroup.conversations, id: \.id) { dailyConversation in
+                    let selected = selectedConversation?.id == dailyConversation.id
                     Button(action: { onTap(dailyConversation) }) {
-                        HStack {
-                            Circle()
-                                .frame(width: 6, height: 6)
-                                .transition(.opacity)
-                                .showIf(selectedConversation?.id == dailyConversation.id)
-
+                        HStack(spacing: 8) {
                             Text(dailyConversation.name)
                                 .lineLimit(1)
-                                .appFont(size: 16)
-                                .foregroundColor(Color(.label))
-                                .transition(.opacity)
+                                .appFont(size: 15)
+                                .foregroundStyle(Palette.text)
 
-                            Spacer()
+                            Spacer(minLength: 4)
 
                             Circle()
-                                .fill(Color.accentColor)
-                                .frame(width: 8, height: 8)
-                                .showIf(dailyConversation.unread && selectedConversation?.id != dailyConversation.id)
+                                .fill(Palette.accent)
+                                .frame(width: 7, height: 7)
+                                .showIf(dailyConversation.unread && !selected)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 8)
+                        .background {
+                            if selected {
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(Palette.selection)
+                            }
                         }
                         .contentShape(Rectangle())
                         .animation(.easeOut(duration: 0.15), value: selectedConversation?.id)
@@ -125,8 +126,6 @@ struct ConversationHistoryList: View {
                         }
                     })
                 }
-
-                Divider()
             }
         }
         .alert(String(localized: "Rename chat"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {

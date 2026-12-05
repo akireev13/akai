@@ -1,0 +1,40 @@
+name: Screens
+
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Platforms to capture
+        type: choice
+        options: [both, ios, macos]
+        default: both
+
+concurrency:
+  group: screens
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  screens:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: .spm
+          key: spm-${{ hashFiles('Akai.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
+      - name: Build and capture
+        run: .github/scripts/screens.sh ${{ inputs.platforms }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: screens
+          if-no-files-found: warn
+          retention-days: 14
