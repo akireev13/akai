@@ -226,9 +226,36 @@ struct HubHistoryRow: Decodable {
     let attachments: [HubFile]
     let createdAt: Date?
     let runID: String?
+    struct Prompt: Decodable {
+        let id: String
+        let approval: Bool
+        let text: String
+        let choices: [String]
+        let multiSelect: Bool
+        let answer: String?
+        let answered: Bool
+        let anchor: Int?
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: DynamicKey.self)
+            guard let id = c.string("prompt_id") ?? c.string("id") else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "no prompt id"))
+            }
+            self.id = id
+            approval = c.string("kind") == "approval"
+            text = c.string("question") ?? c.string("description") ?? ""
+            choices = c.strings("choices") ?? []
+            multiSelect = c.bool("multi_select") ?? false
+            answer = c.string("answer")
+            answered = c.string("state") == "answered"
+            anchor = c.int("anchor")
+        }
+    }
+
     let toolCalls: [ToolCall]
     let toolCallID: String?
     let toolFailed: Bool
+    let prompts: [Prompt]
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: DynamicKey.self)
@@ -270,6 +297,7 @@ struct HubHistoryRow: Decodable {
         toolCallID = c.string("tool_call_id")
         let error = c.string("error")
         toolFailed = !(error ?? "").isEmpty
+        prompts = c.decode("prompts", as: [Lenient<Prompt>].self)?.compactMap(\.value) ?? []
     }
 }
 

@@ -176,7 +176,10 @@ final class ConversationStore {
                 result.append(ChatMessage(id: row.id, role: "user", content: row.text, attachments: attachments, createdAt: row.createdAt ?? .now))
             case "assistant":
                 let tools = row.toolCalls.map { ToolActivity(id: $0.id, name: $0.name, preview: $0.preview, done: true, failed: false) }
-                result.append(ChatMessage(id: row.id, role: "assistant", content: row.text, attachments: row.attachments.map { ChatAttachment($0) }, tools: tools, createdAt: row.createdAt ?? .now, runID: row.runID))
+                let prompts = row.prompts.map { prompt in
+                    ChatPrompt(id: prompt.id, kind: prompt.approval ? .approval : .clarify, text: prompt.text, choices: prompt.choices, multiSelect: prompt.multiSelect, runID: row.runID ?? "", state: prompt.answered ? .answered(prompt.answer ?? "") : .expired, anchor: prompt.anchor.map { characterOffset(row.text, scalars: $0) })
+                }
+                result.append(ChatMessage(id: row.id, role: "assistant", content: row.text, attachments: row.attachments.map { ChatAttachment($0) }, tools: tools, prompts: prompts, createdAt: row.createdAt ?? .now, runID: row.runID))
             case "tool":
                 guard row.toolFailed, let toolID = row.toolCallID, let index = result.lastIndex(where: { $0.role == "assistant" }) else { continue }
                 if let toolIndex = result[index].tools.firstIndex(where: { $0.id == toolID }) {
@@ -186,7 +189,13 @@ final class ConversationStore {
                 continue
             }
         }
-        return result.filter { !$0.content.isEmpty || !$0.attachments.isEmpty || !$0.tools.isEmpty }
+        return result.filter { !$0.content.isEmpty || !$0.attachments.isEmpty || !$0.tools.isEmpty || !$0.prompts.isEmpty }
+    }
+
+    static func characterOffset(_ text: String, scalars offset: Int) -> Int {
+        let scalars = text.unicodeScalars
+        let at = scalars.index(scalars.startIndex, offsetBy: min(max(offset, 0), scalars.count))
+        return text.distance(from: text.startIndex, to: at)
     }
 
     func newConversation() {
