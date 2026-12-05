@@ -51,7 +51,7 @@ struct PromptCardView: View {
     var body: some View {
         if prompt.isOpen {
             card
-                .transition(.opacity)
+                .transition(.asymmetric(insertion: .opacity, removal: .identity))
         } else {
             summary
                 .transition(.opacity)

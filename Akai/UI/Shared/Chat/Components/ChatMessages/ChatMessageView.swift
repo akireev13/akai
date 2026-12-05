@@ -107,7 +107,7 @@ struct ChatMessageView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(prompts) { prompt in
                             PromptCardView(prompt: prompt, onAnswer: onAnswer)
-                                .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+                                .transition(.opacity)
                         }
                     }
                 }

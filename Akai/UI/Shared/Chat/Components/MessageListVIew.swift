@@ -131,15 +131,11 @@ struct MessageListView: View {
                 }
                 .onChange(of: messages.last?.prompts.count) {
                     following = true
-                    withAnimation(.easeOut(duration: 0.3)) {
-                        scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
-                    }
+                    settleAtEnd(scrollViewProxy)
                 }
                 .onChange(of: messages.last?.prompts.map(\.state)) {
                     guard following else { return }
-                    withAnimation(.easeOut(duration: 0.3)) {
-                        scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
-                    }
+                    settleAtEnd(scrollViewProxy)
                 }
 #if os(iOS) || os(visionOS)
                 .sheet(item: $messageSelected) { message in
@@ -155,6 +151,18 @@ struct MessageListView: View {
                     insertion: AnyTransition.opacity.combined(with: .scale(scale: 0.7, anchor: .top)),
                     removal: AnyTransition.opacity.combined(with: .scale(scale: 0.7, anchor: .top)))
                 )
+        }
+    }
+}
+
+extension MessageListView {
+    private func settleAtEnd(_ proxy: ScrollViewProxy) {
+        let target = messages.last?.id
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(40))
+            withAnimation(.easeOut(duration: 0.3)) {
+                proxy.scrollTo(target, anchor: .bottom)
+            }
         }
     }
 }
