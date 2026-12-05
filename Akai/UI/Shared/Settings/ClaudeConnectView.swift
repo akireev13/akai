@@ -3,6 +3,7 @@ import SwiftUI
 struct ClaudeConnectView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
     @State private var reconnect: HubReconnect?
     @State private var loading = true
     @State private var submitting = false
@@ -13,6 +14,9 @@ struct ClaudeConnectView: View {
     @State private var pageError: String?
     @State private var relay: ClaudeLoginRelay?
     @State private var webProxy: ClaudeLoginProxy?
+#if os(iOS)
+    @State private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+#endif
 
     var body: some View {
         VStack(spacing: 0) {
@@ -28,6 +32,24 @@ struct ClaudeConnectView: View {
         .onDisappear {
             relay?.stop()
             relay = nil
+#if os(iOS)
+            endBackgroundTask()
+#endif
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active:
+#if os(iOS)
+                endBackgroundTask()
+#endif
+                relay?.revive()
+            case .background:
+#if os(iOS)
+                beginBackgroundTask()
+#endif
+            default:
+                break
+            }
         }
 #if os(iOS)
         .interactiveDismissDisabled(submitting)
@@ -228,6 +250,23 @@ struct ClaudeConnectView: View {
         .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
         .padding()
     }
+
+#if os(iOS)
+    private func beginBackgroundTask() {
+        guard backgroundTask == .invalid, relay != nil else { return }
+        var task: UIBackgroundTaskIdentifier = .invalid
+        task = UIApplication.shared.beginBackgroundTask(withName: "Claude sign-in") {
+            UIApplication.shared.endBackgroundTask(task)
+        }
+        backgroundTask = task
+    }
+
+    private func endBackgroundTask() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
+    }
+#endif
 
     private func retry() {
         Haptics.shared.mediumTap()

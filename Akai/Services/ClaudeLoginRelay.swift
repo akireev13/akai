@@ -15,6 +15,7 @@ final class ClaudeLoginRelay: @unchecked Sendable {
         var answered = false
         var head = Data()
         var skip = 0
+        let opened = Date()
 
         init(inbound: NWConnection, outbound: NWConnection) {
             self.inbound = inbound
@@ -30,6 +31,8 @@ final class ClaudeLoginRelay: @unchecked Sendable {
     private var ready: CheckedContinuation<UInt16, Error>?
     private var stopped = false
     private var failure: String?
+    private var port: NWEndpoint.Port?
+    private var restarts = 0
 
     init?(host: String, port: Int, pin: String?) {
         guard !host.isEmpty, let rawPort = UInt16(exactly: port), let port = NWEndpoint.Port(rawValue: rawPort) else {
@@ -44,37 +47,77 @@ final class ClaudeLoginRelay: @unchecked Sendable {
     }
 
     func start() async throws -> UInt16 {
-        let local = NWParameters.tcp
-        local.acceptLocalOnly = true
-        local.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
-        let listener = try NWListener(using: local)
-        return try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation { continuation in
             queue.async {
                 guard !self.stopped else {
                     continuation.resume(throwing: CancellationError())
                     return
                 }
                 self.ready = continuation
-                self.listener = listener
-                listener.newConnectionHandler = { [weak self] connection in
-                    self?.accept(connection)
+                do {
+                    try self.listen(on: .any)
+                } catch {
+                    self.resume(.failure(error))
                 }
-                listener.stateUpdateHandler = { [weak self, weak listener] state in
-                    guard let self else { return }
-                    switch state {
-                    case .ready:
-                        self.resume(.success(listener?.port?.rawValue ?? 0))
-                    case .failed(let error):
-                        self.resume(.failure(error))
-                        listener?.cancel()
-                    case .cancelled:
-                        self.resume(.failure(CancellationError()))
-                    default:
-                        break
+            }
+        }
+    }
+
+    func revive() {
+        queue.async {
+            guard !self.stopped, let port = self.port else { return }
+            if let listener = self.listener, case .ready = listener.state {
+                return
+            }
+            self.relisten(port)
+        }
+    }
+
+    private func listen(on port: NWEndpoint.Port) throws {
+        let local = NWParameters.tcp
+        local.acceptLocalOnly = true
+        local.allowLocalEndpointReuse = true
+        local.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: port)
+        let listener = try NWListener(using: local)
+        self.listener = listener
+        listener.newConnectionHandler = { [weak self] connection in
+            self?.accept(connection)
+        }
+        listener.stateUpdateHandler = { [weak self, weak listener] state in
+            guard let self, let listener, listener === self.listener else { return }
+            switch state {
+            case .ready:
+                self.port = listener.port
+                self.resume(.success(listener.port?.rawValue ?? 0))
+            case .failed(let error):
+                listener.cancel()
+                if self.ready != nil {
+                    self.resume(.failure(error))
+                } else if !self.stopped, let port = self.port {
+                    self.failure = "the sign-in relay was stopped by the system (\(error.debugDescription)) and restarted"
+                    self.queue.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                        self?.relisten(port)
                     }
                 }
-                listener.start(queue: self.queue)
+            case .cancelled:
+                self.resume(.failure(CancellationError()))
+            default:
+                break
             }
+        }
+        listener.start(queue: queue)
+    }
+
+    private func relisten(_ port: NWEndpoint.Port) {
+        guard !stopped, restarts < 20 else { return }
+        restarts += 1
+        let old = listener
+        listener = nil
+        old?.cancel()
+        do {
+            try listen(on: port)
+        } catch {
+            failure = "the sign-in relay could not restart: \(error.localizedDescription)"
         }
     }
 
@@ -134,8 +177,8 @@ final class ClaudeLoginRelay: @unchecked Sendable {
         source.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete, error in
             guard let self, !pair.closed else { return }
             if let error {
-                if upstream, !pair.established {
-                    self.failure = error.debugDescription + self.suffix(pair)
+                if upstream {
+                    self.failure = error.debugDescription + (pair.established ? " after \(Int(Date().timeIntervalSince(pair.opened))) s" : "") + self.suffix(pair)
                 }
                 self.close(pair)
                 return
@@ -173,6 +216,8 @@ final class ClaudeLoginRelay: @unchecked Sendable {
             pair.outboundDone = true
             if !pair.established {
                 failure = (pair.answered ? "closed the connection after refusing" : "closed the connection without answering") + suffix(pair)
+            } else if !pair.inboundDone {
+                failure = "closed the tunnel after \(Int(Date().timeIntervalSince(pair.opened))) s" + suffix(pair)
             }
         } else {
             pair.inboundDone = true
