@@ -86,11 +86,30 @@ def latest_builds(app_id):
     return latest
 
 
+def rename(app_id, name):
+    infos = call("GET", f"/v1/apps/{app_id}/appInfos?limit=10")["data"]
+    for info in infos:
+        state = info["attributes"].get("appStoreState") or info["attributes"].get("state") or "?"
+        if state in ("READY_FOR_DISTRIBUTION", "READY_FOR_SALE", "REPLACED_WITH_NEW_INFO"):
+            continue
+        for item in call("GET", f"/v1/appInfos/{info['id']}/appInfoLocalizations?limit=50")["data"]:
+            attributes = item["attributes"]
+            if attributes.get("name") == name:
+                print(f"App name ({attributes.get('locale')}, {state}) is already {name}")
+                continue
+            call("PATCH", f"/v1/appInfoLocalizations/{item['id']}", {"data": {
+                "type": "appInfoLocalizations", "id": item["id"], "attributes": {"name": name},
+            }})
+            print(f"App name ({attributes.get('locale')}, {state}): {attributes.get('name')} -> {name}")
+
+
 def main():
     apps = call("GET", f"/v1/apps?filter[bundleId]={BUNDLE_ID}")["data"]
     if not apps:
         sys.exit(f"No App Store Connect app with bundle id {BUNDLE_ID}")
     app_id = apps[0]["id"]
+    if os.environ.get("APP_NAME", "").strip():
+        rename(app_id, os.environ["APP_NAME"].strip())
     group = ensure_group(app_id)
     ensure_tester(group)
 

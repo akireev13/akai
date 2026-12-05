@@ -6,6 +6,9 @@ on:
       wait_minutes:
         description: Minutes to wait for processing
         default: "25"
+      app_name:
+        description: Rename the app in App Store Connect (leave empty to keep)
+        default: ""
 
 permissions:
   contents: read
@@ -18,6 +21,7 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       WAIT_MINUTES: ${{ inputs.wait_minutes }}
+      APP_NAME: ${{ inputs.app_name }}
     steps:
       - uses: actions/checkout@v4
 
