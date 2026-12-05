@@ -8,9 +8,10 @@ struct ConnectionRow: View {
     var onLogin: () -> Void
     var onLogout: (() -> Void)? = nil
     var onRemove: (() -> Void)? = nil
+    var onForget: ((HubMacSummary) -> Void)? = nil
 
     private var hasMenu: Bool {
-        onLogout != nil || onRemove != nil
+        onLogout != nil || onRemove != nil || (onForget != nil && !connection.macs.isEmpty)
     }
 
     private var hasMenuItems: Bool {
@@ -65,10 +66,10 @@ struct ConnectionRow: View {
 
     private var main: some View {
         ConnectionsRowFrame {
-            ConnectionsGlyph(systemImage: connection.source == .claude ? "puzzlepiece.extension" : "server.rack")
+            ConnectionsGlyph(systemImage: glyph)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: connection.title)
+                Text(verbatim: displayTitle)
                     .appFont(size: ConnectionsLook.titleSize)
                     .foregroundStyle(Palette.text)
                     .lineLimit(1)
@@ -160,10 +161,42 @@ struct ConnectionRow: View {
                     Label("Remove", systemImage: "trash")
                 }
             }
+
+            if let onForget {
+                ForEach(connection.macs) { mac in
+                    Button(role: .destructive, action: { onForget(mac) }) {
+                        Label("Forget \(mac.name)", systemImage: "trash")
+                    }
+                }
+            }
         }
     }
 
+    private var glyph: String {
+        switch connection.source {
+        case .claude:
+            return "puzzlepiece.extension"
+        case .own:
+            return "server.rack"
+        case .mac:
+            return connection.macs.count > 1 ? "laptopcomputer.and.laptopcomputer" : "laptopcomputer"
+        }
+    }
+
+    private var displayTitle: String {
+        if connection.source == .mac, connection.macs.count == 1, let mac = connection.macs.first {
+            return mac.name
+        }
+        return connection.title
+    }
+
     private var subtitle: String {
+        if connection.source == .mac {
+            if connection.macs.count > 1 {
+                return connection.macs.map { "\($0.name) — \($0.online ? String(localized: "online") : String(localized: "offline"))" }.joined(separator: ", ")
+            }
+            return connection.status == .connected ? String(localized: "Online") : String(localized: "Offline")
+        }
         let status = Self.title(for: connection.status)
         if let host = connection.host {
             return "\(status) · \(host)"
@@ -184,6 +217,8 @@ struct ConnectionRow: View {
             return String(localized: "Error")
         case .pending:
             return String(localized: "Connecting…")
+        case .offline:
+            return String(localized: "Offline")
         case .unknown:
             return String(localized: "Unknown")
         }
@@ -197,7 +232,7 @@ struct ConnectionRow: View {
             return Palette.warning
         case .failed:
             return Palette.danger
-        case .pending, .unknown:
+        case .pending, .offline, .unknown:
             return Palette.tertiaryText
         }
     }

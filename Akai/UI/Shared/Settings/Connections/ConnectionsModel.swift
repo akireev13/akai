@@ -17,6 +17,7 @@ struct ConnectionsFailure: Equatable {
         case logout
         case remove
         case confirm
+        case forget
     }
 
     var message: String
@@ -78,6 +79,8 @@ struct ConnectionsFailure: Equatable {
                 self.init(message: String(localized: "Couldn't remove the server."), detail: hub.errorDescription)
             case .confirm:
                 self.init(message: String(localized: "Couldn't change the setting."), detail: hub.errorDescription)
+            case .forget:
+                self.init(message: String(localized: "Couldn't forget this Mac."), detail: hub.errorDescription)
             }
         }
     }
@@ -128,6 +131,10 @@ final class ConnectionsModel {
         connections
             .filter { $0.source == .own }
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    var macConnections: [HubConnection] {
+        connections.filter { $0.source == .mac }
     }
 
     private var client: HubClient? {
@@ -310,6 +317,30 @@ final class ConnectionsModel {
             }
             show(ConnectionsFailure(error, while: .confirm))
         }
+    }
+
+    func forget(_ mac: HubMacSummary) async {
+        let key = "mac:" + mac.id
+        guard !busy.contains(key) else { return }
+        clearMessages()
+        busy.insert(key)
+        defer { busy.remove(key) }
+#if DEBUG
+        if DemoMode.screen == "connections" {
+            return
+        }
+#endif
+        do {
+            guard let client else { throw HubError.notSignedIn }
+            try await client.forgetMac(mac.id)
+            withAnimation {
+                notice = String(localized: "\(mac.name) is forgotten. It connects again only when access is turned on there.")
+            }
+        } catch {
+            AccountStore.shared.handle(error)
+            show(ConnectionsFailure(error, while: .forget))
+        }
+        await load(fresh: true)
     }
 
     func returnedFromBrowser() async {

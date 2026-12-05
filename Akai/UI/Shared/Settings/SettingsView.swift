@@ -25,6 +25,7 @@ struct SettingsView: View {
     @State private var signingOut = false
     @State private var claudeError: String?
     @State private var showConnections = SettingsDemo.opensConnections
+    @State private var showMacAccess = SettingsDemo.opensMacAccess
     @AppStorage(TextScale.storageKey) private var textScale: Double = TextScale.platformDefault
     @AppStorage(DictationLanguage.storageKey) private var dictationLanguage: DictationLanguage = .automatic
     @AppStorage(DictationRecognition.storageKey) private var dictationRecognition: DictationRecognition = .automatic
@@ -60,6 +61,11 @@ struct SettingsView: View {
         .navigationDestination(isPresented: $showConnections) {
             ConnectionsView()
         }
+#if os(macOS)
+        .navigationDestination(isPresented: $showMacAccess) {
+            MacAccessView()
+        }
+#endif
         .sheet(isPresented: $showConnect, onDismiss: {
             Task {
                 await AccountStore.shared.refreshClaude(fresh: true)
@@ -342,6 +348,20 @@ struct SettingsView: View {
 
     private var linksSection: some View {
         Section {
+#if os(macOS)
+            NavigationLink {
+                MacAccessView()
+            } label: {
+                HStack {
+                    Label("Access to this Mac", systemImage: "laptopcomputer")
+                        .foregroundStyle(Color(.label))
+                    Spacer()
+                    (MacAccess.shared.enabled ? Text("On") : Text("Off"))
+                        .foregroundStyle(Color(.systemGray))
+                }
+            }
+#endif
+
             if SpeechCapabilities.shared.flag("hub_connections") == true {
                 NavigationLink {
                     ConnectionsView()

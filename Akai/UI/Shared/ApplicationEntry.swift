@@ -31,6 +31,9 @@ struct ApplicationEntry: View {
         }
         .task {
             WatchLink.shared.activate()
+#if os(macOS)
+            MacAccess.shared.start()
+#endif
             guard accountStore.isSignedIn else { return }
             let account = accountStore
             let chats = conversationStore
@@ -38,6 +41,11 @@ struct ApplicationEntry: View {
             async let list: () = chats.loadConversations()
             _ = await (me, list)
         }
+#if os(macOS)
+        .onChange(of: accountStore.credentials) { _, _ in
+            MacAccess.shared.refresh()
+        }
+#endif
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, accountStore.isSignedIn else { return }
             Task {

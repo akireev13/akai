@@ -10,7 +10,11 @@ import SwiftUI
 
 @main
 struct AkaiApp: App {
+    static let mainWindow = "main"
     @State private var appStore = AppStore.shared
+#if os(macOS)
+    @State private var macAccess = MacAccess.shared
+#endif
 
     init() {
         AppLanguage.start()
@@ -18,11 +22,14 @@ struct AkaiApp: App {
         WatchLink.shared.activate()
 #if DEBUG
         DemoMode.apply()
+#if os(macOS)
+        MacAccess.shared.applyE2E()
+#endif
 #endif
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: Self.mainWindow) {
             ApplicationEntry()
                 .appLanguage()
                 .appTextScale()
@@ -39,6 +46,25 @@ struct AkaiApp: App {
         .commands {
             Menus()
         }
+#endif
+#if os(macOS)
+
+        Window(Text("Access to this Mac"), id: MacAccessWindow.id) {
+            MacAccessView(standalone: true)
+                .appLanguage()
+                .appTextScale()
+                .frame(minWidth: 480, idealWidth: 560, minHeight: 480, idealHeight: 720)
+        }
+        .defaultSize(width: 560, height: 720)
+        .windowResizability(.contentMinSize)
+
+        MenuBarExtra(isInserted: Binding(get: { macAccess.showsMenuBarItem }, set: { macAccess.setMenuBar($0) })) {
+            MacMenuBarContent()
+                .appLanguage()
+        } label: {
+            MacMenuBarLabel()
+        }
+        .menuBarExtraStyle(.menu)
 #endif
     }
 }
