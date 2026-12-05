@@ -111,6 +111,7 @@ struct EmptyConversaitonView: View, KeyboardReadable {
                 }
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func promptButton(for prompt: SamplePrompts, index: Int) -> some View {

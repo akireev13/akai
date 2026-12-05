@@ -29,7 +29,7 @@ jobs:
           key: spm-${{ hashFiles('Akai.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
 
       - name: Build and capture
-        run: .github/scripts/screens.sh
+        run: .github/scripts/screens.sh ${{ inputs.platforms }}
 
       - uses: actions/upload-artifact@v4
         if: always()
