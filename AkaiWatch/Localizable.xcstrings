@@ -1,32 +1,22 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "Akai": {
+    "AK.AI has a question.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akai"
+            "value": "У AK.AI есть вопрос."
           }
         }
       }
     },
-    "Akai has a question.": {
+    "AK.AI wants to continue. Allow it?": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "У Akai есть вопрос."
-          }
-        }
-      }
-    },
-    "Akai wants to continue. Allow it?": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Akai хочет продолжить. Разрешить?"
+            "value": "AK.AI хочет продолжить. Разрешить?"
           }
         }
       }
@@ -71,12 +61,12 @@
         }
       }
     },
-    "Ask Akai": {
+    "Ask AK.AI": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Спросите Akai"
+            "value": "Спросите AK.AI"
           }
         }
       }
@@ -171,12 +161,12 @@
         }
       }
     },
-    "Open Akai on your iPhone to connect the watch": {
+    "Open AK.AI on your iPhone to connect the watch": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Откройте Akai на iPhone, чтобы подключить часы"
+            "value": "Откройте AK.AI на iPhone, чтобы подключить часы"
           }
         }
       }

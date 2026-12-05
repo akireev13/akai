@@ -25,12 +25,14 @@ struct AkaiApp: App {
             ApplicationEntry()
                 .appTextScale()
 #if os(macOS)
+                .frame(minWidth: 640, maxWidth: .infinity, minHeight: 440, maxHeight: .infinity)
                 .onAppear {
                     NSWindow.allowsAutomaticWindowTabbing = false
                 }
 #endif
         }
 #if os(macOS)
+        .defaultSize(width: 1100, height: 760)
         .commands {
             Menus()
         }

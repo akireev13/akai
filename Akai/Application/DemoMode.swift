@@ -17,6 +17,10 @@ enum DemoMode {
         let account = AccountStore.shared
         account.credentials = HubCredentials(baseURL: URL(string: "https://ai.example.org")!, apiKey: "demo", name: "andrei", display: "Андрей", email: nil)
         account.level = "opus"
+        if UserDefaults.standard.string(forKey: "AkaiClaude") == "off" {
+            let json = #"{"state":"not_connected","connected":false,"banner":{"state":"not_connected","title":"","text":"","action":""}}"#
+            account.claude = try? JSONDecoder().decode(HubClaudeStatus.self, from: Data(json.utf8))
+        }
 
         let chats = ConversationStore.shared
         let now = Date()
@@ -43,9 +47,14 @@ enum DemoMode {
         if let name = UserDefaults.standard.string(forKey: "AkaiSnapshot") {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(2))
-                resizeWindow()
+                let before = describeWindow()
+                if UserDefaults.standard.string(forKey: "AkaiWindow") == "min" {
+                    shrinkWindow()
+                } else {
+                    resizeWindow()
+                }
                 try? await Task.sleep(for: .seconds(3))
-                snapshot(name)
+                snapshot(name, info: "before: \(before)\nafter: \(describeWindow())\n")
             }
         }
 #endif
@@ -102,9 +111,26 @@ enum DemoMode {
     }
 
     @MainActor
-    private static func snapshot(_ name: String) {
+    private static func shrinkWindow() {
+        guard let window = NSApp.windows.first(where: { $0.isVisible }) else { return }
+        let target = NSSize(width: max(window.contentMinSize.width, 1), height: max(window.contentMinSize.height, 1))
+        window.setContentSize(target)
+        window.setFrameTopLeftPoint(NSPoint(x: 0, y: window.screen?.visibleFrame.maxY ?? 700))
+    }
+
+    @MainActor
+    private static func describeWindow() -> String {
+        guard let window = NSApp.windows.first(where: { $0.isVisible }) else { return "no window" }
+        let fitting = window.contentView?.fittingSize ?? .zero
+        let visible = window.screen?.visibleFrame ?? .zero
+        return "frame \(window.frame.size) contentMin \(window.contentMinSize) min \(window.minSize) fitting \(fitting) screen \(visible.size)"
+    }
+
+    @MainActor
+    private static func snapshot(_ name: String, info: String) {
         let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? info.write(to: folder.appendingPathComponent("\(name).info"), atomically: true, encoding: .utf8)
         if let window = NSApp.windows.first(where: { $0.isVisible }) {
             try? String(window.windowNumber).write(to: folder.appendingPathComponent("\(name).window"), atomically: true, encoding: .utf8)
         }

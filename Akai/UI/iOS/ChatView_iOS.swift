@@ -134,7 +134,7 @@ struct ChatView: View {
             onSend: onMessageSubmit,
             onVoice: voiceAction,
             field: {
-                TextField(conversationStore.messages.isEmpty ? String(localized: "Chat with Akai") : String(localized: "Reply to Akai…"), text: $message, axis: .vertical)
+                TextField(conversationStore.messages.isEmpty ? String(localized: "Chat with AK.AI") : String(localized: "Reply to AK.AI…"), text: $message, axis: .vertical)
                     .focused($isFocusedInput)
                     .lineLimit(1...8)
                     .appFont(size: Metrics.composerSize)

@@ -67,13 +67,16 @@ struct ChatView: View {
                 ConversationStatusView(state: conversationStore.conversationState)
                     .padding(.horizontal)
                     .frame(maxWidth: Metrics.column)
+                    .layoutPriority(1)
 
                 if !appStore.isReachable {
                     UnreachableAPIView()
                         .frame(maxWidth: Metrics.column)
+                        .layoutPriority(1)
                 } else if let banner = accountStore.banner {
                     ClaudeBannerView(banner: banner)
                         .frame(maxWidth: Metrics.column)
+                        .layoutPriority(1)
                 }
 
                 if hasConversation {
@@ -81,9 +84,10 @@ struct ChatView: View {
                         .padding(.horizontal, 24)
                         .padding(.top, 4)
                         .padding(.bottom, 22)
+                        .layoutPriority(1)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: 400, maxWidth: .infinity, minHeight: 400, maxHeight: .infinity)
             .background(Palette.background)
             .toolbar {
                 ToolbarItem(placement: .navigation) {

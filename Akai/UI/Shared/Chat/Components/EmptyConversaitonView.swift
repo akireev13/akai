@@ -46,32 +46,20 @@ struct EmptyConversaitonView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer()
-
-            VStack(spacing: 26) {
-                title
-
-                if let accessory {
-                    accessory
-                }
-
-                if showsPrompts {
-                    ChipFlow(spacing: 8) {
-                        ForEach(prompts) { prompt in
-                            chip(prompt)
-                        }
-                    }
-                    .frame(maxWidth: Metrics.column)
-                    .padding(.horizontal, 24)
+        ViewThatFits(in: .vertical) {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                content
+                Spacer(minLength: 0)
+                if accessory != nil {
+                    Spacer(minLength: 0)
                 }
             }
-            .opacity(appeared ? 1 : 0)
-            .offset(y: appeared ? 0 : 8)
 
-            Spacer()
-            if accessory != nil {
-                Spacer()
+            ScrollView {
+                content
+                    .padding(.vertical)
+                    .frame(maxWidth: .infinity)
             }
         }
         .frame(maxWidth: .infinity)
@@ -80,6 +68,28 @@ struct EmptyConversaitonView: View {
                 appeared = true
             }
         }
+    }
+
+    private var content: some View {
+        VStack(spacing: 26) {
+            title
+
+            if let accessory {
+                accessory
+            }
+
+            if showsPrompts {
+                ChipFlow(spacing: 8) {
+                    ForEach(prompts) { prompt in
+                        chip(prompt)
+                    }
+                }
+                .frame(maxWidth: Metrics.column)
+                .padding(.horizontal, 24)
+            }
+        }
+        .opacity(appeared ? 1 : 0)
+        .offset(y: appeared ? 0 : 8)
     }
 
     @ViewBuilder

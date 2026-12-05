@@ -46,13 +46,13 @@ struct ClaudeBannerView: View {
                 Text(title)
                     .appFont(size: 14, weight: .medium)
                     .foregroundStyle(Color(.label))
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(2)
 
                 if !content.text.isEmpty {
                     Text(content.text)
                         .appFont(size: 13)
                         .foregroundStyle(Color(.systemGray))
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(4)
                 }
             }
 
@@ -71,6 +71,7 @@ struct ClaudeBannerView: View {
             .padding(.vertical, 8)
             .background(Color.accentColor, in: Capsule())
             .buttonStyle(GrowingButton())
+            .layoutPriority(1)
         }
         .padding()
         .background(Color(.systemRed).opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))

@@ -56,7 +56,7 @@ struct InputFieldsView: View {
             canSend: canSend,
             onSend: { sendMessage() },
             field: {
-                TextField(conversationStore.messages.isEmpty ? String(localized: "How can I help you today?") : String(localized: "Reply to Akai…"), text: $message.animation(.easeOut(duration: 0.2)), axis: .vertical)
+                TextField(conversationStore.messages.isEmpty ? String(localized: "How can I help you today?") : String(localized: "Reply to AK.AI…"), text: $message.animation(.easeOut(duration: 0.2)), axis: .vertical)
                     .focused($isFocusedInput)
                     .lineLimit(1...12)
                     .appFont(size: Metrics.composerSize)

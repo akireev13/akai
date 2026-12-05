@@ -37,7 +37,7 @@ struct SidebarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
 #if os(iOS)
-            Text(verbatim: "Akai")
+            Text(verbatim: "AK.AI")
                 .appFont(size: 24, weight: .semibold, design: .serif)
                 .foregroundStyle(Palette.text)
                 .padding(.horizontal, 10)

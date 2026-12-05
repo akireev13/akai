@@ -1,10 +1,10 @@
-# Building and shipping Akai
+# Building and shipping AK.AI
 
-Akai ships through TestFlight only. GitHub Actions builds it on a macOS runner and uploads it; nothing is built on the Linux server, and no Mac is needed.
+AK.AI ships through TestFlight only. GitHub Actions builds it on a macOS runner and uploads it; nothing is built on the Linux server, and no Mac is needed.
 
 | | |
 |---|---|
-| App name on devices | Akai |
+| App name on devices | AK.AI (the project, targets and bundle ids keep the code name Akai) |
 | Bundle ids | `dev.kireyeu.akai` (iPhone, iPad and Mac, one multiplatform target), `dev.kireyeu.akai.watchkitapp` (Apple Watch) |
 | URL scheme | `akai://` (`akai://pair?link=<pairing link>` or `akai://pair?server=<url>&code=<code>`) |
 | Minimum OS | iOS 17, macOS 14, watchOS 10 |
@@ -21,14 +21,14 @@ Akai ships through TestFlight only. GitHub Actions builds it on a macOS runner a
 1. **Bundle id.** [developer.apple.com](https://developer.apple.com/account/resources/identifiers/list) → Certificates, Identifiers & Profiles → Identifiers → “+” → App IDs → App → description `Akai`, explicit Bundle ID `dev.kireyeu.akai` → Continue → Register. (The watch id `dev.kireyeu.akai.watchkitapp` is registered by the first upload run.)
 2. **App record.** [App Store Connect](https://appstoreconnect.apple.com) → Apps → “+” → New App:
    - Platforms: **iOS** and **macOS**;
-   - Name: `Akai` (the name has to be unique in the store; if it is taken, use `Akai Chat` — the name under the icon stays “Akai”);
+   - Name: `Akai` (the name has to be unique in the store; if it is taken, use `Akai Chat` — the name under the icon is “AK.AI” either way);
    - Primary language: Russian;
    - Bundle ID: `dev.kireyeu.akai`;
    - SKU: `akai`;
    - User access: Full access.
 3. **API key.** App Store Connect → Users and Access → Integrations → App Store Connect API → Team Keys → “+”: name `GitHub Actions`, access **Admin** (automatic signing creates certificates and profiles, which needs Admin). Download the `.p8` file (it can be downloaded only once) and note the Key ID and the Issuer ID shown above the list. They go into the repository's Actions secrets `ASC_KEY_P8` (the file's text), `ASC_KEY_ID` and `ASC_ISSUER_ID`.
 4. **Testers.** App Store Connect → the app → TestFlight → Internal Testing → “+”: a group called “Me”, add yourself, and turn on automatic distribution so every new build reaches you.
-5. **Install.** TestFlight on the iPhone and on the Mac shows Akai once a build is processed (about 10–30 minutes after the upload). The watch app installs from the iPhone's Watch app → Available Apps, or by itself if automatic app install is on.
+5. **Install.** TestFlight on the iPhone and on the Mac shows the app under its App Store Connect name once a build is processed (about 10–30 minutes after the upload). The watch app installs from the iPhone's Watch app → Available Apps, or by itself if automatic app install is on.
 
 Xcode Cloud also works with this project (`ci_scripts/ci_post_clone.sh` is ready for it), but it needs a one-time setup in Xcode on a Mac and is not used.
 

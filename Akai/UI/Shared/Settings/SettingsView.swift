@@ -60,9 +60,9 @@ struct SettingsView: View {
             Button("Disconnect", role: .destructive) { disconnect() }
             Button("Cancel", role: .cancel) { }
         } message: {
-            Text("Akai will not answer until you connect Claude again.")
+            Text("AK.AI will not answer until you connect Claude again.")
         }
-        .confirmationDialog("Sign out of Akai?", isPresented: $signOutDialog, titleVisibility: .visible) {
+        .confirmationDialog("Sign out of AK.AI?", isPresented: $signOutDialog, titleVisibility: .visible) {
             Button("Sign Out", role: .destructive) { performSignOut() }
             Button("Cancel", role: .cancel) { }
         } message: {
@@ -103,7 +103,7 @@ struct SettingsView: View {
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(account.displayName.isEmpty ? String(localized: "Akai account") : account.displayName)
+                    Text(account.displayName.isEmpty ? String(localized: "AK.AI account") : account.displayName)
                         .appFont(.headline)
                         .foregroundStyle(Color(.label))
 

@@ -7,13 +7,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akai"
+            "value": "AK.AI"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akai"
+            "value": "AK.AI"
+          }
+        }
+      }
+    },
+    "CFBundleName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AK.AI"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AK.AI"
           }
         }
       }
@@ -24,13 +41,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akai uses the camera to take photos you send in a chat and to scan device pairing codes."
+            "value": "AK.AI uses the camera to take photos you send in a chat and to scan device pairing codes."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akai использует камеру, чтобы снимать фото для чата и сканировать коды для входа на устройствах."
+            "value": "AK.AI использует камеру, чтобы снимать фото для чата и сканировать коды для входа на устройствах."
           }
         }
       }
@@ -41,13 +58,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akai listens to the microphone while you dictate a message."
+            "value": "AK.AI listens to the microphone while you dictate a message."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akai слушает микрофон, пока вы диктуете сообщение."
+            "value": "AK.AI слушает микрофон, пока вы диктуете сообщение."
           }
         }
       }
@@ -58,13 +75,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akai saves images from chats to your photo library when you ask it to."
+            "value": "AK.AI saves images from chats to your photo library when you ask it to."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akai сохраняет картинки из чатов в Фото, когда вы об этом просите."
+            "value": "AK.AI сохраняет картинки из чатов в Фото, когда вы об этом просите."
           }
         }
       }
@@ -75,13 +92,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akai turns your speech into text when you dictate a message."
+            "value": "AK.AI turns your speech into text when you dictate a message."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akai превращает речь в текст, когда вы диктуете сообщение."
+            "value": "AK.AI превращает речь в текст, когда вы диктуете сообщение."
           }
         }
       }

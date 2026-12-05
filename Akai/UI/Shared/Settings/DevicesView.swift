@@ -394,7 +394,7 @@ struct AddDeviceView: View {
 
     private func details(_ pairing: HubPairCode) -> some View {
         VStack(spacing: 20) {
-            Text("On the new device open Akai and scan this code, or enter the code")
+            Text("On the new device open AK.AI and scan this code, or enter the code")
                 .appFont(size: 14)
                 .foregroundStyle(Color(.systemGray))
                 .multilineTextAlignment(.center)

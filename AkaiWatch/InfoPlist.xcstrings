@@ -7,13 +7,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akai"
+            "value": "AK.AI"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akai"
+            "value": "AK.AI"
+          }
+        }
+      }
+    },
+    "CFBundleName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AK.AI"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AK.AI"
           }
         }
       }
@@ -24,13 +41,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akai listens to the microphone while you ask a question."
+            "value": "AK.AI listens to the microphone while you ask a question."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akai слушает микрофон, пока вы задаёте вопрос."
+            "value": "AK.AI слушает микрофон, пока вы задаёте вопрос."
           }
         }
       }

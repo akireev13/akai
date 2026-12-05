@@ -67,7 +67,7 @@ struct SignInView: View {
 
     private var hero: some View {
         VStack(spacing: 6) {
-            Text(verbatim: "Akai")
+            Text(verbatim: "AK.AI")
                 .appFont(size: 46, weight: .thin)
                 .multilineTextAlignment(.center)
                 .enchantify()
@@ -371,9 +371,9 @@ struct SignInView: View {
         guard let target = Self.pairingTarget(from: text) else {
             let message: String
             if method == .scan {
-                message = String(localized: "This QR code is not an Akai pairing code.")
+                message = String(localized: "This QR code is not an AK.AI pairing code.")
             } else {
-                message = String(localized: "The clipboard has no Akai pairing link. Copy the link on another device first.")
+                message = String(localized: "The clipboard has no AK.AI pairing link. Copy the link on another device first.")
             }
             withAnimation {
                 failure = Failure(method: method, message: message)

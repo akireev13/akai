@@ -22,7 +22,7 @@ private struct LicensedComponent: Identifiable {
                 name: "Enchanted",
                 kind: "Apache License 2.0",
                 copyright: "Copyright © Augustinas Malinauskas",
-                note: String(localized: "Akai is based on Enchanted by Augustinas Malinauskas and has been modified.")
+                note: String(localized: "AK.AI is based on Enchanted by Augustinas Malinauskas and has been modified.")
             ),
             LicensedComponent(
                 id: "licence-markdownui",
@@ -89,7 +89,7 @@ struct LicencesView: View {
                     }
                 }
             } footer: {
-                Text("Akai is built with these open-source components.")
+                Text("AK.AI is built with these open-source components.")
                     .appFont(size: 14)
             }
         }

@@ -31,7 +31,7 @@ struct PromptCard: View {
         if !text.isEmpty {
             return text
         }
-        return isApproval ? String(localized: "Akai wants to continue. Allow it?") : String(localized: "Akai has a question.")
+        return isApproval ? String(localized: "AK.AI wants to continue. Allow it?") : String(localized: "AK.AI has a question.")
     }
 
     @ViewBuilder
