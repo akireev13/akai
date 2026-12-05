@@ -66,7 +66,7 @@ struct CodeBlockView: View {
                 configuration.label
                     .streamingFade(code: configuration.content)
                     .fixedSize(horizontal: false, vertical: true)
-                    .relativeLineSpacing(.em(0.27))
+                    .relativeLineSpacing(.em(0.31))
                     .markdownTextStyle {
                         FontFamilyVariant(.monospaced)
                         FontSize(.em(13.0 / 17))
@@ -79,6 +79,5 @@ struct CodeBlockView: View {
         .background(MarkdownColours.secondaryBackground)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(MarkdownColours.border, lineWidth: 0.5))
-        .markdownMargin(top: 0, bottom: 16)
     }
 }
