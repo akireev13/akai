@@ -96,6 +96,9 @@ struct ChatAttachment: Identifiable, Hashable, Codable {
         guard let link = SignedFileLink(url), size != nil || version != nil else {
             return url.absoluteString
         }
+        if let etag, !etag.isEmpty {
+            return "\(link.person):\(link.path):e\(etag)"
+        }
         var key = "\(link.person):\(link.path):\(size.map(String.init) ?? "")"
         if let version {
             key += ":" + version
