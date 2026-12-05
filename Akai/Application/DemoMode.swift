@@ -16,7 +16,7 @@ enum DemoMode {
         guard let screen else { return }
         let account = AccountStore.shared
         account.credentials = HubCredentials(baseURL: URL(string: "https://ai.example.org")!, apiKey: "demo", name: "andrei", display: "Андрей", email: nil)
-        account.level = "opus"
+        account.level = UserDefaults.standard.string(forKey: "AkaiLevel") ?? "opus"
         if UserDefaults.standard.string(forKey: "AkaiClaude") == "off" {
             let json = #"{"state":"not_connected","connected":false,"banner":{"state":"not_connected","title":"","text":"","action":""}}"#
             account.claude = try? JSONDecoder().decode(HubClaudeStatus.self, from: Data(json.utf8))
@@ -34,6 +34,9 @@ enum DemoMode {
             Conversation(id: "c6", title: "Перевод письма в банк", updatedAt: now - 5 * 24 * hour),
             Conversation(id: "c7", title: "Почему небо голубое", updatedAt: now - 9 * 24 * hour),
         ]
+        if let title = UserDefaults.standard.string(forKey: "AkaiTitle") {
+            chats.conversations[0].title = title
+        }
         let pinned = (UserDefaults.standard.string(forKey: "AkaiPinned") ?? "").split(separator: ",").map(String.init)
         for index in chats.conversations.indices where pinned.contains(chats.conversations[index].id) {
             chats.conversations[index].pinned = true

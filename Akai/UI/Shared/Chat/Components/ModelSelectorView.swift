@@ -68,8 +68,10 @@ struct ModelMenu: View {
 #if os(macOS)
         .menuIndicator(.hidden)
         .onHover { hovering = $0 }
-#endif
         .fixedSize()
+#else
+        .layoutPriority(1)
+#endif
         .help(Text("Model"))
         .accessibilityLabel(Text("Model"))
     }
