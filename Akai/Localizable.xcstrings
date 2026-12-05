@@ -603,6 +603,16 @@
         }
       }
     },
+    "Claude account: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аккаунт Claude: %@"
+          }
+        }
+      }
+    },
     "Claude asks": {
       "localizations": {
         "ru": {
@@ -799,6 +809,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Подключения"
+          }
+        }
+      }
+    },
+    "Connectors and skills come from this account.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коннекторы и навыки берутся из этого аккаунта."
           }
         }
       }

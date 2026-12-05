@@ -20,6 +20,9 @@ enum DemoMode {
         if UserDefaults.standard.string(forKey: "AkaiClaude") == "off" {
             let json = #"{"state":"not_connected","connected":false,"banner":{"state":"not_connected","title":"","text":"","action":""}}"#
             account.claude = try? JSONDecoder().decode(HubClaudeStatus.self, from: Data(json.utf8))
+        } else if screen == "connections" {
+            let json = #"{"state":"connected","connected":true,"email":"andrei@example.org","plan":"max"}"#
+            account.claude = try? JSONDecoder().decode(HubClaudeStatus.self, from: Data(json.utf8))
         }
 
         let chats = ConversationStore.shared

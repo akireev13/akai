@@ -30,6 +30,11 @@ struct ConnectionsView: View {
         .navigationBarBackButtonHidden(true)
 #endif
         .task {
+            if AccountStore.shared.claude == nil {
+                await AccountStore.shared.refreshClaude()
+            }
+        }
+        .task {
             await model.load()
         }
         .task(id: model.notice) {
@@ -141,6 +146,8 @@ struct ConnectionsView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: ConnectionsLook.sectionGap) {
+                accountSection
+
                 if let failure = model.failure {
                     ConnectionsMessageCard(tone: .failure, message: failure.message, detail: failure.detail) {
                         closeButton { model.failure = nil }
@@ -182,6 +189,18 @@ struct ConnectionsView: View {
             await model.load(fresh: true)
         }
 #endif
+    }
+
+    @ViewBuilder
+    private var accountSection: some View {
+        if let claude = AccountStore.shared.claude, claude.connected, let email = claude.email, !email.isEmpty {
+            ConnectionsSection {
+                ConnectionsRowFrame {
+                    ConnectionsGlyph(systemImage: "person.crop.circle")
+                    ConnectionsTexts(title: Text("Claude account: \(email)"), subtitle: Text("Connectors and skills come from this account."))
+                }
+            }
+        }
     }
 
     private var loadingCard: some View {
@@ -329,6 +348,9 @@ struct ConnectionsView: View {
 
     private func reload() {
         Haptics.shared.lightTap()
+        Task {
+            await AccountStore.shared.refreshClaude(fresh: true)
+        }
         Task {
             await model.load(fresh: true)
         }
