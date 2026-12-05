@@ -208,7 +208,7 @@ final class ConversationStore {
     }
 
     func togglePin(_ conversation: Conversation) {
-        let pinned = !conversation.pinned
+        let pinned = !(conversations.first(where: { $0.id == conversation.id })?.pinned ?? conversation.pinned)
         update(conversation.id) { $0.pinned = pinned }
         patch(conversation.id, ["pinned": pinned])
     }
