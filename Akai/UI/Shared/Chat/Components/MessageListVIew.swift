@@ -130,7 +130,14 @@ struct MessageListView: View {
                     }
                 }
                 .onChange(of: messages.last?.prompts.count) {
-                    withAnimation {
+                    following = true
+                    withAnimation(.easeOut(duration: 0.3)) {
+                        scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
+                    }
+                }
+                .onChange(of: messages.last?.prompts.map(\.state)) {
+                    guard following else { return }
+                    withAnimation(.easeOut(duration: 0.3)) {
                         scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
                     }
                 }

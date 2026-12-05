@@ -49,6 +49,12 @@ final class ConversationStore {
                 await self?.replayDemoStream()
             }
         }
+        if let mode = UserDefaults.standard.string(forKey: "AkaiQuestions") {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(6))
+                await self?.replayDemoQuestions(auto: mode != "manual")
+            }
+        }
 #endif
     }
 
@@ -119,7 +125,7 @@ final class ConversationStore {
         do {
             let rows = try await client.messages(sessionID)
             guard selectedConversation?.id == sessionID, activeRun == nil else { return }
-            let mapped = ConversationStore.map(rows)
+            let mapped = ConversationStore.carryPrompts(from: messages, into: ConversationStore.map(rows))
             messages = mapped
             ChatCache.saveMessages(mapped, for: sessionID)
         } catch {
@@ -132,6 +138,28 @@ final class ConversationStore {
                 return
             }
             account.handle(error)
+        }
+    }
+
+    static func carryPrompts(from old: [ChatMessage], into fresh: [ChatMessage]) -> [ChatMessage] {
+        var byRun: [String: [ChatPrompt]] = [:]
+        for message in old where !message.isUser && !message.prompts.isEmpty {
+            if let runID = message.runID ?? message.prompts.first?.runID {
+                byRun[runID, default: []] += message.prompts
+            }
+        }
+        guard !byRun.isEmpty else { return fresh }
+        return fresh.map { message in
+            guard !message.isUser, message.prompts.isEmpty, let runID = message.runID, let prompts = byRun[runID] else { return message }
+            var carried = message
+            carried.prompts = prompts.map { prompt in
+                var settled = prompt
+                if settled.isOpen {
+                    settled.state = .expired
+                }
+                return settled
+            }
+            return carried
         }
     }
 
@@ -524,7 +552,7 @@ final class ConversationStore {
             flush()
             guard let index = assistantIndex(), let promptID = event.promptID, let runID = activeRun?.runID else { break }
             if !messages[index].prompts.contains(where: { $0.id == promptID }) {
-                let prompt = ChatPrompt(id: promptID, kind: name == "approval.request" ? .approval : .clarify, text: event.text ?? "", choices: event.choices, multiSelect: event.multiSelect, runID: runID)
+                let prompt = ChatPrompt(id: promptID, kind: name == "approval.request" ? .approval : .clarify, text: event.text ?? "", choices: event.choices, multiSelect: event.multiSelect, runID: runID, anchor: messages[index].content.count)
                 withAnimation {
                     messages[index].prompts.append(prompt)
                 }
@@ -533,7 +561,7 @@ final class ConversationStore {
         case "approval.settled", "clarify.settled":
             guard let index = assistantIndex(), let promptID = event.promptID,
                   let promptIndex = messages[index].prompts.firstIndex(where: { $0.id == promptID }) else { break }
-            if messages[index].prompts[promptIndex].isOpen {
+            if messages[index].prompts[promptIndex].state == .open {
                 withAnimation {
                     messages[index].prompts[promptIndex].state = .expired
                 }
@@ -681,7 +709,7 @@ final class ConversationStore {
     private func restorePrompts(_ pending: [HubPrompt], runID: String) {
         guard let index = assistantIndex() else { return }
         for prompt in pending where !messages[index].prompts.contains(where: { $0.id == prompt.id }) {
-            messages[index].prompts.append(ChatPrompt(id: prompt.id, kind: prompt.kind == .approval ? .approval : .clarify, text: prompt.text, choices: prompt.choices, multiSelect: prompt.multiSelect, runID: runID))
+            messages[index].prompts.append(ChatPrompt(id: prompt.id, kind: prompt.kind == .approval ? .approval : .clarify, text: prompt.text, choices: prompt.choices, multiSelect: prompt.multiSelect, runID: runID, anchor: messages[index].content.count))
         }
     }
 
@@ -743,6 +771,12 @@ final class ConversationStore {
     }
 
     func answer(_ prompt: ChatPrompt, with answer: String) {
+#if DEBUG
+        if prompt.runID == "demo" {
+            answerDemo(prompt, with: answer)
+            return
+        }
+#endif
         guard let client else { return }
         setPromptState(prompt.id, .sending)
         Task {
@@ -848,7 +882,110 @@ extension ConversationStore {
         }
     }
 
-    private static func demoEvent(_ fields: [String: String]) -> HubRunEvent? {
+    private static let demoIntro = "Отличная идея! Чтобы план подошёл именно вам, уточню несколько деталей."
+
+    private static let demoQuestions: [(question: String, choices: [String], multi: Bool, answer: String)] = [
+        ("Когда вы планируете поездку?", ["Весной (Recommended)", "Летом", "Осенью", "Зимой"], false, "Весной (Recommended)"),
+        ("Какой бюджет на день, без жилья?", ["До 80 €", "80–150 €", "Больше 150 €"], false, "80–150 €"),
+        ("Что вам интереснее всего?", ["История и архитектура", "Еда и вино", "Океан и пляжи", "Ночная жизнь"], true, "[\"История и архитектура\",\"Еда и вино\"]"),
+        ("В каком районе удобнее жить?", ["Алфама", "Байша и Шиаду", "Принсипи-Реал"], false, "Байша и Шиаду"),
+    ]
+
+    private static let demoPlan = """
+Спасибо! Тогда вот план на четыре весенних дня с упором на историю и еду, с жильём в Байше.
+
+**День 1. Байша и Алфама.** Утро на площади Коммерции, потом подъём через Алфаму к замку Святого Георгия. Обед в таверне у собора Се: сардины на гриле и зелёное вино. Вечером фаду в Mesa de Frades.
+
+**День 2. Белен.** Монастырь Жеронимуш и башня Белен с утра, пока нет очередей. Обязательно пастейш в Pastéis de Belém, а после обеда музей MAAT у реки.
+
+- Трамвай 28 удобнее брать с конечной у Мартин-Мониш.
+- Карта Lisboa Card окупается уже за второй день.
+- В апреле вечером прохладно, возьмите лёгкую куртку.
+
+**День 3. Синтра.** Электричка с вокзала Росиу, дворец Пена и Кинта-да-Регалейра. Вернитесь к ужину в Time Out Market.
+
+**День 4. Шиаду и Принсипи-Реал.** Книжный Bertrand, кофе в A Brasileira, смотровая площадка Сан-Педру-ди-Алкантара на закате.
+"""
+
+    func replayDemoQuestions(auto: Bool) async {
+        let history = messages
+        var long: [ChatMessage] = []
+        for round in 0..<2 {
+            for message in history {
+                long.append(ChatMessage(id: "demo-\(round)-\(message.id)", role: message.role, content: message.content))
+            }
+        }
+        messages = long
+        try? await Task.sleep(for: .seconds(1))
+        let user = ChatMessage(id: "demo-user", role: "user", content: "Спланируй мне поездку в Лиссабон на четыре дня")
+        let assistant = ChatMessage(id: "demo-assistant", role: "assistant", content: "", done: false, runID: "demo")
+        withAnimation {
+            messages.append(user)
+            messages.append(assistant)
+            conversationState = .loading
+        }
+        activeRun = ActiveRun(runID: "demo", assistantID: assistant.id, sessionID: nil)
+        try? await Task.sleep(for: .seconds(1.2))
+        await typeDemo(Self.demoIntro)
+        for (index, item) in Self.demoQuestions.enumerated() {
+            try? await Task.sleep(for: .seconds(0.6))
+            let id = "demo-q.\(index)"
+            if let event = Self.demoEvent(["event": "clarify.request", "prompt_id": id, "question": item.question, "choices": item.choices, "multi_select": item.multi]) {
+                _ = apply(event)
+            }
+            if auto {
+                try? await Task.sleep(for: .seconds(2.4))
+                if let prompt = demoPrompt(id), prompt.isOpen {
+                    answer(prompt, with: item.answer)
+                }
+            }
+            for _ in 0..<600 {
+                if let prompt = demoPrompt(id), !prompt.isOpen {
+                    break
+                }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        try? await Task.sleep(for: .seconds(1))
+        await typeDemo("\n\n" + Self.demoPlan)
+        if let event = Self.demoEvent(["event": "run.completed", "output": Self.demoIntro + "\n\n" + Self.demoPlan]) {
+            _ = apply(event)
+        }
+    }
+
+    private func demoPrompt(_ id: String) -> ChatPrompt? {
+        messages.last(where: { !$0.isUser })?.prompts.first(where: { $0.id == id })
+    }
+
+    private func typeDemo(_ text: String) async {
+        let characters = Array(text)
+        var position = 0
+        var step = 0
+        while position < characters.count {
+            let length = Self.demoChunks[step % Self.demoChunks.count]
+            let piece = String(characters[position..<min(position + length, characters.count)])
+            position += length
+            step += 1
+            if let event = Self.demoEvent(["event": "message.delta", "delta": piece]) {
+                _ = apply(event)
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    func answerDemo(_ prompt: ChatPrompt, with answer: String) {
+        setPromptState(prompt.id, .sending)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            if let event = Self.demoEvent(["event": "clarify.settled", "prompt_id": prompt.id]) {
+                _ = self?.apply(event)
+            }
+            try? await Task.sleep(for: .milliseconds(350))
+            self?.setPromptState(prompt.id, .answered(answer))
+        }
+    }
+
+    private static func demoEvent(_ fields: [String: Any]) -> HubRunEvent? {
         guard let data = try? JSONSerialization.data(withJSONObject: fields) else { return nil }
         return try? JSONDecoder().decode(HubRunEvent.self, from: data)
     }

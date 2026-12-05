@@ -49,6 +49,16 @@ struct PromptCardView: View {
     }
 
     var body: some View {
+        if prompt.isOpen {
+            card
+                .transition(.opacity)
+        } else {
+            summary
+                .transition(.opacity)
+        }
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: prompt.kind == .approval ? "hand.raised.fill" : "questionmark.bubble.fill")
@@ -57,6 +67,10 @@ struct PromptCardView: View {
                     .appFont(size: 14, weight: .semibold)
                     .foregroundStyle(Color.labelCustom)
                 Spacer()
+                if prompt.state == .sending {
+                    ProgressView()
+                        .controlSize(.small)
+                }
             }
 
             Text(prompt.text)
@@ -66,22 +80,15 @@ struct PromptCardView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .showIf(!prompt.text.isEmpty)
 
-            if let answeredText {
-                HStack(spacing: 6) {
-                    Image(systemName: prompt.state == .expired ? "clock" : "checkmark.circle.fill")
-                    Text(answeredText)
-                        .lineLimit(2)
+            Group {
+                if prompt.kind == .approval {
+                    approvalButtons
+                } else {
+                    clarifyControls
                 }
-                .appFont(size: 13, weight: .medium)
-                .foregroundStyle(Color(.systemGray))
-            } else if prompt.state == .sending {
-                ProgressView()
-                    .controlSize(.small)
-            } else if prompt.kind == .approval {
-                approvalButtons
-            } else {
-                clarifyControls
             }
+            .disabled(prompt.state == .sending)
+            .opacity(prompt.state == .sending ? 0.5 : 1)
         }
         .padding(15)
         .background(Color.gray5Custom, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -90,6 +97,37 @@ struct PromptCardView: View {
                 .stroke(Color.gray4Custom.opacity(0.35), lineWidth: 1)
         }
         .frame(maxWidth: 520, alignment: .leading)
+    }
+
+    private var summary: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: summaryIcon)
+                .appFont(size: Metrics.type(13), weight: .semibold)
+                .foregroundStyle(Palette.secondaryText)
+            summaryText
+                .appFont(size: Metrics.type(15))
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var summaryIcon: String {
+        switch prompt.state {
+        case .expired:
+            return "clock"
+        case .answered(let answer) where prompt.kind == .approval && answer == "deny":
+            return "xmark.circle.fill"
+        default:
+            return "checkmark.circle.fill"
+        }
+    }
+
+    private var summaryText: Text {
+        let subject = prompt.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        let outcome = Text(answeredText ?? "").foregroundStyle(Palette.text)
+        guard !subject.isEmpty else { return outcome }
+        return Text(subject).foregroundStyle(Palette.secondaryText) + Text(verbatim: " — ").foregroundStyle(Palette.secondaryText) + outcome
     }
 
     private var approvalButtons: some View {

@@ -40,6 +40,15 @@ struct ChatMessageView: View {
         return message.done ? text : StreamingText.settled(text)
     }
 
+    private var blocks: [MessageBlock] {
+        MessageBlock.split(message)
+    }
+
+    private var waitingForText: Bool {
+        guard let last = blocks.last, case .text = last.kind else { return true }
+        return false
+    }
+
     private var attachments: [ChatAttachment] {
         message.isUser ? message.attachments : message.allAttachments
     }
@@ -86,21 +95,26 @@ struct ChatMessageView: View {
                 ToolActivityView(tools: message.tools)
             }
 
-            if !content.isEmpty {
-                Markdown(content)
-                    .modifier(SelectableText(enabled: message.done))
-                    .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
-                    .markdownTheme(MarkdownColours.assistant(textScale))
-                    .streamingReveal(id: message.id, text: content, streaming: !message.done)
+            ForEach(blocks) { block in
+                switch block.kind {
+                case .text(let text, let streaming):
+                    Markdown(text)
+                        .modifier(SelectableText(enabled: message.done))
+                        .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
+                        .markdownTheme(MarkdownColours.assistant(textScale))
+                        .streamingReveal(id: block.id, text: text, streaming: streaming)
+                case .prompts(let prompts):
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(prompts) { prompt in
+                            PromptCardView(prompt: prompt, onAnswer: onAnswer)
+                                .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+                        }
+                    }
+                }
             }
 
             if !attachments.isEmpty {
                 MessageAttachmentsView(attachments: attachments)
-            }
-
-            ForEach(message.prompts) { prompt in
-                PromptCardView(prompt: prompt, onAnswer: onAnswer)
-                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
             }
 
             if message.error {
@@ -114,7 +128,7 @@ struct ChatMessageView: View {
             }
 
             if showLoader {
-                if content.isEmpty || message.tools.contains(where: { !$0.done }) {
+                if !message.prompts.contains(where: \.isOpen) && (waitingForText || message.tools.contains(where: { !$0.done })) {
                     ThinkingRow()
                         .transition(.opacity)
                 }
@@ -233,6 +247,51 @@ struct ChatMessageView: View {
         .buttonStyle(.plain)
         .help(Text(help))
         .accessibilityLabel(Text(help))
+    }
+}
+
+struct MessageBlock: Identifiable {
+    enum Kind {
+        case text(String, streaming: Bool)
+        case prompts([ChatPrompt])
+    }
+
+    let id: String
+    let kind: Kind
+
+    static func split(_ message: ChatMessage) -> [MessageBlock] {
+        let raw = message.content
+        let total = raw.count
+        let anchored = message.prompts.enumerated()
+            .map { (at: min(max($0.element.anchor ?? total, 0), total), order: $0.offset, prompt: $0.element) }
+            .sorted { ($0.at, $0.order) < ($1.at, $1.order) }
+        var groups: [(at: Int, prompts: [ChatPrompt])] = []
+        for item in anchored {
+            if let last = groups.last, last.at == item.at {
+                groups[groups.count - 1].prompts.append(item.prompt)
+            } else {
+                groups.append((item.at, [item.prompt]))
+            }
+        }
+        var blocks: [MessageBlock] = []
+        var start = raw.startIndex
+        var position = 0
+        for group in groups {
+            let end = raw.index(start, offsetBy: group.at - position)
+            let piece = ChatMessage.split(String(raw[start..<end])).text
+            if !piece.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                blocks.append(MessageBlock(id: "\(message.id)-text-\(position)", kind: .text(piece, streaming: false)))
+            }
+            blocks.append(MessageBlock(id: "\(message.id)-prompts-\(group.at)", kind: .prompts(group.prompts)))
+            start = end
+            position = group.at
+        }
+        let tail = ChatMessage.split(String(raw[start...])).text
+        let shown = message.done ? tail : StreamingText.settled(tail)
+        if !shown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            blocks.append(MessageBlock(id: "\(message.id)-text-\(position)", kind: .text(shown, streaming: !message.done)))
+        }
+        return blocks
     }
 }
 

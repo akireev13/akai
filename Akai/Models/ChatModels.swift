@@ -169,6 +169,7 @@ struct ChatPrompt: Identifiable, Hashable, Codable {
     var multiSelect: Bool
     var runID: String
     var state: State = .open
+    var anchor: Int?
 
     var isOpen: Bool {
         state == .open || state == .sending
