@@ -157,7 +157,7 @@ struct ConnectionsView: View {
                         Button(action: reload) {
                             ConnectionsCapsule(title: Text("Try again"), prominent: false)
                         }
-                        .buttonStyle(PrimaryDiscStyle())
+                        .buttonStyle(PressStyle())
                         .disabled(model.loading)
                     }
                 } else {

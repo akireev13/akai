@@ -88,6 +88,7 @@ struct ChatView: View {
                 .padding(.top, 32)
             }
             .frame(minWidth: 320, maxWidth: .infinity, minHeight: 400, maxHeight: .infinity)
+            .environment(\.windowWidth, detailWidth)
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.width
             } action: { width in

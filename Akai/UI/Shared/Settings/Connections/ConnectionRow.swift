@@ -76,8 +76,8 @@ struct ConnectionRow: View {
                     Button(action: onLogin) {
                         ConnectionsCapsule(title: Text("Log in"))
                     }
-                    .buttonStyle(PrimaryDiscStyle())
-                    .accessibilityHint(Text(connection.source == .claude ? "Opens claude.ai in the browser" : "Opens the server's sign-in page"))
+                    .buttonStyle(PressStyle())
+                    .accessibilityHint(connection.source == .claude ? Text("Opens claude.ai in the browser") : Text("Opens the server's sign-in page"))
                 }
 
                 if hasMenu {

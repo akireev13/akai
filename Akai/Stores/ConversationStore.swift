@@ -483,6 +483,9 @@ final class ConversationStore {
 
     private func apply(_ event: HubRunEvent) -> Bool {
         let name = event.event
+        if !["reasoning.delta", "response.reasoning.delta", "response.reasoning_text.delta"].contains(name) {
+            closeReasoning()
+        }
         switch name {
         case "message.delta", "response.output_text.delta", "assistant.delta":
             buffer(text: event.delta ?? "")
@@ -648,6 +651,7 @@ final class ConversationStore {
     }
 
     private func fail(_ message: String) {
+        closeReasoning()
         flush()
         if let index = assistantIndex() ?? messages.indices.last.flatMap({ messages[$0].isUser ? nil : $0 }) {
             messages[index].done = true

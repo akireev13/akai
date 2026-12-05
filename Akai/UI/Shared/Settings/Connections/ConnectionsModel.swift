@@ -209,10 +209,12 @@ final class ConnectionsModel {
                 show(ConnectionsFailure(message: String(localized: "Signed in, but the server does not answer."), detail: connection?.error))
             case .needsAuth:
                 show(ConnectionsFailure(message: String(localized: "The sign-in did not finish.")))
-            default:
+            case .connected:
                 withAnimation {
                     notice = String(localized: "\(login.title) is connected.")
                 }
+            default:
+                break
             }
             await load()
         } catch {

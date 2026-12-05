@@ -843,6 +843,7 @@
         }
       }
     },
+    "Could not play this file.": {},
     "Could not send what you said. Try again.": {
       "localizations": {
         "ru": {
@@ -1839,6 +1840,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Открыть в…"
+          }
+        }
+      }
+    },
+    "Opens claude.ai in the browser": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откроет claude.ai в браузере"
+          }
+        }
+      }
+    },
+    "Opens the server's sign-in page": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откроет страницу входа сервера"
           }
         }
       }

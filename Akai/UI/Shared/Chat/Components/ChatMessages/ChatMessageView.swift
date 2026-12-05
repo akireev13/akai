@@ -60,9 +60,6 @@ struct ChatMessageView: View {
                 HStack(spacing: 0) {
                     Spacer(minLength: 48)
                     Markdown(content)
-#if os(macOS)
-                        .textSelection(.enabled)
-#endif
                         .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
                         .markdownTheme(MarkdownColours.user(textScale))
                         .padding(.horizontal, 16)

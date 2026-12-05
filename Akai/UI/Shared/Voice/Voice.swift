@@ -225,7 +225,7 @@ struct VoiceControl: View {
                     .foregroundStyle(Palette.secondaryText)
             }
         }
-        .buttonStyle(PrimaryDiscStyle())
+        .buttonStyle(PressStyle())
         .accessibilityLabel(Text(label))
         .help(Text(label))
     }

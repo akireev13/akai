@@ -116,6 +116,9 @@ struct MessageListView: View {
                 .onChange(of: headerShowsTitle) { _, shows in
                     onHeaderTitle?(shows)
                 }
+                .onDisappear {
+                    onHeaderTitle?(false)
+                }
                 .onAppear {
                     scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
                 }

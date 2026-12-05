@@ -71,7 +71,7 @@ struct ConversationHistoryList: View {
 
             if !pinned.isEmpty {
                 SidebarSectionHeader(title: String(localized: "Pinned"), first: true, expanded: $showPinned)
-                if showPinned {
+                if showPinned || isSearching {
                     ForEach(pinned, id: \.id) { conversation in
                         row(conversation)
                     }
@@ -80,7 +80,7 @@ struct ConversationHistoryList: View {
 
             if !recent.isEmpty {
                 SidebarSectionHeader(title: String(localized: "Recent"), first: pinned.isEmpty, expanded: $showRecent)
-                if showRecent {
+                if showRecent || isSearching {
                     ForEach(recent, id: \.id) { conversation in
                         row(conversation)
                     }

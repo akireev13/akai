@@ -258,9 +258,6 @@ struct ChatView: View {
             }
         }
         .fileViewerHost(resetOn: conversationStore.selectedConversation?.id)
-        .onChange(of: conversationStore.selectedConversation?.id) {
-            headerShowsTitle = false
-        }
     }
 }
 #endif

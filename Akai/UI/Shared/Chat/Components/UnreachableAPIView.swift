@@ -80,7 +80,7 @@ struct ClaudeBannerView: View {
                     .background(Palette.primary, in: Capsule())
                     .contentShape(Capsule())
             }
-            .buttonStyle(PrimaryDiscStyle())
+            .buttonStyle(PressStyle())
             .padding(.top, 12)
         }
         .promptCardSurface()

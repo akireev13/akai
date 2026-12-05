@@ -45,7 +45,7 @@ struct ConnectionLoginView: View {
                         Button(action: retry) {
                             ConnectionsCapsule(title: Text("Try again"), prominent: false)
                         }
-                        .buttonStyle(PrimaryDiscStyle())
+                        .buttonStyle(PressStyle())
                     }
                     .padding(ConnectionsLook.pageInset)
                     .transition(.opacity)
@@ -146,7 +146,6 @@ extension ConnectionLoginWebView: NSViewRepresentable {
 @MainActor
 private final class ConnectionLoginCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     private let callback: String
-    private let callbackURL: URL?
     private var onCallback: (String) -> Void
     private var onError: (String?) -> Void
     private var progress: Binding<Double>
@@ -156,7 +155,6 @@ private final class ConnectionLoginCoordinator: NSObject, WKNavigationDelegate, 
 
     init(callback: String, onCallback: @escaping (String) -> Void, onError: @escaping (String?) -> Void, progress: Binding<Double>, loading: Binding<Bool>) {
         self.callback = callback
-        self.callbackURL = URL(string: callback)
         self.onCallback = onCallback
         self.onError = onError
         self.progress = progress
@@ -205,18 +203,7 @@ private final class ConnectionLoginCoordinator: NSObject, WKNavigationDelegate, 
     }
 
     private func isCallback(_ url: URL) -> Bool {
-        if url.absoluteString.hasPrefix(callback + "?") || url.absoluteString == callback {
-            return true
-        }
-        guard let expected = callbackURL,
-              url.scheme?.lowercased() == "http",
-              let host = url.host?.lowercased(),
-              host == "localhost" || host == "127.0.0.1",
-              url.port == expected.port,
-              url.path == expected.path else {
-            return false
-        }
-        return true
+        url.absoluteString.hasPrefix(callback + "?")
     }
 
     private func deliver(_ url: URL) {
@@ -227,7 +214,9 @@ private final class ConnectionLoginCoordinator: NSObject, WKNavigationDelegate, 
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
         if let url = navigationAction.request.url, isCallback(url) {
-            deliver(url)
+            if navigationAction.targetFrame?.isMainFrame ?? true {
+                deliver(url)
+            }
             return .cancel
         }
         return .allow
