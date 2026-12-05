@@ -11,20 +11,28 @@ struct MacFolder: Codable, Identifiable, Hashable {
     var id: String
     var path: String
     var bookmark: Data
-    var write: Bool
-    var sync: Bool
 
-    var name: String {
+    var baseName: String {
         let name = (path as NSString).lastPathComponent
-        return name.isEmpty ? path : name
+        if name.isEmpty || name == "/" || name == "." || name == ".." {
+            return "Mac"
+        }
+        return name.replacingOccurrences(of: "/", with: "-")
     }
 
     var displayPath: String {
         Self.display(path)
     }
 
+    static var home: String {
+        if let entry = getpwuid(getuid()), let dir = entry.pointee.pw_dir {
+            return String(cString: dir)
+        }
+        return NSHomeDirectory()
+    }
+
     static func display(_ path: String) -> String {
-        let home = MacJobs.home
+        let home = Self.home
         if path == home {
             return "~"
         }
@@ -44,7 +52,7 @@ struct MacSyncState: Equatable {
 
 struct MacActivityItem: Identifiable, Equatable {
     let id = UUID()
-    let op: String
+    let tool: String
     var path: String
     var count: Int
     var date: Date
@@ -52,61 +60,59 @@ struct MacActivityItem: Identifiable, Equatable {
     var failure: String?
 }
 
-struct MacJobItem: Identifiable, Equatable {
+struct MacRunItem: Identifiable, Equatable {
     let id: String
     let command: String
     let cwd: String
     let started: Date
-    let finished: Date?
-    let exitCode: Int32?
+    var finished: Date?
+    var exit: Int32?
+    var failure: String?
 }
 
 @MainActor
 @Observable
 final class MacAccess {
     static let shared = MacAccess()
-    static let openSettings = Notification.Name("AkaiMacAccessOpenSettings")
 
     private enum Key {
         static let enabled = "macAccess.enabled"
         static let folders = "macAccess.folders"
-        static let commands = "macAccess.commands"
+        static let full = "macAccess.full"
         static let menuBar = "macAccess.menuBar"
-        static let macID = "mac-id"
     }
 
     private(set) var enabled: Bool
     private(set) var folders: [MacFolder]
     private(set) var missing: Set<String> = []
-    private(set) var commands: Bool
+    private(set) var full: Bool
     private(set) var helperState: MacHelper.State = .missing
     private(set) var state: MacLinkState = .off
     private(set) var refusal: String?
     private(set) var sync: [String: MacSyncState] = [:]
     private(set) var activity: [MacActivityItem] = []
-    private(set) var running: [MacJobItem] = []
+    private(set) var runs: [MacRunItem] = []
     private(set) var openAtLogin = false
     private(set) var loginNeedsApproval = false
     private(set) var menuBar: Bool
     var notice: String?
-    var settingsRequested = false
 
-    let files = MacFiles()
-    let jobs = MacJobs()
+    let tools = MacTools()
     @ObservationIgnored private var link: MacLink?
     @ObservationIgnored private var accessing: [String: URL] = [:]
     @ObservationIgnored private var watcher: MacFolderWatcher?
     @ObservationIgnored private var lastChanged: [String: Date] = [:]
-    @ObservationIgnored private var pendingChanged: Set<String> = []
+    @ObservationIgnored private var pendingPaths: [String: Set<String>] = [:]
     @ObservationIgnored private var monitor: NWPathMonitor?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var awake: NSObjectProtocol?
     @ObservationIgnored private var started = false
     @ObservationIgnored private var demo = false
 
     init() {
         let defaults = UserDefaults.standard
         enabled = defaults.bool(forKey: Key.enabled)
-        commands = defaults.bool(forKey: Key.commands)
+        full = defaults.bool(forKey: Key.full)
         menuBar = defaults.object(forKey: Key.menuBar) as? Bool ?? true
         if let data = defaults.data(forKey: Key.folders), let saved = try? JSONDecoder().decode([MacFolder].self, from: data) {
             folders = saved
@@ -115,8 +121,12 @@ final class MacAccess {
         }
     }
 
-    var commandsAvailable: Bool {
-        commands && helperState == .ready
+    var fullAvailable: Bool {
+        full && helperState == .ready
+    }
+
+    var mode: String {
+        fullAvailable ? "full" : "sandbox"
     }
 
     var isOnline: Bool {
@@ -126,8 +136,32 @@ final class MacAccess {
         return false
     }
 
+    var isBusy: Bool {
+        runs.contains { $0.finished == nil }
+    }
+
     var showsMenuBarItem: Bool {
         menuBar && enabled && AccountStore.shared.isSignedIn
+    }
+
+    var names: [String: String] {
+        var used: Set<String> = []
+        var result: [String: String] = [:]
+        for folder in folders {
+            var name = folder.baseName
+            var index = 2
+            while used.contains(name) {
+                name = "\(folder.baseName) \(index)"
+                index += 1
+            }
+            used.insert(name)
+            result[folder.id] = name
+        }
+        return result
+    }
+
+    func name(_ folder: MacFolder) -> String {
+        names[folder.id] ?? folder.baseName
     }
 
     func start() {
@@ -139,13 +173,8 @@ final class MacAccess {
         helperState = MacHelper.state()
         openAtLogin = SMAppService.mainApp.status == .enabled
         restoreFolders()
-        jobs.onChange = { [weak self] in
-            Task { @MainActor in
-                self?.refreshJobs()
-            }
-        }
-        let center = NSWorkspace.shared.notificationCenter
-        observers.append(center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+        let workspace = NSWorkspace.shared.notificationCenter
+        observers.append(workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 self?.link?.retryNow()
             }
@@ -157,7 +186,7 @@ final class MacAccess {
         })
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.jobs.stopAll()
+                self?.link?.stop()
             }
         })
         let monitor = NWPathMonitor()
@@ -227,26 +256,24 @@ final class MacAccess {
         UserDefaults.standard.set(on, forKey: Key.menuBar)
     }
 
-    func setCommands(_ on: Bool) {
+    func setFull(_ on: Bool) {
         notice = nil
         if on {
             helperState = MacHelper.state()
             if helperState != .ready {
                 do {
-                    guard try MacHelper.install() else {
-                        helperState = MacHelper.state()
-                        return
-                    }
+                    let installed = try MacHelper.install()
+                    helperState = MacHelper.state()
+                    guard installed else { return }
                 } catch {
                     notice = error.localizedDescription
                     helperState = MacHelper.state()
                     return
                 }
-                helperState = MacHelper.state()
             }
         }
-        commands = on
-        UserDefaults.standard.set(on, forKey: Key.commands)
+        full = on
+        UserDefaults.standard.set(on, forKey: Key.full)
         refresh()
     }
 
@@ -284,7 +311,7 @@ final class MacAccess {
     }
 
     @discardableResult
-    func addFolder(_ url: URL, write: Bool = true, sync: Bool = false) -> Bool {
+    func addFolder(_ url: URL) -> Bool {
         let path = url.standardizedFileURL.path
         if folders.contains(where: { $0.path == path }) {
             return true
@@ -296,7 +323,7 @@ final class MacAccess {
             notice = String(localized: "AK.AI could not keep access to \(url.lastPathComponent): \(error.localizedDescription)")
             return false
         }
-        let folder = MacFolder(id: UUID().uuidString, path: path, bookmark: bookmark, write: write, sync: sync)
+        let folder = MacFolder(id: UUID().uuidString, path: path, bookmark: bookmark)
         if url.startAccessingSecurityScopedResource() {
             accessing[folder.id] = url
         }
@@ -317,29 +344,12 @@ final class MacAccess {
         refresh()
     }
 
-    func setWrite(_ folder: MacFolder, _ on: Bool) {
-        guard let index = folders.firstIndex(where: { $0.id == folder.id }) else { return }
-        folders[index].write = on
-        saveFolders()
-        refresh()
-    }
-
-    func setSync(_ folder: MacFolder, _ on: Bool) {
-        guard let index = folders.firstIndex(where: { $0.id == folder.id }) else { return }
-        folders[index].sync = on
-        if !on {
-            sync[folder.id] = nil
-        }
-        saveFolders()
-        refresh()
+    func stopRun(_ id: String) {
+        link?.stopCall(id)
     }
 
     func reveal(_ folder: MacFolder) {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder.path)])
-    }
-
-    func stopJob(_ id: String) {
-        jobs.job(id)?.stop()
     }
 
     private func saveFolders() {
@@ -385,8 +395,9 @@ final class MacAccess {
         if gone != missing {
             missing = gone
         }
-        files.setFolders(available.map {
-            MacFolderScope(id: $0.id, name: $0.name, path: $0.path, real: MacFiles.realPath($0.path) ?? $0.path, write: $0.write)
+        let names = self.names
+        tools.setFolders(available.map {
+            MacFolderScope(id: $0.id, name: names[$0.id] ?? $0.baseName, path: $0.path, real: MacTools.realPath($0.path) ?? $0.path)
         })
     }
 
@@ -395,18 +406,15 @@ final class MacAccess {
     }
 
     func helloFields() -> [String: Any] {
-        [
-            "mac": [
-                "id": Self.macID,
-                "name": Self.computerName,
-                "model": MacModel.identifier,
-                "os": Self.osVersion,
-                "app": Self.appVersion,
-            ],
-            "home": MacJobs.home,
-            "commands": commandsAvailable,
+        let names = self.names
+        return [
+            "name": Self.computerName,
+            "model": MacModel.identifier,
+            "os": Self.osVersion,
+            "app": Self.appVersion,
+            "mode": mode,
             "folders": available.map { folder -> [String: Any] in
-                ["id": folder.id, "path": folder.path, "name": folder.name, "write": folder.write, "sync": folder.sync]
+                ["id": folder.id, "name": names[folder.id] ?? folder.baseName, "path": folder.path]
             },
         ]
     }
@@ -421,8 +429,8 @@ final class MacAccess {
         }
     }
 
-    func linkRefused(code: String?, message: String?) {
-        refusal = message ?? code
+    func linkRefused(_ message: String?) {
+        refusal = message
     }
 
     func revoked() {
@@ -440,7 +448,9 @@ final class MacAccess {
         for item in list {
             guard let id = item["id"] as? String else { continue }
             var current = sync[id] ?? MacSyncState(state: "idle")
-            current.serverPath = item["server_path"] as? String ?? current.serverPath
+            if let path = item["server_path"] as? String {
+                current.serverPath = path
+            }
             if let state = item["sync_state"] as? [String: Any] {
                 apply(state, to: &current)
             }
@@ -470,11 +480,20 @@ final class MacAccess {
         }
     }
 
-    func record(op: String, args: [String: Any]) -> UUID? {
-        guard ["fs.read", "fs.write", "fs.mkdir", "fs.move", "fs.delete", "exec.start", "exec.stop"].contains(op) else { return nil }
-        let path = (args["path"] as? String) ?? (args["to"] as? String) ?? (args["command"] as? String) ?? (args["job"] as? String) ?? ""
+    func record(tool: String, args: [String: Any], call: String) -> UUID? {
         let now = Date()
-        if op != "exec.start", let last = activity.first, last.op == op, !last.running, now.timeIntervalSince(last.date) < 5 {
+        if tool == "run" {
+            let command = (args["command"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let cwd = (args["cwd"] as? String) ?? tools.scopes.first?.name ?? ""
+            runs.insert(MacRunItem(id: call, command: command, cwd: cwd, started: now), at: 0)
+            if runs.count > 10 {
+                runs.removeLast(runs.count - 10)
+            }
+            updateAwake()
+        }
+        guard ["read", "write", "mkdir", "move", "delete", "run"].contains(tool) else { return nil }
+        let path = tool == "run" ? (args["command"] as? String ?? "") : ((args["path"] as? String) ?? (args["to"] as? String) ?? "")
+        if tool != "run", let last = activity.first, last.tool == tool, !last.running, now.timeIntervalSince(last.date) < 5 {
             activity[0].count += 1
             activity[0].path = path
             activity[0].date = now
@@ -482,7 +501,7 @@ final class MacAccess {
             activity[0].failure = nil
             return activity[0].id
         }
-        let item = MacActivityItem(op: op, path: path, count: 1, date: now, running: true, failure: nil)
+        let item = MacActivityItem(tool: tool, path: path, count: 1, date: now, running: true, failure: nil)
         activity.insert(item, at: 0)
         if activity.count > 50 {
             activity.removeLast(activity.count - 50)
@@ -490,7 +509,13 @@ final class MacAccess {
         return item.id
     }
 
-    func finish(_ id: UUID?, failure: String?) {
+    func finish(_ id: UUID?, call: String, failure: String?, exit: Int32?) {
+        if let index = runs.firstIndex(where: { $0.id == call }) {
+            runs[index].finished = Date()
+            runs[index].exit = exit
+            runs[index].failure = failure
+            updateAwake()
+        }
         guard let id, let index = activity.firstIndex(where: { $0.id == id }) else { return }
         activity[index].running = false
         if let failure {
@@ -498,69 +523,65 @@ final class MacAccess {
         }
     }
 
-    private func refreshJobs() {
-        running = jobs.all.prefix(10).map {
-            MacJobItem(id: $0.id, command: $0.command, cwd: $0.cwd, started: $0.started, finished: $0.finished, exitCode: $0.exitCode)
+    private func updateAwake() {
+        if isBusy && awake == nil {
+            awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Claude is running a command on this Mac")
+        } else if !isBusy, let current = awake {
+            ProcessInfo.processInfo.endActivity(current)
+            awake = nil
         }
     }
 
     private func updateWatcher() {
-        let synced = available.filter(\.sync)
-        let paths = synced.map(\.path)
+        let shared = available
+        let paths = shared.map(\.path)
         if watcher?.paths == paths {
             return
         }
         watcher?.stop()
         watcher = nil
         guard !paths.isEmpty else { return }
-        let roots = synced.map { (id: $0.id, real: MacFiles.realPath($0.path) ?? $0.path, path: $0.path) }
+        let names = self.names
+        let roots = shared.map { (id: $0.id, name: names[$0.id] ?? $0.baseName, real: MacTools.realPath($0.path) ?? $0.path, path: $0.path) }
         let watcher = MacFolderWatcher(paths: paths) { [weak self] changed in
-            var ids: Set<String> = []
+            var found: [String: Set<String>] = [:]
             for item in changed {
-                let name = (item as NSString).lastPathComponent
-                if name.hasSuffix(".akai-part") || name == ".DS_Store" {
+                let last = (item as NSString).lastPathComponent
+                if last.hasSuffix(MacTools.partSuffix) || last == ".DS_Store" {
                     continue
                 }
-                for root in roots where item == root.real || item.hasPrefix(root.real + "/") || item == root.path || item.hasPrefix(root.path + "/") {
-                    ids.insert(root.id)
+                for root in roots {
+                    for base in [root.real, root.path] where item == base || item.hasPrefix(base + "/") {
+                        let relative = item == base ? "" : String(item.dropFirst(base.count + 1))
+                        found[root.id, default: []].insert(relative.isEmpty ? root.name : root.name + "/" + relative)
+                    }
                 }
             }
             MainActor.assumeIsolated {
-                self?.foldersChanged(ids)
+                self?.foldersChanged(found)
             }
         }
         watcher.start()
         self.watcher = watcher
     }
 
-    private func foldersChanged(_ ids: Set<String>) {
+    private func foldersChanged(_ found: [String: Set<String>]) {
         let now = Date()
-        for id in ids {
-            if let last = lastChanged[id], now.timeIntervalSince(last) < 2 {
-                guard !pendingChanged.contains(id) else { continue }
-                pendingChanged.insert(id)
-                let wait = 2 - now.timeIntervalSince(last)
-                Task { @MainActor [weak self] in
+        for (id, paths) in found {
+            let waiting = pendingPaths[id] != nil
+            pendingPaths[id, default: []].formUnion(paths)
+            guard !waiting else { continue }
+            let wait = max(0, 2 - now.timeIntervalSince(lastChanged[id] ?? .distantPast))
+            Task { @MainActor [weak self] in
+                if wait > 0 {
                     try? await Task.sleep(for: .seconds(wait))
-                    guard let self else { return }
-                    self.pendingChanged.remove(id)
-                    self.lastChanged[id] = Date()
-                    self.link?.sendChanged(id)
                 }
-                continue
+                guard let self else { return }
+                let paths = self.pendingPaths.removeValue(forKey: id) ?? []
+                self.lastChanged[id] = Date()
+                self.link?.sendChanged(id, paths: paths.sorted())
             }
-            lastChanged[id] = now
-            link?.sendChanged(id)
         }
-    }
-
-    static var macID: String {
-        if let data = Keychain.data(for: Key.macID), let id = String(data: data, encoding: .utf8), !id.isEmpty {
-            return id
-        }
-        let id = UUID().uuidString
-        _ = Keychain.set(Data(id.utf8), for: Key.macID)
-        return id
     }
 
     static var computerName: String {
@@ -601,18 +622,15 @@ extension MacAccess {
         guard let server = defaults.string(forKey: "AkaiE2EServer").flatMap(URL.init(string:)), let key = defaults.string(forKey: "AkaiE2EKey"), !key.isEmpty else { return }
         AccountStore.shared.credentials = HubCredentials(baseURL: server, apiKey: key, name: "e2e", display: "E2E", email: nil)
         enabled = true
-        commands = defaults.bool(forKey: "AkaiE2ECommands")
+        full = defaults.bool(forKey: "AkaiE2EFull")
         folders = []
         if let path = defaults.string(forKey: "AkaiE2EFolder") {
             let url = URL(fileURLWithPath: path, isDirectory: true)
-            if let bookmark = try? url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil) {
-                folders.append(MacFolder(id: "e2e", path: url.standardizedFileURL.path, bookmark: bookmark, write: true, sync: defaults.bool(forKey: "AkaiE2ESync")))
-            } else {
-                folders.append(MacFolder(id: "e2e", path: url.standardizedFileURL.path, bookmark: Data(), write: true, sync: defaults.bool(forKey: "AkaiE2ESync")))
-            }
+            let bookmark = (try? url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)) ?? Data()
+            folders.append(MacFolder(id: "e2e", path: url.standardizedFileURL.path, bookmark: bookmark))
         }
         defaults.set(true, forKey: Key.enabled)
-        defaults.set(commands, forKey: Key.commands)
+        defaults.set(full, forKey: Key.full)
         saveFolders()
     }
 
@@ -620,27 +638,31 @@ extension MacAccess {
         started = true
         demo = true
         enabled = true
-        commands = true
+        full = true
         helperState = .ready
-        let home = MacJobs.home
+        let home = MacFolder.home
         let now = Date()
         folders = [
-            MacFolder(id: "demo-shop", path: home + "/Projects/Shop", bookmark: Data(), write: true, sync: false),
-            MacFolder(id: "demo-contracts", path: home + "/Documents/Договоры", bookmark: Data(), write: true, sync: true),
-            MacFolder(id: "demo-photos", path: home + "/Pictures/Отпуск 2026", bookmark: Data(), write: false, sync: false),
+            MacFolder(id: "demo-shop", path: home + "/Projects/Shop", bookmark: Data()),
+            MacFolder(id: "demo-contracts", path: home + "/Documents/Договоры", bookmark: Data()),
+            MacFolder(id: "demo-photos", path: home + "/Pictures/Отпуск 2026", bookmark: Data()),
         ]
         missing = []
         state = .online(since: now.addingTimeInterval(-3 * 3600))
-        sync = ["demo-contracts": MacSyncState(state: "idle", syncedAt: now.addingTimeInterval(-120), error: nil, serverPath: "Mac/Договоры")]
-        running = [
-            MacJobItem(id: "j2", command: "xcodebuild -scheme Shop -destination 'platform=macOS' build", cwd: home + "/Projects/Shop", started: now.addingTimeInterval(-40), finished: nil, exitCode: nil),
-            MacJobItem(id: "j1", command: "git status --short", cwd: home + "/Projects/Shop", started: now.addingTimeInterval(-300), finished: now.addingTimeInterval(-299), exitCode: 0),
+        sync = [
+            "demo-shop": MacSyncState(state: "running", syncedAt: nil, error: nil, serverPath: "Mac/MacBook Air Андрея/Shop"),
+            "demo-contracts": MacSyncState(state: "idle", syncedAt: now.addingTimeInterval(-120), error: nil, serverPath: "Mac/MacBook Air Андрея/Договоры"),
+            "demo-photos": MacSyncState(state: "error", syncedAt: nil, error: "Папка больше 2 ГБ, поэтому не синхронизируется. Claude работает с ней на Mac.", serverPath: nil),
+        ]
+        runs = [
+            MacRunItem(id: "c2", command: "xcodebuild -scheme Shop -destination 'platform=macOS' build", cwd: "Shop", started: now.addingTimeInterval(-40)),
+            MacRunItem(id: "c1", command: "git status --short", cwd: "Shop", started: now.addingTimeInterval(-300), finished: now.addingTimeInterval(-299), exit: 0),
         ]
         activity = [
-            MacActivityItem(op: "exec.start", path: "xcodebuild -scheme Shop -destination 'platform=macOS' build", count: 1, date: now.addingTimeInterval(-40), running: true, failure: nil),
-            MacActivityItem(op: "fs.write", path: home + "/Projects/Shop/Sources/Cart.swift", count: 1, date: now.addingTimeInterval(-95), running: false, failure: nil),
-            MacActivityItem(op: "fs.read", path: home + "/Projects/Shop/Package.swift", count: 6, date: now.addingTimeInterval(-160), running: false, failure: nil),
-            MacActivityItem(op: "exec.start", path: "git status --short", count: 1, date: now.addingTimeInterval(-300), running: false, failure: nil),
+            MacActivityItem(tool: "run", path: "xcodebuild -scheme Shop -destination 'platform=macOS' build", count: 1, date: now.addingTimeInterval(-40), running: true, failure: nil),
+            MacActivityItem(tool: "write", path: "Shop/Sources/Cart.swift", count: 1, date: now.addingTimeInterval(-95), running: false, failure: nil),
+            MacActivityItem(tool: "read", path: "Shop/Package.swift", count: 6, date: now.addingTimeInterval(-160), running: false, failure: nil),
+            MacActivityItem(tool: "run", path: "git status --short", count: 1, date: now.addingTimeInterval(-300), running: false, failure: nil),
         ]
     }
 }

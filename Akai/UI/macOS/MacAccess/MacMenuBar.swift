@@ -5,7 +5,7 @@ struct MacMenuBarLabel: View {
     @State private var access = MacAccess.shared
 
     var body: some View {
-        Image(systemName: Self.symbol(access.state, busy: access.running.contains { $0.finished == nil }))
+        Image(systemName: Self.symbol(access.state, busy: access.isBusy))
             .accessibilityLabel(Text("AK.AI access to this Mac"))
             .task {
                 access.start()
@@ -31,11 +31,11 @@ struct MacMenuBarContent: View {
     var body: some View {
         Text(MacAccessStatusRow.title(access.state))
 
-        let jobs = access.running.filter { $0.finished == nil }
-        if !jobs.isEmpty {
+        let running = access.runs.filter { $0.finished == nil }
+        if !running.isEmpty {
             Divider()
-            ForEach(jobs) { job in
-                Text("Running: \(String(job.command.prefix(48)))")
+            ForEach(running) { run in
+                Text("Running: \(String(run.command.prefix(48)))")
             }
         }
 

@@ -38,7 +38,7 @@ struct MacAccessView: View {
             }
             Button("Cancel", role: .cancel) { }
         } message: { folder in
-            Text("Claude will no longer see \(folder.name). The folder and its files stay on this Mac.")
+            Text("Claude will no longer see \(access.name(folder)). The folder and its files stay on this Mac, and its copy stays on the server.")
         }
     }
 
@@ -126,11 +126,10 @@ struct MacAccessView: View {
             ForEach(access.folders) { folder in
                 MacFolderRow(
                     folder: folder,
+                    name: access.name(folder),
                     missing: access.missing.contains(folder.id),
                     sync: access.sync[folder.id],
                     online: access.isOnline,
-                    onWrite: { access.setWrite(folder, $0) },
-                    onSync: { access.setSync(folder, $0) },
                     onReveal: { access.reveal(folder) },
                     onRemove: { pendingRemoval = folder }
                 )
@@ -142,63 +141,63 @@ struct MacAccessView: View {
         } header: {
             Text("Folders").appFont(.headline)
         } footer: {
-            Text("Claude reads files in these folders. With “Claude can change files” on, it can also edit, move and delete them; deleted files go to the Trash. Sync keeps a copy in your files on the server, so Claude can use it while this Mac is offline.")
+            Text("Claude can read, change, move and delete files in these folders; deleted files go to the Trash. Each folder keeps a copy in your files on the server, so Claude can use it while this Mac is offline.")
                 .appFont(.footnote)
         }
     }
 
     private var commandsSection: some View {
         Section {
-            Toggle(isOn: Binding(get: { access.commands }, set: { access.setCommands($0) })) {
+            Toggle(isOn: Binding(get: { access.full }, set: { access.setFull($0) })) {
                 HStack(spacing: 12) {
                     MacAccessGlyph(systemImage: "terminal", tint: Palette.text)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Allow commands")
+                        Text("Full access for commands")
                             .appFont(size: 14, weight: .medium)
                             .foregroundStyle(Color(.label))
 
                         Text(commandsSubtitle)
                             .appFont(size: 12)
-                            .foregroundStyle(access.commands && access.helperState != .ready ? Palette.danger : Palette.secondaryText)
+                            .foregroundStyle(access.full && access.helperState != .ready ? Palette.danger : Palette.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
             .toggleStyle(.switch)
 
-            if access.commands && access.helperState != .ready {
+            if access.full && access.helperState != .ready {
                 HStack {
                     Text(access.helperState == .outdated ? "The helper needs an update." : "The helper is missing.")
                         .appFont(size: 13)
                         .foregroundStyle(Color(.label))
                     Spacer()
                     Button("Install Helper…") {
-                        access.setCommands(true)
+                        access.setFull(true)
                     }
                 }
             }
 
-            ForEach(access.running) { job in
-                MacJobRow(job: job) {
-                    access.stopJob(job.id)
+            ForEach(access.runs.prefix(5)) { run in
+                MacRunRow(run: run) {
+                    access.stopRun(run.id)
                 }
             }
         } header: {
             Text("Commands").appFont(.headline)
         } footer: {
-            Text("Commands run as you, with your rights, anywhere on this Mac: Xcode builds, git, scripts. Each one asks you in the chat first unless you turned that off. Turning this on installs a small helper; macOS asks you to confirm its folder once.")
+            Text("Without full access, commands run inside the macOS sandbox, so only simple ones work. With it, they run as you, with your rights: Xcode builds, git, scripts. Every command asks you in the chat first unless you turned that off. Turning it on installs a small helper; macOS asks you to confirm its folder once.")
                 .appFont(.footnote)
         }
     }
 
     private var commandsSubtitle: LocalizedStringKey {
-        if !access.commands {
-            return "Off"
+        if !access.full {
+            return "Simple commands only, inside the sandbox"
         }
         switch access.helperState {
         case .ready:
-            return "On · builds, git and scripts work"
+            return "Builds, git and scripts work"
         case .outdated:
             return "The helper needs an update"
         case .missing:
@@ -320,7 +319,7 @@ struct MacAccessStatusRow: View {
             return Palette.success
         case .connecting:
             return Palette.warning
-        case .offline, .unsupported, .outdated, .signedOut:
+        case .offline, .unsupported, .refused, .signedOut:
             return Palette.danger
         case .off:
             return Palette.tertiaryText
@@ -337,8 +336,8 @@ struct MacAccessStatusRow: View {
             return "No connection to the server"
         case .unsupported:
             return "Your AK.AI server does not support this yet"
-        case .outdated:
-            return "Update AK.AI to connect"
+        case .refused:
+            return "The server did not accept this Mac"
         case .signedOut:
             return "Sign in to AK.AI first"
         case .off:
@@ -377,135 +376,114 @@ struct MacAccessStatusRow: View {
 
 struct MacFolderRow: View {
     let folder: MacFolder
+    var name: String
     var missing: Bool
     var sync: MacSyncState?
     var online: Bool
-    var onWrite: (Bool) -> Void
-    var onSync: (Bool) -> Void
     var onReveal: () -> Void
     var onRemove: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                MacAccessGlyph(systemImage: missing ? "exclamationmark.triangle.fill" : "folder.fill", tint: missing ? Palette.warning : Color.accentColor)
+        HStack(alignment: .top, spacing: 12) {
+            MacAccessGlyph(systemImage: missing ? "exclamationmark.triangle.fill" : "folder.fill", tint: missing ? Palette.warning : Color.accentColor)
+                .padding(.top, 1)
 
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: folder.name)
-                        .appFont(size: 14, weight: .medium)
-                        .foregroundStyle(Color(.label))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: name)
+                    .appFont(size: 14, weight: .medium)
+                    .foregroundStyle(Color(.label))
+                    .lineLimit(1)
+
+                if missing {
+                    Text("Not found at \(folder.displayPath)")
+                        .appFont(size: 12)
+                        .foregroundStyle(Palette.danger)
                         .lineLimit(1)
-
-                    if missing {
-                        Text("Not found at \(folder.displayPath)")
-                            .appFont(size: 12)
-                            .foregroundStyle(Palette.danger)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    } else {
-                        Text(verbatim: folder.displayPath)
-                            .appFont(size: 12)
-                            .foregroundStyle(Palette.secondaryText)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                }
-
-                Spacer(minLength: 8)
-
-                Menu {
-                    Button(action: onReveal) {
-                        Label("Show in Finder", systemImage: "folder")
-                    }
-                    Divider()
-                    Button(role: .destructive, action: onRemove) {
-                        Label("Remove from List", systemImage: "minus.circle")
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .appFont(size: 15)
+                        .truncationMode(.middle)
+                } else {
+                    Text(verbatim: folder.displayPath)
+                        .appFont(size: 12)
                         .foregroundStyle(Palette.secondaryText)
-                }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .accessibilityLabel(Text("More"))
-            }
+                        .lineLimit(1)
+                        .truncationMode(.middle)
 
-            VStack(alignment: .leading, spacing: 6) {
-                Toggle(isOn: Binding(get: { folder.write }, set: onWrite)) {
-                    Text("Claude can change files")
-                        .appFont(size: 13)
-                        .foregroundStyle(Color(.label))
-                }
-                .toggleStyle(.switch)
-                .controlSize(.small)
-
-                Toggle(isOn: Binding(get: { folder.sync }, set: onSync)) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Sync with the server")
-                            .appFont(size: 13)
-                            .foregroundStyle(Color(.label))
-
-                        if folder.sync, let line = syncLine {
-                            line
-                        }
+                    if let line = syncLine {
+                        line
                     }
                 }
-                .toggleStyle(.switch)
-                .controlSize(.small)
             }
-            .padding(.leading, 36)
-            .disabled(missing)
+
+            Spacer(minLength: 8)
+
+            Menu {
+                Button(action: onReveal) {
+                    Label("Show in Finder", systemImage: "folder")
+                }
+                Divider()
+                Button(role: .destructive, action: onRemove) {
+                    Label("Remove from List", systemImage: "minus.circle")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .appFont(size: 15)
+                    .foregroundStyle(Palette.secondaryText)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .accessibilityLabel(Text("More"))
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 3)
     }
 
     private var syncLine: AnyView? {
         guard let sync else {
             guard online else { return nil }
-            return AnyView(caption(Text("Waiting for the first sync"), color: Palette.secondaryText))
+            return AnyView(caption(Text("Waiting for the first sync"), symbol: "arrow.triangle.2.circlepath", color: Palette.tertiaryText))
         }
         switch sync.state {
         case "running":
-            return AnyView(caption(Text("Syncing…"), color: Palette.secondaryText))
+            return AnyView(caption(Text("Syncing…"), symbol: "arrow.triangle.2.circlepath", color: Palette.secondaryText))
         case "error":
-            return AnyView(caption(Text(verbatim: sync.error ?? String(localized: "Sync failed")), color: Palette.danger))
+            return AnyView(caption(Text(verbatim: sync.error ?? String(localized: "Sync failed")), symbol: "exclamationmark.triangle", color: Palette.danger))
         default:
             if let date = sync.syncedAt {
-                if let path = sync.serverPath {
-                    return AnyView(caption(Text("Synced \(date.formatted(.relative(presentation: .named))) · \(path)"), color: Palette.secondaryText))
-                }
-                return AnyView(caption(Text("Synced \(date.formatted(.relative(presentation: .named)))"), color: Palette.secondaryText))
+                return AnyView(caption(Text("Synced \(date.formatted(.relative(presentation: .named)))"), symbol: "checkmark.icloud", color: Palette.secondaryText))
             }
             if let path = sync.serverPath {
-                return AnyView(caption(Text("On the server: \(path)"), color: Palette.secondaryText))
+                return AnyView(caption(Text("On the server: \(path)"), symbol: "icloud", color: Palette.secondaryText))
             }
             return nil
         }
     }
 
-    private func caption(_ text: Text, color: Color) -> some View {
-        text
-            .appFont(size: 11)
-            .foregroundStyle(color)
-            .lineLimit(2)
-            .truncationMode(.middle)
+    private func caption(_ text: Text, symbol: String, color: Color) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Image(systemName: symbol)
+                .appFont(size: 10)
+                .accessibilityHidden(true)
+            text
+                .lineLimit(2)
+                .truncationMode(.middle)
+        }
+        .appFont(size: 11)
+        .foregroundStyle(color)
+        .padding(.top, 2)
     }
 }
 
-struct MacJobRow: View {
-    let job: MacJobItem
+struct MacRunRow: View {
+    let run: MacRunItem
     var onStop: () -> Void
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             Group {
-                if job.finished == nil {
+                if run.finished == nil {
                     ProgressView()
                         .controlSize(.small)
-                } else if job.exitCode == 0 {
+                } else if run.exit == 0 && run.failure == nil {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(Palette.success)
                 } else {
@@ -516,7 +494,7 @@ struct MacJobRow: View {
             .frame(width: 24)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: job.command)
+                Text(verbatim: run.command)
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(Color(.label))
                     .lineLimit(2)
@@ -531,7 +509,7 @@ struct MacJobRow: View {
 
             Spacer(minLength: 8)
 
-            if job.finished == nil {
+            if run.finished == nil {
                 Button("Stop", action: onStop)
                     .controlSize(.small)
             }
@@ -540,12 +518,16 @@ struct MacJobRow: View {
     }
 
     private var subtitle: String {
-        let folder = MacFolder.display(job.cwd)
-        if job.finished == nil {
-            return String(localized: "Running in \(folder)")
+        if run.finished == nil {
+            return String(localized: "Running in \(run.cwd)")
         }
-        let code = Int(job.exitCode ?? 0)
-        return String(localized: "Exit code \(code) · \(folder)")
+        if let failure = run.failure {
+            return MacActivityRow.failure(failure) + " · " + run.cwd
+        }
+        if let exit = run.exit {
+            return String(localized: "Exit code \(Int(exit)) · \(run.cwd)")
+        }
+        return String(localized: "Stopped at the time limit · \(run.cwd)")
     }
 }
 
@@ -583,34 +565,32 @@ struct MacActivityRow: View {
 
     @ViewBuilder
     private var title: some View {
-        switch item.op {
-        case "exec.start":
+        switch item.tool {
+        case "run":
             Text(verbatim: item.path)
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(Color(.label))
         default:
-            Text(Self.text(item.op, name: name, count: item.count))
+            Text(Self.text(item.tool, name: name, count: item.count))
                 .appFont(size: 13)
                 .foregroundStyle(Color(.label))
         }
     }
 
-    static func text(_ op: String, name: String, count: Int) -> String {
-        switch op {
-        case "fs.read":
+    static func text(_ tool: String, name: String, count: Int) -> String {
+        switch tool {
+        case "read":
             return count > 1 ? String(localized: "Files read: \(count)") : String(localized: "Read \(name)")
-        case "fs.write":
+        case "write":
             return count > 1 ? String(localized: "Files saved: \(count)") : String(localized: "Saved \(name)")
-        case "fs.mkdir":
+        case "mkdir":
             return count > 1 ? String(localized: "Folders created: \(count)") : String(localized: "Created folder \(name)")
-        case "fs.move":
+        case "move":
             return count > 1 ? String(localized: "Items moved: \(count)") : String(localized: "Moved \(name)")
-        case "fs.delete":
+        case "delete":
             return count > 1 ? String(localized: "Moved to the Trash: \(count)") : String(localized: "Moved \(name) to the Trash")
-        case "exec.stop":
-            return String(localized: "Stopped a command")
         default:
-            return op
+            return tool
         }
     }
 
@@ -622,26 +602,26 @@ struct MacActivityRow: View {
             return String(localized: "Not found")
         case "exists":
             return String(localized: "Already exists")
-        case "changed":
-            return String(localized: "Changed on this Mac meanwhile")
+        case "cancelled":
+            return String(localized: "Stopped")
         default:
             return String(localized: "Failed")
         }
     }
 
     private var symbol: String {
-        switch item.op {
-        case "fs.read":
+        switch item.tool {
+        case "read":
             return "doc.text"
-        case "fs.write":
+        case "write":
             return "square.and.pencil"
-        case "fs.mkdir":
+        case "mkdir":
             return "folder.badge.plus"
-        case "fs.move":
+        case "move":
             return "arrow.right.doc.on.clipboard"
-        case "fs.delete":
+        case "delete":
             return "trash"
-        case "exec.start", "exec.stop":
+        case "run":
             return "terminal"
         default:
             return "circle"

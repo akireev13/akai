@@ -5,7 +5,7 @@ enum MacLinkState: Equatable {
     case off
     case signedOut
     case unsupported
-    case outdated
+    case refused
     case connecting
     case online(since: Date)
     case offline(retry: Date?, reason: String?)
@@ -24,9 +24,61 @@ final class MacOnce: @unchecked Sendable {
     }
 }
 
+final class MacOutputPump: @unchecked Sendable {
+    private let lock = NSLock()
+    private var pending: [String: Data] = [:]
+    private var order: [String] = []
+
+    func add(_ stream: String, _ data: Data) {
+        lock.lock()
+        if pending[stream] == nil {
+            order.append(stream)
+        }
+        pending[stream, default: Data()].append(data)
+        lock.unlock()
+    }
+
+    func take(all: Bool) -> [(String, String)] {
+        lock.lock()
+        defer { lock.unlock() }
+        var out: [(String, String)] = []
+        for stream in order {
+            guard var data = pending[stream], !data.isEmpty else { continue }
+            var cut = data.count
+            if !all {
+                cut = Self.boundary(data)
+            }
+            guard cut > 0 else { continue }
+            let piece = data.prefix(cut)
+            data.removeFirst(cut)
+            pending[stream] = data
+            out.append((stream, String(decoding: piece, as: UTF8.self)))
+        }
+        return out
+    }
+
+    private static func boundary(_ data: Data) -> Int {
+        let bytes = [UInt8](data.suffix(4))
+        var index = bytes.count - 1
+        var back = 0
+        while index >= 0 && back < 4 {
+            let byte = bytes[index]
+            back += 1
+            if byte & 0x80 == 0 {
+                return data.count
+            }
+            if byte & 0xC0 == 0xC0 {
+                let need = byte >= 0xF0 ? 4 : byte >= 0xE0 ? 3 : 2
+                return need <= back ? data.count : data.count - back
+            }
+            index -= 1
+        }
+        return data.count
+    }
+}
+
 @MainActor
 final class MacLink {
-    static let protocolVersion = 1
     static let delays: [TimeInterval] = [1, 2, 5, 10, 30]
 
     let credentials: HubCredentials
@@ -37,7 +89,7 @@ final class MacLink {
     private var attempt = 0
     private var retryWork: Task<Void, Never>?
     private var pingWork: Task<Void, Never>?
-    private var requests: [String: MacCancel] = [:]
+    private var calls: [String: MacCancel] = [:]
     private var onlineSince: Date?
     private var refused: String?
     private var stopped = true
@@ -49,10 +101,6 @@ final class MacLink {
         configuration.waitsForConnectivity = false
         configuration.timeoutIntervalForRequest = 30
         session = URLSession(configuration: configuration)
-    }
-
-    var isOnline: Bool {
-        onlineSince != nil
     }
 
     func start() {
@@ -70,7 +118,7 @@ final class MacLink {
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
         onlineSince = nil
-        cancelRequests()
+        cancelCalls()
     }
 
     func retryNow() {
@@ -83,26 +131,30 @@ final class MacLink {
         connect()
     }
 
+    func stopCall(_ id: String) {
+        calls[id]?.cancel()
+    }
+
     func sendUpdate() {
         guard let task, onlineSince != nil, let owner else { return }
         var message = owner.helloFields()
         message["type"] = "update"
-        let gen = generation
+        post(message, on: task, generation)
+    }
+
+    func sendChanged(_ folder: String, paths: [String]) {
+        guard let task, onlineSince != nil else { return }
+        var message: [String: Any] = ["type": "changed", "folder": folder]
+        if !paths.isEmpty && paths.count <= 200 {
+            message["paths"] = paths
+        }
+        post(message, on: task, generation)
+    }
+
+    private func post(_ message: [String: Any], on task: URLSessionWebSocketTask, _ gen: Int) {
         Task {
             do {
                 try await send(message, on: task)
-            } catch {
-                fail(task, gen, error)
-            }
-        }
-    }
-
-    func sendChanged(_ folder: String) {
-        guard let task, onlineSince != nil else { return }
-        let gen = generation
-        Task {
-            do {
-                try await send(["type": "changed", "folder": folder], on: task)
             } catch {
                 fail(task, gen, error)
             }
@@ -116,7 +168,7 @@ final class MacLink {
         while base.hasSuffix("/") {
             base.removeLast()
         }
-        components.percentEncodedPath = base + "/x/mac/link"
+        components.percentEncodedPath = base + "/x/mac/ws"
         components.query = nil
         return components.url
     }
@@ -128,7 +180,7 @@ final class MacLink {
         retryWork?.cancel()
         pingWork?.cancel()
         task?.cancel(with: .goingAway, reason: nil)
-        cancelRequests()
+        cancelCalls()
         onlineSince = nil
         refused = nil
         owner.linkChanged(.connecting)
@@ -149,7 +201,6 @@ final class MacLink {
         guard let owner else { return }
         var hello = owner.helloFields()
         hello["type"] = "hello"
-        hello["protocol"] = Self.protocolVersion
         do {
             try await send(hello, on: task)
         } catch {
@@ -191,12 +242,12 @@ final class MacLink {
             owner?.ready(object)
         case "error":
             refused = object["code"] as? String
-            owner?.linkRefused(code: refused, message: object["message"] as? String)
-        case "request":
+            owner?.linkRefused(object["message"] as? String ?? refused)
+        case "call":
             perform(object, task, gen)
         case "cancel":
             if let id = object["id"] as? String {
-                requests.removeValue(forKey: id)?.cancel()
+                calls.removeValue(forKey: id)?.cancel()
             }
         case "sync":
             owner?.syncChanged(object)
@@ -207,58 +258,106 @@ final class MacLink {
 
     private func perform(_ object: [String: Any], _ task: URLSessionWebSocketTask, _ gen: Int) {
         guard let owner, let id = object["id"] as? String else { return }
-        let op = object["op"] as? String ?? ""
+        let tool = object["tool"] as? String ?? ""
         let args = object["args"] as? [String: Any] ?? [:]
         let cancel = MacCancel()
-        requests[id] = cancel
-        let files = owner.files
-        let jobs = owner.jobs
-        let helper = owner.commandsAvailable ? MacHelper.scriptURL : nil
-        let commandsOn = owner.commands
-        let activity = owner.record(op: op, args: args)
+        calls[id] = cancel
+        let tools = owner.tools
+        let helper = owner.fullAvailable ? MacHelper.scriptURL : nil
+        let activity = owner.record(tool: tool, args: args, call: id)
+        let pump = MacOutputPump()
         Task.detached {
-            var reply: [String: Any] = ["type": "response", "id": id]
+            var reply: [String: Any] = ["type": "result", "id": id]
             var failure: String?
+            var exit: Int32?
             do {
                 let result: [String: Any]
-                switch op {
-                case "exec.start":
-                    guard commandsOn else {
-                        throw MacFailure("denied", "Commands are turned off on this Mac")
-                    }
-                    guard let helper else {
-                        throw MacFailure("failed", "The helper for commands is not installed on this Mac. Ask the person to turn Commands on again in AK.AI → Settings → Access to this Mac.")
-                    }
-                    let job = try jobs.start(args, helper: helper)
-                    result = ["job": job.id]
-                case "exec.wait":
-                    result = try await jobs.wait(args, cancel: cancel)
-                case "exec.stop":
-                    result = try jobs.stop(args)
-                default:
-                    guard op.hasPrefix("fs.") else {
-                        throw MacFailure("unsupported", "This Mac does not know \(op)")
-                    }
+                if tool == "run" {
+                    result = try await self.runCommand(id, args, tools: tools, helper: helper, cancel: cancel, pump: pump, task: task, gen: gen)
+                    exit = (result["exit"] as? NSNumber)?.int32Value
+                } else {
                     result = try await withCheckedThrowingContinuation { continuation in
                         DispatchQueue.global(qos: .userInitiated).async {
                             do {
-                                continuation.resume(returning: try files.perform(op, args))
+                                continuation.resume(returning: try tools.perform(tool, args))
                             } catch {
                                 continuation.resume(throwing: error)
                             }
                         }
                     }
                 }
+                reply["ok"] = true
                 reply["result"] = result
             } catch let error as MacFailure {
                 failure = error.code
+                reply["ok"] = false
                 reply["error"] = ["code": error.code, "message": error.message]
             } catch {
                 let code = Self.code(for: error)
                 failure = code
+                reply["ok"] = false
                 reply["error"] = ["code": code, "message": error.localizedDescription]
             }
-            await self.answer(id, reply, task, gen, activity: activity, failure: failure)
+            await self.answer(id, reply, task, gen, activity: activity, failure: failure, exit: exit)
+        }
+    }
+
+    nonisolated private func runCommand(_ id: String, _ args: [String: Any], tools: MacTools, helper: URL?, cancel: MacCancel, pump: MacOutputPump, task: URLSessionWebSocketTask, gen: Int) async throws -> [String: Any] {
+        guard let command = args["command"] as? String, !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw MacFailure("failed", "command is required")
+        }
+        let directory: MacTools.Target
+        if let cwd = args["cwd"] as? String, !cwd.isEmpty {
+            directory = try tools.target(cwd, key: "cwd")
+        } else if let first = tools.scopes.first {
+            directory = try tools.target(first.name, key: "cwd")
+        } else {
+            throw MacFailure("denied", "No folders are shared on this Mac")
+        }
+        guard let info = MacTools.info(directory.real), info.dir else {
+            throw MacFailure("not_found", "\(directory.path) is not a folder on this Mac")
+        }
+        let timeout = min(max((args["timeout"] as? NSNumber)?.doubleValue ?? MacRunner.defaultTimeout, 1), MacRunner.maxTimeout)
+        let flusher = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+                await self?.flush(id, pump, all: false, task: task, gen: gen)
+            }
+        }
+        let result: MacRunResult
+        do {
+            result = try await MacRunner.run(command: command, directory: directory.real, timeout: timeout, helper: helper, cancel: cancel, sink: { stream, data in
+                pump.add(stream, data)
+            })
+        } catch {
+            flusher.cancel()
+            throw error
+        }
+        flusher.cancel()
+        await flush(id, pump, all: true, task: task, gen: gen)
+        if result.cancelled {
+            throw MacFailure("cancelled", "The command was stopped")
+        }
+        return [
+            "exit": result.exit.map { NSNumber(value: $0) as Any } ?? NSNull(),
+            "stdout": result.stdout,
+            "stderr": result.stderr,
+            "duration": (result.duration * 1000).rounded() / 1000,
+            "mode": result.mode,
+            "timed_out": result.timedOut,
+        ]
+    }
+
+    private func flush(_ id: String, _ pump: MacOutputPump, all: Bool, task: URLSessionWebSocketTask, gen: Int) async {
+        guard gen == generation, calls[id] != nil else { return }
+        for (stream, text) in pump.take(all: all) where !text.isEmpty {
+            var offset = text.startIndex
+            while offset < text.endIndex {
+                let end = text.index(offset, offsetBy: 64 * 1024, limitedBy: text.endIndex) ?? text.endIndex
+                try? await send(["type": "output", "id": id, "stream": stream, "data": String(text[offset..<end])], on: task)
+                offset = end
+            }
         }
     }
 
@@ -291,9 +390,9 @@ final class MacLink {
         return "failed"
     }
 
-    private func answer(_ id: String, _ reply: [String: Any], _ task: URLSessionWebSocketTask, _ gen: Int, activity: UUID?, failure: String?) async {
-        owner?.finish(activity, failure: failure)
-        guard requests.removeValue(forKey: id) != nil, gen == generation else { return }
+    private func answer(_ id: String, _ reply: [String: Any], _ task: URLSessionWebSocketTask, _ gen: Int, activity: UUID?, failure: String?, exit: Int32?) async {
+        owner?.finish(activity, call: id, failure: failure, exit: exit)
+        guard calls.removeValue(forKey: id) != nil, gen == generation else { return }
         do {
             try await send(reply, on: task)
         } catch {
@@ -306,9 +405,9 @@ final class MacLink {
         try await task.send(.string(String(decoding: data, as: UTF8.self)))
     }
 
-    private func cancelRequests() {
-        let pending = requests.values
-        requests = [:]
+    private func cancelCalls() {
+        let pending = calls.values
+        calls = [:]
         pending.forEach { $0.cancel() }
     }
 
@@ -316,7 +415,7 @@ final class MacLink {
         pingWork?.cancel()
         pingWork = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
+                try? await Task.sleep(for: .seconds(25))
                 guard !Task.isCancelled, let self, gen == self.generation else { return }
                 if !(await Self.ping(task)) {
                     guard gen == self.generation else { return }
@@ -360,7 +459,7 @@ final class MacLink {
         generation += 1
         let failedGen = generation
         pingWork?.cancel()
-        cancelRequests()
+        cancelCalls()
         let wasOnline = onlineSince
         onlineSince = nil
         self.task = nil
@@ -377,14 +476,14 @@ final class MacLink {
             AccountStore.shared.handle(HubError.unauthorized)
             return
         }
-        if refused == "protocol" {
-            owner?.linkChanged(.outdated)
-            schedule(600, failedGen)
-            return
-        }
         if status == 404 {
             owner?.linkChanged(.unsupported)
             schedule(600, failedGen)
+            return
+        }
+        if close == 4001 || refused == "invalid_params" {
+            owner?.linkChanged(.refused)
+            schedule(120, failedGen)
             return
         }
         if let wasOnline, Date().timeIntervalSince(wasOnline) > 60 {

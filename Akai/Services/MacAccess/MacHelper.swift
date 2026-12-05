@@ -30,7 +30,7 @@ enum MacHelper {
     stop() { local child; for child in $(/usr/bin/pgrep -P $1); do stop $child $2; done; kill -$2 $1 2>/dev/null }
     cd -- "$1" 2>/dev/null || { print -u2 -r -- "$3 126"; exit 0 }
     export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-    /bin/zsh -l -c 'trap - INT QUIT; '"$2" </dev/null 2>&1 &
+    /bin/zsh -l -c 'trap - INT QUIT; '"$2" </dev/null &
     pid=$!
     { cat >/dev/null; stop $pid INT; sleep 5; stop $pid TERM; sleep 5; stop $pid KILL } <&0 &
     watch=$!

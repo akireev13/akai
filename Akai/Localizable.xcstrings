@@ -453,16 +453,6 @@
         }
       }
     },
-    "Allow commands": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Разрешить команды"
-          }
-        }
-      }
-    },
     "Allow in this chat": {
       "localizations": {
         "ru": {
@@ -633,6 +623,16 @@
         }
       }
     },
+    "Builds, git and scripts work": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работают сборки, git и скрипты"
+          }
+        }
+      }
+    },
     "Camera access is off": {
       "localizations": {
         "ru": {
@@ -679,16 +679,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Субтитры"
-          }
-        }
-      }
-    },
-    "Changed on this Mac meanwhile": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Файл успели изменить на этом Mac"
           }
         }
       }
@@ -813,12 +803,12 @@
         }
       }
     },
-    "Claude can change files": {
+    "Claude can read, change, move and delete files in these folders; deleted files go to the Trash. Each folder keeps a copy in your files on the server, so Claude can use it while this Mac is offline.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Claude может изменять файлы"
+            "value": "Claude может читать, изменять, перемещать и удалять файлы в этих папках; удалённые файлы попадают в Корзину. Копия каждой папки хранится в ваших файлах на сервере, и Claude может работать с ней, когда этот Mac не в сети."
           }
         }
       }
@@ -863,16 +853,6 @@
         }
       }
     },
-    "Claude reads files in these folders. With “Claude can change files” on, it can also edit, move and delete them; deleted files go to the Trash. Sync keeps a copy in your files on the server, so Claude can use it while this Mac is offline.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude читает файлы в этих папках. Если включено «Claude может изменять файлы», он может также править, перемещать и удалять их; удалённые файлы попадают в Корзину. Синхронизация хранит копию в ваших файлах на сервере, и Claude может работать с ней, когда этот Mac не в сети."
-          }
-        }
-      }
-    },
     "Claude sign-in ends soon": {
       "localizations": {
         "ru": {
@@ -903,12 +883,12 @@
         }
       }
     },
-    "Claude will no longer see %@. The folder and its files stay on this Mac.": {
+    "Claude will no longer see %@. The folder and its files stay on this Mac, and its copy stays on the server.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Claude больше не увидит «%@». Папка и её файлы останутся на этом Mac."
+            "value": "Claude больше не увидит «%@». Папка и её файлы останутся на этом Mac, а её копия — на сервере."
           }
         }
       }
@@ -969,16 +949,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Команды"
-          }
-        }
-      }
-    },
-    "Commands run as you, with your rights, anywhere on this Mac: Xcode builds, git, scripts. Each one asks you in the chat first unless you turned that off. Turning this on installs a small helper; macOS asks you to confirm its folder once.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Команды выполняются от вашего имени, с вашими правами, в любом месте этого Mac: сборки Xcode, git, скрипты. Каждая сначала спрашивает вас в чате, если вы это не отключили. При включении ставится небольшой помощник: macOS один раз попросит подтвердить его папку."
           }
         }
       }
@@ -1853,6 +1823,16 @@
         }
       }
     },
+    "Full access for commands": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Полный доступ для команд"
+          }
+        }
+      }
+    },
     "Give me ten gift ideas for a friend who loves books": {
       "localizations": {
         "ru": {
@@ -2605,16 +2585,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "На сервере: %@"
-          }
-        }
-      }
-    },
-    "On · builds, git and scripts work": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вкл. · работают сборки, git и скрипты"
           }
         }
       }
@@ -3439,6 +3409,16 @@
         }
       }
     },
+    "Simple commands only, inside the sandbox": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только простые команды, в песочнице"
+          }
+        }
+      }
+    },
     "Skip": {
       "localizations": {
         "ru": {
@@ -3569,12 +3549,12 @@
         }
       }
     },
-    "Stopped a command": {
+    "Stopped at the time limit · %@": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Команда остановлена"
+            "value": "Остановлено по лимиту времени · %@"
           }
         }
       }
@@ -3599,32 +3579,12 @@
         }
       }
     },
-    "Sync with the server": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Синхронизировать с сервером"
-          }
-        }
-      }
-    },
     "Synced %@": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Синхронизировано %@"
-          }
-        }
-      }
-    },
-    "Synced %@ · %@": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Синхронизировано %@ · %@"
           }
         }
       }
@@ -3855,6 +3815,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сервер не смог озвучить ответ. AK.AI читает его голосом устройства."
+          }
+        }
+      }
+    },
+    "The server did not accept this Mac": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер не принял этот Mac"
           }
         }
       }
@@ -4369,16 +4339,6 @@
         }
       }
     },
-    "Update AK.AI to connect": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Обновите AK.AI, чтобы подключиться"
-          }
-        }
-      }
-    },
     "Use the Google account your admin allowed": {
       "localizations": {
         "ru": {
@@ -4475,6 +4435,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Если AK.AI открывается при входе в систему, Claude сможет работать с этим Mac после перезагрузки, даже если вы не открывали приложение."
+          }
+        }
+      }
+    },
+    "Without full access, commands run inside the macOS sandbox, so only simple ones work. With it, they run as you, with your rights: Xcode builds, git, scripts. Every command asks you in the chat first unless you turned that off. Turning it on installs a small helper; macOS asks you to confirm its folder once.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без полного доступа команды выполняются в песочнице macOS, поэтому работают только простые. С ним они выполняются от вашего имени, с вашими правами: сборки Xcode, git, скрипты. Каждая команда сначала спрашивает вас в чате, если вы это не отключили. При включении ставится небольшой помощник: macOS один раз попросит подтвердить его папку."
           }
         }
       }
