@@ -49,6 +49,12 @@ final class ConversationStore {
                 await self?.replayDemoStream()
             }
         }
+        if UserDefaults.standard.bool(forKey: "AkaiHistoryPrompts") {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(4))
+                self?.showDemoHistoryPrompts()
+            }
+        }
         if let mode = UserDefaults.standard.string(forKey: "AkaiQuestions") {
             Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .seconds(6))
@@ -960,6 +966,24 @@ extension ConversationStore {
         if let event = Self.demoEvent(["event": "run.completed", "output": Self.demoIntro + "\n\n" + Self.demoPlan]) {
             _ = apply(event)
         }
+    }
+
+    private static let demoHistory = #"""
+[{"id": "h-user", "role": "user", "content": "Спланируй мне поездку в Лиссабон 🇵🇹", "created_at": 1764900000},
+ {"id": "h-assistant", "role": "assistant", "run_id": "h-run", "created_at": 1764900060,
+  "content": "Отлично 👍🏽🇵🇹🇵🇹! Уточню пару деталей.\n\nСпасибо! Тогда вот план на четыре весенних дня.\n\n**День 1. Байша и Алфама.** Площадь Коммерции, замок Святого Георгия, фаду вечером.\n\n**День 2. Белен.** Монастырь Жеронимуш, башня Белен и пастейш.",
+  "prompts": [
+   {"prompt_id": "h.0", "kind": "clarify", "question": "Когда вы планируете поездку?", "header": "Когда", "choices": ["Весной", "Летом"], "multi_select": false, "answer": "Весной", "state": "answered", "anchor": 36},
+   {"prompt_id": "h.1", "kind": "clarify", "question": "Что вам интереснее всего?", "header": "Интересы", "choices": ["История", "Еда"], "multi_select": true, "answer": "[\"История\",\"Еда\"]", "state": "answered", "anchor": 36},
+   {"prompt_id": "h.2", "kind": "approval", "description": "Claude просит разрешения выполнить команду:\n`ls`", "choices": ["once", "deny"], "multi_select": false, "answer": null, "state": "expired", "anchor": 36}]},
+ {"id": "h-user-2", "role": "user", "content": "Спасибо!", "created_at": 1764900120},
+ {"id": "h-assistant-2", "role": "assistant", "run_id": "h-run-2", "created_at": 1764900130, "content": "",
+  "prompts": [{"prompt_id": "h2.0", "kind": "clarify", "question": "Добавить день в Синтре?", "answer": "Да", "state": "answered", "anchor": 0}]}]
+"""#
+
+    func showDemoHistoryPrompts() {
+        guard let data = Self.demoHistory.data(using: .utf8), let rows = try? JSONDecoder().decode([HubHistoryRow].self, from: data) else { return }
+        messages = ConversationStore.map(rows)
     }
 
     private func demoPrompt(_ id: String) -> ChatPrompt? {

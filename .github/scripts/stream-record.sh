@@ -4,6 +4,7 @@ platforms=${1:-both}
 scenario=${2:-stream}
 case "$scenario" in
   questions) args=(-AkaiQuestions auto); seconds=38 ;;
+  history) args=(-AkaiHistoryPrompts 1); seconds=10 ;;
   *) scenario=stream; args=(-AkaiStream 1); seconds=24 ;;
 esac
 out="$PWD/recordings"
