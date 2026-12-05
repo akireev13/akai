@@ -4,7 +4,7 @@ struct ConnectionRow: View {
     let connection: HubConnection
     var busy: Bool
     var saving = false
-    var onWrites: ((HubConnection.Writes) -> Void)? = nil
+    var onConfirm: ((HubConnection.Confirm) -> Void)? = nil
     var onLogin: () -> Void
     var onLogout: (() -> Void)? = nil
     var onRemove: (() -> Void)? = nil
@@ -32,14 +32,14 @@ struct ConnectionRow: View {
         VStack(alignment: .leading, spacing: 0) {
             main
 
-            if let writes = connection.writes, let onWrites {
-                writesToggle(writes, onWrites)
+            if let confirm = connection.confirm, let onConfirm {
+                confirmToggle(confirm, onConfirm)
             }
         }
     }
 
-    private func writesToggle(_ writes: HubConnection.Writes, _ onWrites: @escaping (HubConnection.Writes) -> Void) -> some View {
-        Toggle(isOn: Binding(get: { writes == .ask }, set: { onWrites($0 ? .ask : .allow) })) {
+    private func confirmToggle(_ confirm: HubConnection.Confirm, _ onConfirm: @escaping (HubConnection.Confirm) -> Void) -> some View {
+        Toggle(isOn: Binding(get: { confirm == .ask }, set: { onConfirm($0 ? .ask : .never) })) {
             Text("Ask for confirmation")
                 .appFont(size: ConnectionsLook.smallSize)
                 .foregroundStyle(Palette.text)

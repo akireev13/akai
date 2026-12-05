@@ -42,11 +42,11 @@ enum ConnectionsDemo {
     static var connections: [HubConnection] {
         let json = """
         {"connections": [
-          {"name": "claude.ai Slack", "source": "claude.ai", "url": "https://mcp.slack.com/mcp", "transport": "http", "status": "connected", "writes": "ask"},
-          {"name": "claude.ai Notion", "source": "claude.ai", "url": "https://mcp.notion.com/mcp", "transport": "http", "status": "connected", "writes": "allow"},
-          {"name": "claude.ai Google Drive", "source": "claude.ai", "url": "https://drivemcp.googleapis.com/mcp", "transport": "http", "status": "connected", "writes": "ask"},
-          {"name": "claude.ai Linear", "source": "claude.ai", "url": "https://mcp.linear.app/mcp", "transport": "http", "status": "needs_auth", "writes": "ask"},
-          {"name": "github", "source": "own", "url": "https://api.githubcopilot.com/mcp/", "transport": "http", "status": "connected", "writes": "ask"}
+          {"name": "claude.ai Slack", "source": "claude.ai", "url": "https://mcp.slack.com/mcp", "transport": "http", "status": "connected", "confirm": "ask"},
+          {"name": "claude.ai Notion", "source": "claude.ai", "url": "https://mcp.notion.com/mcp", "transport": "http", "status": "connected", "confirm": "never"},
+          {"name": "claude.ai Google Drive", "source": "claude.ai", "url": "https://drivemcp.googleapis.com/mcp", "transport": "http", "status": "connected", "confirm": "ask"},
+          {"name": "claude.ai Linear", "source": "claude.ai", "url": "https://mcp.linear.app/mcp", "transport": "http", "status": "needs_auth", "confirm": "ask"},
+          {"name": "github", "source": "own", "url": "https://api.githubcopilot.com/mcp/", "transport": "http", "status": "connected", "confirm": "ask"}
         ]}
         """
         return (try? JSONDecoder().decode(HubConnectionList.self, from: Data(json.utf8)).connections) ?? []

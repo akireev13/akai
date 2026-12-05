@@ -6,9 +6,9 @@ struct HubConnection: Decodable, Identifiable, Hashable {
         case own
     }
 
-    enum Writes: String, Hashable {
+    enum Confirm: String, Hashable {
         case ask
-        case allow
+        case never
     }
 
     enum Status: String, Hashable {
@@ -28,7 +28,7 @@ struct HubConnection: Decodable, Identifiable, Hashable {
     let transport: String
     let status: Status
     let error: String?
-    var writes: Writes?
+    var confirm: Confirm?
 
     var id: String {
         name
@@ -58,7 +58,7 @@ struct HubConnection: Decodable, Identifiable, Hashable {
         status = c.string("status").flatMap(Status.init(rawValue:)) ?? .unknown
         let error = c.string("error")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.error = error.isEmpty ? nil : error
-        writes = c.string("writes").flatMap(Writes.init(rawValue:))
+        confirm = c.string("confirm").flatMap(Confirm.init(rawValue:))
     }
 }
 
@@ -132,8 +132,8 @@ extension HubClient {
         return result.connection
     }
 
-    func setConnectionWrites(_ name: String, _ writes: HubConnection.Writes) async throws -> HubConnection? {
-        let result: HubConnectionEnvelope = try await send("PATCH", Self.connectionPath(name), json: ["writes": writes.rawValue], timeout: 60)
+    func setConnectionConfirm(_ name: String, _ confirm: HubConnection.Confirm) async throws -> HubConnection? {
+        let result: HubConnectionEnvelope = try await send("PUT", Self.connectionPath(name, "confirm"), json: ["confirm": confirm.rawValue], timeout: 60)
         return result.connection
     }
 

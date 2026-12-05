@@ -16,7 +16,7 @@ struct ConnectionsFailure: Equatable {
         case finish
         case logout
         case remove
-        case writes
+        case confirm
     }
 
     var message: String
@@ -76,7 +76,7 @@ struct ConnectionsFailure: Equatable {
                 self.init(message: String(localized: "Couldn't sign out of the server."), detail: hub.errorDescription)
             case .remove:
                 self.init(message: String(localized: "Couldn't remove the server."), detail: hub.errorDescription)
-            case .writes:
+            case .confirm:
                 self.init(message: String(localized: "Couldn't change the setting."), detail: hub.errorDescription)
             }
         }
@@ -284,14 +284,14 @@ final class ConnectionsModel {
         await load()
     }
 
-    func setWrites(_ connection: HubConnection, _ writes: HubConnection.Writes) async {
+    func setConfirm(_ connection: HubConnection, _ confirm: HubConnection.Confirm) async {
         guard !saving.contains(connection.name), let index = connections.firstIndex(where: { $0.name == connection.name }) else { return }
-        let previous = connections[index].writes
-        guard previous != writes else { return }
+        let previous = connections[index].confirm
+        guard previous != confirm else { return }
         clearMessages()
         saving.insert(connection.name)
         defer { saving.remove(connection.name) }
-        connections[index].writes = writes
+        connections[index].confirm = confirm
 #if DEBUG
         if DemoMode.screen == "connections" {
             try? await Task.sleep(for: .milliseconds(300))
@@ -300,15 +300,15 @@ final class ConnectionsModel {
 #endif
         do {
             guard let client else { throw HubError.notSignedIn }
-            if let updated = try await client.setConnectionWrites(connection.name, writes) {
+            if let updated = try await client.setConnectionConfirm(connection.name, confirm) {
                 replace(updated)
             }
         } catch {
             AccountStore.shared.handle(error)
             if let index = connections.firstIndex(where: { $0.name == connection.name }) {
-                connections[index].writes = previous
+                connections[index].confirm = previous
             }
-            show(ConnectionsFailure(error, while: .writes))
+            show(ConnectionsFailure(error, while: .confirm))
         }
     }
 

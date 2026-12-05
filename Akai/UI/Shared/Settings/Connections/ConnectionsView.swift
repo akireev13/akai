@@ -168,7 +168,7 @@ struct ConnectionsView: View {
                 } else {
                     claudeSection
                     ownSection
-                    writesNote
+                    confirmNote
                 }
             }
             .frame(maxWidth: ConnectionsLook.maxWidth)
@@ -214,7 +214,7 @@ struct ConnectionsView: View {
                         connection: connection,
                         busy: model.busy.contains(connection.name),
                         saving: model.saving.contains(connection.name),
-                        onWrites: { setWrites(connection, $0) },
+                        onConfirm: { setConfirm(connection, $0) },
                         onLogin: { login(connection) }
                     )
                 }
@@ -265,7 +265,7 @@ struct ConnectionsView: View {
                         connection: connection,
                         busy: model.busy.contains(connection.name),
                         saving: model.saving.contains(connection.name),
-                        onWrites: { setWrites(connection, $0) },
+                        onConfirm: { setConfirm(connection, $0) },
                         onLogin: { login(connection) },
                         onLogout: { logout(connection) },
                         onRemove: { pendingRemoval = connection }
@@ -276,8 +276,8 @@ struct ConnectionsView: View {
     }
 
     @ViewBuilder
-    private var writesNote: some View {
-        if model.connections.contains(where: { $0.writes != nil }) {
+    private var confirmNote: some View {
+        if model.connections.contains(where: { $0.confirm != nil }) {
             Text("When “Ask for confirmation” is on, Claude shows a card in the chat before every action that changes something: sending, creating, editing or deleting. When it is off, there is no confirmation. Reading never asks.")
                 .appFont(size: ConnectionsLook.smallSize)
                 .foregroundStyle(Palette.tertiaryText)
@@ -347,10 +347,10 @@ struct ConnectionsView: View {
         }
     }
 
-    private func setWrites(_ connection: HubConnection, _ writes: HubConnection.Writes) {
+    private func setConfirm(_ connection: HubConnection, _ confirm: HubConnection.Confirm) {
         Haptics.shared.lightTap()
         Task {
-            await model.setWrites(connection, writes)
+            await model.setConfirm(connection, confirm)
         }
     }
 
