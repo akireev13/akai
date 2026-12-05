@@ -44,6 +44,11 @@ enum DemoMode {
         }
 
 #if os(macOS)
+        if UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark" {
+            Task { @MainActor in
+                NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+            }
+        }
         if let name = UserDefaults.standard.string(forKey: "AkaiSnapshot") {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(2))

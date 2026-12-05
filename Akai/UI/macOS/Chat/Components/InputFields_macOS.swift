@@ -59,7 +59,7 @@ struct InputFieldsView: View {
             field: {
                 TextField("", text: $message.animation(.easeOut(duration: 0.2)), prompt: ComposerPrompt.text, axis: .vertical)
                     .focused($isFocusedInput)
-                    .lineLimit(1...12)
+                    .lineLimit(message.isEmpty ? 1...1 : 1...12)
                     .appFont(size: Metrics.composerSize)
                     .foregroundStyle(Palette.text.opacity(isFocusedInput ? 1 : 0.88))
                     .textFieldStyle(.plain)

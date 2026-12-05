@@ -129,7 +129,7 @@ struct ChatView: View {
             field: {
                 TextField("", text: $message, prompt: ComposerPrompt.text, axis: .vertical)
                     .focused($isFocusedInput)
-                    .lineLimit(1...8)
+                    .lineLimit(message.isEmpty ? 1...1 : 1...8)
                     .appFont(size: Metrics.composerSize)
                     .foregroundStyle(Palette.text.opacity(isFocusedInput ? 1 : 0.88))
                     .tint(Palette.accent)
