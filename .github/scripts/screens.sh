@@ -138,6 +138,7 @@ macshot mac-approval-mac approval-mac fit Light on
 macshot mac-approval-mac-dark approval-mac fit Dark on
 macshot mac-access mac-access fit Light on
 macshot mac-access-dark mac-access fit Dark on
+macshot mac-access-commands mac-access-commands fit Light on
 macshot mac-access-bottom mac-access-bottom fit Light on
 macshot mac-access-bottom-dark mac-access-bottom fit Dark on
 cp "$containers/speech-voice-report.txt" "$out/mac-speech-voice-report.txt" 2>/dev/null || cp "$HOME/Documents/speech-voice-report.txt" "$out/mac-speech-voice-report.txt" 2>/dev/null || echo "::warning::No Mac speech voice report"

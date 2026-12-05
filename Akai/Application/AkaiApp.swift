@@ -58,7 +58,11 @@ struct AkaiApp: App {
         .defaultSize(width: 560, height: 720)
         .windowResizability(.contentMinSize)
 
-        MenuBarExtra(isInserted: Binding(get: { macAccess.showsMenuBarItem }, set: { macAccess.setMenuBar($0) })) {
+        MenuBarExtra(isInserted: Binding(get: { macAccess.showsMenuBarItem }, set: { inserted in
+            if !inserted && macAccess.showsMenuBarItem {
+                macAccess.setMenuBar(false)
+            }
+        })) {
             MacMenuBarContent()
                 .appLanguage()
         } label: {

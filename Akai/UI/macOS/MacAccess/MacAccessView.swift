@@ -11,6 +11,7 @@ struct MacAccessView: View {
     @State private var pendingRemoval: MacFolder?
 
     private static let bottom = "general"
+    private static let commands = "commands"
 
     var body: some View {
         VStack(spacing: 0) {
@@ -25,6 +26,7 @@ struct MacAccessView: View {
                     if access.enabled {
                         foldersSection
                         commandsSection
+                            .id(Self.commands)
                         activitySection
                         generalSection
                             .id(Self.bottom)
@@ -33,9 +35,18 @@ struct MacAccessView: View {
                 .formStyle(.grouped)
 #if DEBUG
                 .task {
-                    guard DemoMode.screen == "mac-access-bottom" else { return }
+                    let target: (String, UnitPoint)?
+                    switch DemoMode.screen {
+                    case "mac-access-bottom":
+                        target = (Self.bottom, .bottom)
+                    case "mac-access-commands":
+                        target = (Self.commands, .top)
+                    default:
+                        target = nil
+                    }
+                    guard let target else { return }
                     try? await Task.sleep(for: .seconds(1))
-                    proxy.scrollTo(Self.bottom, anchor: .bottom)
+                    proxy.scrollTo(target.0, anchor: target.1)
                 }
 #endif
             }

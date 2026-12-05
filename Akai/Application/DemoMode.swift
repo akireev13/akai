@@ -67,7 +67,7 @@ enum DemoMode {
         }
 
 #if os(macOS)
-        if screen == "mac-access" || screen == "mac-access-bottom" || screen == "connections" || screen == "approval-mac" {
+        if screen == "mac-access" || screen == "mac-access-bottom" || screen == "mac-access-commands" || screen == "connections" || screen == "approval-mac" {
             MacAccess.shared.applyDemo()
         }
         if UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark" {
