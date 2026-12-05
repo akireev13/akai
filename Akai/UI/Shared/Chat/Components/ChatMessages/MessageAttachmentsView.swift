@@ -106,28 +106,37 @@ struct MessageAttachmentsView: View {
     }
 
     private func singleImage(_ image: ChatAttachment) -> some View {
-        AsyncImage(url: image.url) { phase in
-            switch phase {
-            case .success(let picture):
-                picture
-                    .resizable()
-                    .scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .shadow(color: Color.black.opacity(0.1), radius: 4, y: 2)
-                    .overlay {
-                        if loadingID == image.id {
-                            ProgressView()
-                                .controlSize(.small)
-                        }
+        Color.clear
+            .frame(maxWidth: singleLimit.width)
+            .frame(height: singleLimit.height)
+            .overlay {
+                AsyncImage(url: image.url) { phase in
+                    switch phase {
+                    case .success(let picture):
+                        picture
+                            .resizable()
+                            .scaledToFill()
+                    case .failure:
+                        Image(systemName: "photo")
+                            .appFont(size: 22)
+                            .foregroundStyle(Palette.tertiaryText)
+                    default:
+                        ProgressView()
+                            .controlSize(.small)
                     }
-                    .frame(maxWidth: singleLimit.width, maxHeight: singleLimit.height, alignment: trailing ? .trailing : .leading)
-            case .failure:
-                placeholder(side: 160, failed: true)
-            default:
-                placeholder(side: 245, failed: false)
+                }
             }
-        }
-        .padding(.vertical, trailing ? 0 : 8)
+            .background(Palette.containerHighest)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                if loadingID == image.id {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+            }
+            .shadow(color: Color.black.opacity(0.1), radius: 4, y: 2)
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .padding(.vertical, trailing ? 0 : 8)
     }
 
     private func thumbnail(_ image: ChatAttachment, size: CGSize) -> some View {
@@ -157,22 +166,6 @@ struct MessageAttachmentsView: View {
         }
         .shadow(color: Color.black.opacity(0.1), radius: 4, y: 2)
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-
-    private func placeholder(side: CGFloat, failed: Bool) -> some View {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(Palette.containerHighest)
-            .frame(width: side, height: side)
-            .overlay {
-                if failed {
-                    Image(systemName: "photo")
-                        .appFont(size: 22)
-                        .foregroundStyle(Palette.tertiaryText)
-                } else {
-                    ProgressView()
-                        .controlSize(.small)
-                }
-            }
     }
 
     @ViewBuilder
