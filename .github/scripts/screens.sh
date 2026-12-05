@@ -44,6 +44,14 @@ print(fallback)
   shot iphone-sidebar light sidebar on
   shot iphone-chat-dark dark chat on
   shot iphone-new-banner light new off
+  shot iphone-voice-listening light voice-listening on
+  shot iphone-voice-listening-dark dark voice-listening on
+  shot iphone-voice-thinking light voice-thinking on
+  shot iphone-voice-thinking-dark dark voice-thinking on
+  shot iphone-voice-speaking light voice-speaking on
+  shot iphone-voice-speaking-dark dark voice-speaking on
+  shot iphone-voice-connecting light voice-connecting on
+  shot iphone-voice-muted-dark dark voice-muted on
   xcrun simctl shutdown "$device" || true
 fi
 
@@ -89,5 +97,7 @@ macshot mac-chat chat fit Light on
 macshot mac-new new fit Dark on
 macshot mac-new-min new min Light off
 macshot mac-chat-min chat min Light off
+macshot mac-voice-speaking voice-speaking fit Light on
+macshot mac-voice-listening-min voice-listening min Dark on
 
 ls -la "$out"

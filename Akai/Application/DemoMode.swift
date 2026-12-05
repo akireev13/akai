@@ -43,6 +43,11 @@ enum DemoMode {
             chats.messages = messages
         }
 
+        if screen.hasPrefix("voice") {
+            UserDefaults.standard.set(screen == "voice-speaking", forKey: "voiceCaptions")
+            AppStore.shared.appState = .voice
+        }
+
 #if os(macOS)
         if UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark" {
             Task { @MainActor in

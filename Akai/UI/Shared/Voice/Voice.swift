@@ -12,19 +12,54 @@ enum VoiceMode {
     static let enabled = true
 }
 
+@MainActor
+protocol VoiceScreenModel: AnyObject {
+    var phase: VoiceSession.Phase { get }
+    var isMuted: Bool { get }
+    var inputLevel: Float { get }
+    var outputLevel: Float { get }
+    var transcript: String { get }
+    var caption: String { get }
+    var errorMessage: String? { get }
+    var isActive: Bool { get }
+    func toggleMute()
+    func interrupt(preroll: Bool)
+    func retry()
+}
+
+extension VoiceSession: VoiceScreenModel {}
+
 struct Voice: View {
     var conversationStore: ConversationStore
     var appStore: AppStore
     @State private var session: VoiceSession
+#if DEBUG
+    @State private var demo: DemoVoiceSession?
+#endif
 
     init(conversationStore: ConversationStore, appStore: AppStore) {
         self.conversationStore = conversationStore
         self.appStore = appStore
         _session = State(initialValue: VoiceSession(conversations: conversationStore))
+#if DEBUG
+        _demo = State(initialValue: DemoVoiceSession.fromLaunch())
+#endif
     }
 
     var body: some View {
-        VoiceScreen(session: session, model: AccountStore.shared.levelTitle, onEnd: { end() })
+#if DEBUG
+        if let demo {
+            VoiceScreen(session: demo, onEnd: {})
+        } else {
+            live
+        }
+#else
+        live
+#endif
+    }
+
+    private var live: some View {
+        VoiceScreen(session: session, onEnd: { end() })
             .task {
                 await session.start()
             }
@@ -48,30 +83,16 @@ struct Voice: View {
 }
 
 struct VoiceScreen: View {
-    var session: VoiceSession
-    var model: String
+    var session: any VoiceScreenModel
     var onEnd: () -> Void
 
+    @AppStorage("voiceCaptions") private var captions = false
     @Environment(\.textScale) private var textScale
     @State private var spokenHeight: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Voice mode")
-                .appFont(size: Metrics.type(17), weight: .semibold)
-                .foregroundStyle(Palette.text)
-                .frame(maxWidth: .infinity)
-                .scaledFrame(height: Metrics.control)
-                .overlay(alignment: .leading) {
-                    Button(action: onEnd) {
-                        ToolbarGlyph(systemImage: "xmark")
-                            .chromeSurface(Circle())
-                    }
-                    .buttonStyle(PressStyle())
-                    .accessibilityLabel(Text("Close"))
-                    .help(Text("Close"))
-                    .padding(.leading, 16)
-                }
+            topBar
 
             if let error = session.errorMessage {
                 Text(error)
@@ -82,58 +103,68 @@ struct VoiceScreen: View {
                     .padding(.vertical, 10)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.dangerContainer))
                     .padding(.horizontal, 16)
-                    .padding(.top, 16)
+                    .frame(maxWidth: Metrics.column)
                     .transition(.opacity)
             }
 
-            Spacer(minLength: 16)
-
-            VStack(spacing: 0) {
-                if !model.isEmpty {
-                    Text(model)
-                        .appFont(size: Metrics.type(17))
-                        .foregroundStyle(Palette.ink(0.7, 0.7))
-                }
-
-                TimelineView(.periodic(from: session.startedAt, by: 1)) { context in
-                    Text(Self.elapsed(context.date.timeIntervalSince(session.startedAt)))
-                        .appFont(size: Metrics.type(13))
-                        .monospacedDigit()
-                        .foregroundStyle(Palette.ink(0.6, 0.6))
-                }
-                .padding(.top, 8)
-
-                VoiceOrb(phase: session.phase, muted: session.isMuted, inputLevel: session.inputLevel)
-                    .padding(.top, 40)
-
-                Text(phaseLabel)
-                    .appFont(size: Metrics.type(20), weight: .semibold)
-                    .foregroundStyle(Palette.text)
-                    .padding(.top, 40)
-                    .contentTransition(.opacity)
-                    .animation(.easeOut(duration: 0.2), value: phaseLabel)
-
-                spokenView
-                    .padding(.top, 24)
-                    .opacity(spokenText.isEmpty ? 0 : 1)
+            GeometryReader { proxy in
+                stage(proxy.size)
             }
-            .padding(.horizontal, 24)
-            .frame(maxWidth: Metrics.column)
-
-            Spacer(minLength: 16)
 
             controls
-                .padding(24)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.background.ignoresSafeArea())
         .contentShape(Rectangle())
         .onTapGesture(perform: tap)
         .animation(.easeOut(duration: 0.2), value: session.errorMessage)
-        .animation(.easeOut(duration: 0.2), value: session.isActive)
+        .animation(.easeInOut(duration: 0.35), value: captions)
     }
 
-    private var spokenView: some View {
+    private var topBar: some View {
+        HStack(spacing: 0) {
+            Spacer(minLength: 0)
+            Button {
+                captions.toggle()
+            } label: {
+                ToolbarGlyph(systemImage: captions ? "captions.bubble.fill" : "captions.bubble")
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel(Text("Captions"))
+            .accessibilityAddTraits(captions ? .isSelected : [])
+            .help(Text("Captions"))
+        }
+        .padding(.horizontal, 8)
+        .scaledFrame(height: Metrics.control)
+    }
+
+    private func stage(_ size: CGSize) -> some View {
+        let diameter = Self.orbDiameter(size, captions: captions)
+        let top = captions ? max((size.height - diameter) * 0.16, 8) : max(size.height * 0.46 - diameter / 2, 0)
+        let room = max(size.height - top - diameter - 40, 0)
+        return VStack(spacing: 32) {
+            VoiceOrb(phase: session.phase, muted: session.isMuted, inputLevel: session.inputLevel, outputLevel: session.outputLevel)
+                .frame(width: diameter, height: diameter)
+                .accessibilityElement()
+                .accessibilityLabel(Text(phaseLabel))
+
+            if captions {
+                spokenView(maxHeight: room)
+                    .frame(maxWidth: min(size.width - 48, 560))
+                    .opacity(spokenText.isEmpty ? 0 : 1)
+                    .transition(.opacity)
+            }
+        }
+        .padding(.top, top)
+        .frame(width: size.width, height: size.height, alignment: .top)
+    }
+
+    static func orbDiameter(_ size: CGSize, captions: Bool) -> CGFloat {
+        let byHeight = size.height * (captions ? 0.42 : 0.62)
+        return max(min(size.width * 0.44, byHeight, 240), 64)
+    }
+
+    private func spokenView(maxHeight: CGFloat) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 Text(spokenText)
@@ -151,7 +182,7 @@ struct VoiceScreen: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .defaultScrollAnchor(.bottom)
-            .frame(height: min(spokenHeight, 220))
+            .frame(height: min(spokenHeight, maxHeight))
             .onChange(of: spokenText) {
                 proxy.scrollTo(Self.spokenEnd, anchor: .bottom)
             }
@@ -161,25 +192,40 @@ struct VoiceScreen: View {
     private static let spokenEnd = "spokenEnd"
 
     private var controls: some View {
-        HStack(alignment: .top, spacing: 20) {
-            VoiceControl(
+        HStack(spacing: 12) {
+            VoiceCircleButton(
                 systemImage: session.isMuted ? "mic.slash.fill" : "mic.fill",
                 label: session.isMuted ? String(localized: "Unmute") : String(localized: "Mute"),
-                color: session.isMuted ? Palette.success : Palette.orange,
+                active: session.isMuted,
                 action: { session.toggleMute() }
             )
+            .disabled(session.phase == .starting)
+            .opacity(session.phase == .starting ? 0.4 : 1)
 
-            if session.isActive {
-                VoiceControl(systemImage: "stop.fill", label: String(localized: "Stop"), color: Palette.orange) {
-                    Haptics.shared.mediumTap()
-                    session.interrupt()
-                }
-                .transition(.scale(scale: 0.8).combined(with: .opacity))
-            }
+            Text(hint)
+                .appFont(size: Metrics.type(13))
+                .foregroundStyle(Palette.secondaryText)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity)
+                .contentTransition(.opacity)
+                .animation(.easeOut(duration: 0.2), value: hint)
 
-            VoiceControl(systemImage: "phone.down.fill", label: String(localized: "End"), color: Palette.danger, action: { onEnd() })
+            VoiceCircleButton(systemImage: "xmark", label: String(localized: "End"), active: false, action: onEnd)
                 .keyboardShortcut(.cancelAction)
         }
+        .padding(.horizontal, 32)
+        .frame(maxWidth: 480)
+        .padding(.top, 12)
+        .padding(.bottom, Self.bottomInset)
+    }
+
+    private static var bottomInset: CGFloat {
+#if os(iOS)
+        return 16
+#else
+        return 24
+#endif
     }
 
     private func tap() {
@@ -187,7 +233,22 @@ struct VoiceScreen: View {
             session.retry()
         } else if session.isActive {
             Haptics.shared.mediumTap()
-            session.interrupt()
+            session.interrupt(preroll: false)
+        }
+    }
+
+    private var hint: String {
+        switch session.phase {
+        case .starting:
+            return String(localized: "Connecting…")
+        case .listening:
+            return session.isMuted ? String(localized: "Muted") : ""
+        case .transcribing:
+            return ""
+        case .thinking, .speaking:
+            return String(localized: "Tap to interrupt")
+        case .failed:
+            return String(localized: "Tap to try again")
         }
     }
 
@@ -218,39 +279,25 @@ struct VoiceScreen: View {
             return ""
         }
     }
-
-    private static func elapsed(_ interval: TimeInterval) -> String {
-        let seconds = max(Int(interval), 0)
-        let hours = seconds / 3600
-        let minutes = (seconds / 60) % 60
-        let rest = seconds % 60
-        if hours > 0 {
-            return String(format: "%d:%02d:%02d", hours, minutes, rest)
-        }
-        return String(format: "%02d:%02d", minutes, rest)
-    }
 }
 
-struct VoiceControl: View {
+struct VoiceCircleButton: View {
     var systemImage: String
     var label: String
-    var color: Color
+    var active: Bool
     var action: () -> Void
+
+    static let fill = Palette.dynamic(0xF3F3F3, 0x262626)
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 8) {
-                Image(systemName: systemImage)
-                    .appFont(size: Metrics.type(30))
-                    .foregroundStyle(.white)
-                    .scaledFrame(width: Metrics.type(62), height: Metrics.type(62))
-                    .background(Circle().fill(color))
-                    .contentShape(Circle())
-
-                Text(label)
-                    .appFont(size: Metrics.type(13), weight: .semibold)
-                    .foregroundStyle(color)
-            }
+            Image(systemName: systemImage)
+                .appFont(size: Metrics.type(20), weight: .semibold)
+                .foregroundStyle(active ? Palette.onPrimary : Palette.text)
+                .scaledFrame(width: Metrics.type(56), height: Metrics.type(56))
+                .background(Circle().fill(active ? Palette.primary : Self.fill))
+                .contentShape(Circle())
+                .animation(.easeOut(duration: 0.15), value: active)
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(Text(label))
