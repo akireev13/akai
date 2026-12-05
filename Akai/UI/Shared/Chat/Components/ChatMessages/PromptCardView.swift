@@ -32,7 +32,14 @@ struct PromptCardView: View {
         switch prompt.state {
         case .answered(let answer):
             if prompt.kind == .approval {
-                return answer == "deny" ? String(localized: "Denied") : String(localized: "Allowed")
+                switch answer {
+                case "deny":
+                    return String(localized: "Denied")
+                case "always":
+                    return String(localized: "Always allowed")
+                default:
+                    return String(localized: "Allowed")
+                }
             }
             if answer.isEmpty {
                 return String(localized: "Skipped")
