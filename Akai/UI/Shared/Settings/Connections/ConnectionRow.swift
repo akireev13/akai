@@ -3,6 +3,8 @@ import SwiftUI
 struct ConnectionRow: View {
     let connection: HubConnection
     var busy: Bool
+    var saving = false
+    var onWrites: ((HubConnection.Writes) -> Void)? = nil
     var onLogin: () -> Void
     var onLogout: (() -> Void)? = nil
     var onRemove: (() -> Void)? = nil
@@ -27,6 +29,34 @@ struct ConnectionRow: View {
     }
 
     private var row: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            main
+
+            if let writes = connection.writes, let onWrites {
+                writesToggle(writes, onWrites)
+            }
+        }
+    }
+
+    private func writesToggle(_ writes: HubConnection.Writes, _ onWrites: @escaping (HubConnection.Writes) -> Void) -> some View {
+        Toggle(isOn: Binding(get: { writes == .ask }, set: { onWrites($0 ? .ask : .allow) })) {
+            Text("Ask for confirmation")
+                .appFont(size: ConnectionsLook.smallSize)
+                .foregroundStyle(Palette.text)
+        }
+        .toggleStyle(.switch)
+        .tint(Palette.success)
+#if os(macOS)
+        .controlSize(.small)
+#endif
+        .disabled(saving || busy)
+        .accessibilityHint(Text("When off, Claude makes changes in this service without asking"))
+        .padding(.leading, ConnectionsLook.rowInset + ConnectionsLook.glyphBox + ConnectionsLook.glyphGap)
+        .padding(.trailing, ConnectionsLook.rowInset)
+        .padding(.bottom, ConnectionsLook.rowVertical + 2)
+    }
+
+    private var main: some View {
         ConnectionsRowFrame {
             ConnectionsGlyph(systemImage: connection.source == .claude ? "puzzlepiece.extension" : "server.rack")
 

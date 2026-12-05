@@ -8,11 +8,22 @@ import UIKit
 enum SettingsDemo {
     static var opensSettings: Bool {
 #if DEBUG
+        if DemoMode.screen == "connections" {
+            return true
+        }
         guard DemoMode.screen == "settings" else { return false }
         SettingsDemoRunner.start()
         return true
 #else
         return false
+#endif
+    }
+
+    static var opensConnections: Bool {
+#if DEBUG
+        DemoMode.screen == "connections"
+#else
+        false
 #endif
     }
 
@@ -27,6 +38,21 @@ enum SettingsDemo {
 }
 
 #if DEBUG
+enum ConnectionsDemo {
+    static var connections: [HubConnection] {
+        let json = """
+        {"connections": [
+          {"name": "claude.ai Slack", "source": "claude.ai", "url": "https://mcp.slack.com/mcp", "transport": "http", "status": "connected", "writes": "ask"},
+          {"name": "claude.ai Notion", "source": "claude.ai", "url": "https://mcp.notion.com/mcp", "transport": "http", "status": "connected", "writes": "allow"},
+          {"name": "claude.ai Google Drive", "source": "claude.ai", "url": "https://drivemcp.googleapis.com/mcp", "transport": "http", "status": "connected", "writes": "ask"},
+          {"name": "claude.ai Linear", "source": "claude.ai", "url": "https://mcp.linear.app/mcp", "transport": "http", "status": "needs_auth", "writes": "ask"},
+          {"name": "github", "source": "own", "url": "https://api.githubcopilot.com/mcp/", "transport": "http", "status": "connected", "writes": "ask"}
+        ]}
+        """
+        return (try? JSONDecoder().decode(HubConnectionList.self, from: Data(json.utf8)).connections) ?? []
+    }
+}
+
 #if os(macOS)
 private struct SettingsDemoAnchor: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {

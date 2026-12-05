@@ -24,6 +24,7 @@ struct SettingsView: View {
     @State private var disconnecting = false
     @State private var signingOut = false
     @State private var claudeError: String?
+    @State private var showConnections = SettingsDemo.opensConnections
     @AppStorage(TextScale.storageKey) private var textScale: Double = TextScale.platformDefault
     @AppStorage(DictationLanguage.storageKey) private var dictationLanguage: DictationLanguage = .automatic
     @AppStorage(DictationRecognition.storageKey) private var dictationRecognition: DictationRecognition = .automatic
@@ -56,6 +57,9 @@ struct SettingsView: View {
         .toolbar(.hidden, for: .windowToolbar)
 #endif
         .preferredColorScheme(colorScheme.toiOSFormat)
+        .navigationDestination(isPresented: $showConnections) {
+            ConnectionsView()
+        }
         .sheet(isPresented: $showConnect, onDismiss: {
             Task {
                 await AccountStore.shared.refreshClaude(fresh: true)

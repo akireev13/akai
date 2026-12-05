@@ -16,6 +16,7 @@ struct ConnectionsFailure: Equatable {
         case finish
         case logout
         case remove
+        case writes
     }
 
     var message: String
@@ -75,6 +76,8 @@ struct ConnectionsFailure: Equatable {
                 self.init(message: String(localized: "Couldn't sign out of the server."), detail: hub.errorDescription)
             case .remove:
                 self.init(message: String(localized: "Couldn't remove the server."), detail: hub.errorDescription)
+            case .writes:
+                self.init(message: String(localized: "Couldn't change the setting."), detail: hub.errorDescription)
             }
         }
     }
@@ -101,6 +104,7 @@ final class ConnectionsModel {
     private(set) var loading = false
     private(set) var loadFailure: ConnectionsFailure?
     private(set) var busy: Set<String> = []
+    private(set) var saving: Set<String> = []
     var failure: ConnectionsFailure?
     var notice: String?
     var webLogin: ConnectionWebLogin?
@@ -123,6 +127,13 @@ final class ConnectionsModel {
     }
 
     func load(fresh: Bool = false) async {
+#if DEBUG
+        if DemoMode.screen == "connections" {
+            connections = ConnectionsDemo.connections
+            loaded = true
+            return
+        }
+#endif
         guard let client else {
             loadFailure = ConnectionsFailure(message: HubError.notSignedIn.localizedDescription)
             loaded = true
@@ -261,6 +272,34 @@ final class ConnectionsModel {
             show(ConnectionsFailure(error, while: .remove))
         }
         await load()
+    }
+
+    func setWrites(_ connection: HubConnection, _ writes: HubConnection.Writes) async {
+        guard !saving.contains(connection.name), let index = connections.firstIndex(where: { $0.name == connection.name }) else { return }
+        let previous = connections[index].writes
+        guard previous != writes else { return }
+        clearMessages()
+        saving.insert(connection.name)
+        defer { saving.remove(connection.name) }
+        connections[index].writes = writes
+#if DEBUG
+        if DemoMode.screen == "connections" {
+            try? await Task.sleep(for: .milliseconds(300))
+            return
+        }
+#endif
+        do {
+            guard let client else { throw HubError.notSignedIn }
+            if let updated = try await client.setConnectionWrites(connection.name, writes) {
+                replace(updated)
+            }
+        } catch {
+            AccountStore.shared.handle(error)
+            if let index = connections.firstIndex(where: { $0.name == connection.name }) {
+                connections[index].writes = previous
+            }
+            show(ConnectionsFailure(error, while: .writes))
+        }
     }
 
     func returnedFromBrowser() async {

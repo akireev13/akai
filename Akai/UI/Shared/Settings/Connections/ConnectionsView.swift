@@ -163,6 +163,7 @@ struct ConnectionsView: View {
                 } else {
                     claudeSection
                     ownSection
+                    writesNote
                 }
             }
             .frame(maxWidth: ConnectionsLook.maxWidth)
@@ -204,9 +205,13 @@ struct ConnectionsView: View {
                     if index > 0 {
                         ConnectionsSeparator()
                     }
-                    ConnectionRow(connection: connection, busy: model.busy.contains(connection.name)) {
-                        login(connection)
-                    }
+                    ConnectionRow(
+                        connection: connection,
+                        busy: model.busy.contains(connection.name),
+                        saving: model.saving.contains(connection.name),
+                        onWrites: { setWrites(connection, $0) },
+                        onLogin: { login(connection) }
+                    )
                 }
             }
         }
@@ -254,12 +259,25 @@ struct ConnectionsView: View {
                     ConnectionRow(
                         connection: connection,
                         busy: model.busy.contains(connection.name),
+                        saving: model.saving.contains(connection.name),
+                        onWrites: { setWrites(connection, $0) },
                         onLogin: { login(connection) },
                         onLogout: { logout(connection) },
                         onRemove: { pendingRemoval = connection }
                     )
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var writesNote: some View {
+        if model.connections.contains(where: { $0.writes != nil }) {
+            Text("When “Ask for confirmation” is on, Claude shows a card in the chat before every action that changes something: sending, creating, editing or deleting. When it is off, there is no confirmation. Reading never asks.")
+                .appFont(size: ConnectionsLook.smallSize)
+                .foregroundStyle(Palette.tertiaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, ConnectionsLook.headerInset)
         }
     }
 
@@ -321,6 +339,13 @@ struct ConnectionsView: View {
         Haptics.shared.mediumTap()
         Task {
             await model.login(connection)
+        }
+    }
+
+    private func setWrites(_ connection: HubConnection, _ writes: HubConnection.Writes) {
+        Haptics.shared.lightTap()
+        Task {
+            await model.setWrites(connection, writes)
         }
     }
 
