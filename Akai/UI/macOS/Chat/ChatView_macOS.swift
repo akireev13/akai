@@ -102,11 +102,13 @@ struct ChatView: View {
                     ModelPill(accountStore: accountStore, chrome: false)
                 }
 
-                ToolbarItem(placement: .principal) {
-                    Text(hasConversation && detailWidth >= 520 ? (conversationStore.selectedConversation?.name ?? String(localized: "New chat")) : "")
-                        .appFont(size: Metrics.type(15), weight: .semibold)
-                        .foregroundStyle(Palette.text)
-                        .lineLimit(1)
+                if hasConversation && detailWidth >= 520 {
+                    ToolbarItem(placement: .principal) {
+                        Text(conversationStore.selectedConversation?.name ?? String(localized: "New chat"))
+                            .appFont(size: Metrics.type(15), weight: .semibold)
+                            .foregroundStyle(Palette.text)
+                            .lineLimit(1)
+                    }
                 }
 
                 ToolbarItemGroup(placement: .automatic) {
