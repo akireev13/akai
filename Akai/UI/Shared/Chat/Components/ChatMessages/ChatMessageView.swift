@@ -188,7 +188,7 @@ struct ChatMessageView: View {
         guard let seconds = message.reasoningSeconds, seconds >= 1 else {
             return String(localized: "Thoughts")
         }
-        let duration = Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide, maximumUnitCount: 1).locale(AppLanguage.locale))
+        let duration = Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 1).locale(AppLanguage.locale))
         return String(localized: "Thought for \(duration)")
     }
 
