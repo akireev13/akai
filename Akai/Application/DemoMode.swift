@@ -115,9 +115,6 @@ enum DemoMode {
         ),
     ]
 
-#if os(macOS)
-    @MainActor
-    private static func resizeWindow() {
     private static let markdownAnswer = """
     # Переезд в Лиссабон
 
@@ -151,6 +148,9 @@ enum DemoMode {
         ]
     }
 
+#if os(macOS)
+    @MainActor
+    private static func resizeWindow() {
         guard let window = NSApp.windows.first(where: { $0.isVisible }) else { return }
         let visible = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1240, height: 800)
         let size = NSSize(width: min(1240, visible.width), height: min(800, visible.height))
