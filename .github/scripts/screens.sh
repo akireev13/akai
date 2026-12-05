@@ -29,6 +29,9 @@ print(fallback)
   xcrun simctl bootstatus "$device" -b
   xcrun simctl status_bar "$device" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
   xcrun simctl install "$device" "$app"
+  xcrun simctl launch "$device" dev.kireyeu.akai -AkaiDemo new
+  sleep 25
+  xcrun simctl terminate "$device" dev.kireyeu.akai || true
 
   shot() {
     local name=$1 appearance=$2 screen=$3
@@ -53,16 +56,24 @@ if [ "$platforms" != ios ]; then
 
   macshot() {
     local name=$1 style=$2 screen=$3
+    rm -f "$containers/$name.window" "$HOME/Documents/$name.window"
     "$app/Contents/MacOS/Akai" -AkaiDemo "$screen" -AkaiSnapshot "$name" -AppleInterfaceStyle "$style" -AppleLanguages "(en)" &
     local pid=$!
-    sleep 6
-    screencapture -x "$out/$name-screen.png" || true
+    local wid=""
     for _ in $(seq 1 30); do
-      kill -0 "$pid" 2>/dev/null || break
       sleep 1
+      wid=$(cat "$containers/$name.window" 2>/dev/null || cat "$HOME/Documents/$name.window" 2>/dev/null || true)
+      [ -n "$wid" ] && break
     done
+    sleep 1
+    if [ -n "$wid" ]; then
+      screencapture -x -o -l"$wid" "$out/$name.png" || screencapture -x "$out/$name.png"
+    else
+      echo "::warning::No window for $name"
+      screencapture -x "$out/$name.png" || true
+    fi
     kill "$pid" 2>/dev/null || true
-    cp "$containers/$name"*.png "$out/" 2>/dev/null || cp "$HOME/Documents/$name"*.png "$out/" 2>/dev/null || echo "::warning::No snapshot for $name"
+    sleep 1
   }
 
   macshot mac-chat Light chat

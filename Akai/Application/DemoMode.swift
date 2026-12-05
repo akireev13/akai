@@ -44,7 +44,7 @@ enum DemoMode {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(2))
                 resizeWindow()
-                try? await Task.sleep(for: .seconds(5))
+                try? await Task.sleep(for: .seconds(3))
                 snapshot(name)
             }
         }
@@ -96,8 +96,9 @@ enum DemoMode {
     @MainActor
     private static func resizeWindow() {
         guard let window = NSApp.windows.first(where: { $0.isVisible }) else { return }
-        window.setContentSize(NSSize(width: 1240, height: 800))
-        window.center()
+        let visible = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1240, height: 800)
+        let size = NSSize(width: min(1240, visible.width), height: min(800, visible.height))
+        window.setFrame(NSRect(x: visible.minX, y: visible.maxY - size.height, width: size.width, height: size.height), display: true)
     }
 
     @MainActor
@@ -105,22 +106,8 @@ enum DemoMode {
         let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         if let window = NSApp.windows.first(where: { $0.isVisible }) {
-            if let frame = window.contentView?.superview {
-                save(frame, to: folder.appendingPathComponent("\(name).png"))
-            }
-            if let content = window.contentView {
-                save(content, to: folder.appendingPathComponent("\(name)-content.png"))
-            }
+            try? String(window.windowNumber).write(to: folder.appendingPathComponent("\(name).window"), atomically: true, encoding: .utf8)
         }
-        NSApp.terminate(nil)
-    }
-
-    @MainActor
-    private static func save(_ view: NSView, to url: URL) {
-        let bounds = view.bounds
-        guard let rep = view.bitmapImageRepForCachingDisplay(in: bounds) else { return }
-        view.cacheDisplay(in: bounds, to: rep)
-        try? rep.representation(using: .png, properties: [:])?.write(to: url)
     }
 #endif
 }
