@@ -9,11 +9,13 @@ final class AudioPlayback {
     let player: AVPlayer
     private(set) var isPlaying = false
     private(set) var duration: Double = 0
+    private(set) var failed = false
     var position: Double = 0
     var isScrubbing = false
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var endObserver: NSObjectProtocol?
     @ObservationIgnored private var statusObservation: NSKeyValueObservation?
+    @ObservationIgnored private var itemObservation: NSKeyValueObservation?
 
     init(url: URL) {
         player = AVPlayer(url: url)
@@ -33,6 +35,18 @@ final class AudioPlayback {
                 self?.isPlaying = playing
             }
         }
+        itemObservation = player.currentItem?.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            Task { @MainActor in
+                self?.fail()
+            }
+        }
+    }
+
+    private func fail() {
+        failed = true
+        isPlaying = false
+        player.pause()
     }
 
     func toggle() {
@@ -66,6 +80,7 @@ final class AudioPlayback {
         }
         endObserver = nil
         statusObservation = nil
+        itemObservation = nil
     }
 
     private func tick(_ time: CMTime) {
@@ -116,7 +131,14 @@ struct AudioPlayerPane: View {
                 .multilineTextAlignment(.center)
 
             if let playback {
-                AudioControls(playback: playback)
+                if playback.failed {
+                    Text("Could not play this file.")
+                        .appFont(size: Metrics.type(15))
+                        .foregroundStyle(Palette.secondaryText)
+                        .multilineTextAlignment(.center)
+                } else {
+                    AudioControls(playback: playback)
+                }
             } else {
                 ProgressView()
             }
@@ -178,31 +200,65 @@ private struct AudioControls: View {
     }
 }
 
+@MainActor
+@Observable
+final class VideoPlayback {
+    let player: AVPlayer
+    private(set) var failed = false
+    @ObservationIgnored private var itemObservation: NSKeyValueObservation?
+
+    init(url: URL) {
+        player = AVPlayer(url: url)
+        itemObservation = player.currentItem?.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            Task { @MainActor in
+                self?.fail()
+            }
+        }
+    }
+
+    private func fail() {
+        failed = true
+        player.pause()
+    }
+
+    func stop() {
+        player.pause()
+        itemObservation = nil
+    }
+}
+
 struct VideoPlayerPane: View {
+    let file: ChatAttachment
     let url: URL
-    @State private var player: AVPlayer?
+    @State private var playback: VideoPlayback?
 
     var body: some View {
         Group {
-            if let player {
-                VideoPlayer(player: player)
+            if let playback {
+                if playback.failed {
+                    FileNotice(file: file, message: String(localized: "Could not play this file."))
+                        .background(Palette.background)
+                } else {
+                    VideoPlayer(player: playback.player)
+                        .background(Color.black)
+                }
             } else {
                 ProgressView()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black)
         .onAppear {
-            if player == nil {
+            if playback == nil {
 #if os(iOS)
                 try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
 #endif
-                player = AVPlayer(url: url)
+                playback = VideoPlayback(url: url)
             }
         }
         .onDisappear {
-            player?.pause()
-            player = nil
+            playback?.stop()
+            playback = nil
         }
     }
 }

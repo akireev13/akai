@@ -262,7 +262,7 @@ final class ZoomingImageScrollView: NSScrollView {
 
     override func layout() {
         super.layout()
-        let size = contentSize
+        let size = bounds.size
         guard size != laidOutSize else { return }
         laidOutSize = size
         magnification = 1

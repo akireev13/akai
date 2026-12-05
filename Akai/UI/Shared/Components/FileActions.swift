@@ -69,6 +69,16 @@ enum FileDownloader {
         try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: directory.path)
     }
 
+    private static let held = HeldFolders()
+
+    static func hold(_ local: URL) {
+        held.add(local.deletingLastPathComponent().standardizedFileURL.path)
+    }
+
+    static func release(_ local: URL) {
+        held.remove(local.deletingLastPathComponent().standardizedFileURL.path)
+    }
+
     static func trimCache(keeping kept: URL? = nil) {
         let fileManager = FileManager.default
         guard let root = cacheRoot,
@@ -82,12 +92,15 @@ enum FileDownloader {
             total += size
         }
         guard total > cacheLimit else { return }
-        let keptPath = kept?.standardizedFileURL.path
+        var keptPaths = held.paths
+        if let kept {
+            keptPaths.insert(kept.standardizedFileURL.path)
+        }
         for entry in entries.sorted(by: { $0.date < $1.date }) {
             if total <= cacheLimit {
                 break
             }
-            if entry.url.standardizedFileURL.path == keptPath {
+            if keptPaths.contains(entry.url.standardizedFileURL.path) {
                 continue
             }
             if (try? fileManager.removeItem(at: entry.url)) != nil {
@@ -173,6 +186,34 @@ enum FileDownloader {
             result = keptExtension.isEmpty ? base : base + "." + keptExtension
         }
         return result.isEmpty ? "file" : result
+    }
+}
+
+private final class HeldFolders: @unchecked Sendable {
+    private let lock = NSLock()
+    private var counts: [String: Int] = [:]
+
+    var paths: Set<String> {
+        lock.lock()
+        defer { lock.unlock() }
+        return Set(counts.keys)
+    }
+
+    func add(_ path: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        counts[path, default: 0] += 1
+    }
+
+    func remove(_ path: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let count = counts[path] else { return }
+        if count <= 1 {
+            counts[path] = nil
+        } else {
+            counts[path] = count - 1
+        }
     }
 }
 

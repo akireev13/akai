@@ -206,7 +206,7 @@ struct MessageAttachmentsView: View {
     private func open(_ file: ChatAttachment) {
         guard file.isAvailable else { return }
         if let fileViewer {
-            fileViewer(file)
+            fileViewer.open(file)
             return
         }
         download(file) { local in

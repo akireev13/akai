@@ -19,7 +19,6 @@ struct FileViewerView: View {
 
     @State private var transfer = FileTransfer()
     @State private var pending: PendingAction?
-    @State private var mediaURL: URL?
 #if os(iOS)
     @State private var shareItem: ShareItem?
     @State private var exportItem: ShareItem?
@@ -43,15 +42,10 @@ struct FileViewerView: View {
         VStack(spacing: 0) {
             header
 
-            ZStack(alignment: .top) {
-                Rectangle()
-                    .fill(Palette.divider.opacity(0.3))
-                    .frame(height: 1)
-                    .frame(maxWidth: .infinity)
-                if kind.isStreamed, transfer.isLoading {
-                    FileProgressBar(fraction: transfer.fraction)
-                }
-            }
+            Rectangle()
+                .fill(Palette.divider.opacity(0.3))
+                .frame(height: 1)
+                .frame(maxWidth: .infinity)
 
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -59,19 +53,31 @@ struct FileViewerView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.background)
         .task(id: file.id) {
-            guard let remote = file.url else { return }
-            if kind.isStreamed {
-                mediaURL = FileDownloader.cachedCopy(of: remote, name: file.name, key: file.cacheKey) ?? remote
-            } else {
-                transfer.load(file)
+            transfer.load(file)
+        }
+        .onChange(of: transfer.phase) { _, phase in
+            switch phase {
+            case .idle, .failed:
+                pending = nil
+            case .loading, .ready:
+                break
             }
         }
-        .onChange(of: transfer.localURL) { _, local in
-            guard let local, let action = pending else { return }
-            pending = nil
-            perform(action, with: local)
+        .onChange(of: transfer.localURL) { previous, local in
+            if let previous {
+                FileDownloader.release(previous)
+            }
+            guard let local else { return }
+            FileDownloader.hold(local)
+            if let action = pending {
+                pending = nil
+                perform(action, with: local)
+            }
         }
         .onDisappear {
+            if let local = transfer.localURL {
+                FileDownloader.release(local)
+            }
             transfer.cancel()
         }
 #if os(iOS)
@@ -167,16 +173,6 @@ struct FileViewerView: View {
     private var content: some View {
         if !file.isAvailable {
             FileNotice(file: file, message: String(localized: "This file was deleted."))
-        } else if kind.isStreamed {
-            if let mediaURL {
-                if kind == .audio {
-                    AudioPlayerPane(file: file, url: mediaURL)
-                } else {
-                    VideoPlayerPane(url: mediaURL)
-                }
-            } else {
-                ProgressView()
-            }
         } else {
             switch transfer.phase {
             case .ready(let local):
@@ -207,7 +203,11 @@ struct FileViewerView: View {
             TextPane(url: local, markdown: false, monospaced: code)
         case .quickLook:
             QuickLookPane(url: local, name: file.name, mime: file.mime)
-        case .other, .audio, .video:
+        case .audio:
+            AudioPlayerPane(file: file, url: local)
+        case .video:
+            VideoPlayerPane(file: file, url: local)
+        case .other:
             OtherPane(file: file, url: local, onOpen: openElsewhere)
         }
     }

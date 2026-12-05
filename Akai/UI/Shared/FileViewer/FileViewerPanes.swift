@@ -63,7 +63,7 @@ struct TextDocument: Equatable {
 
 enum TextLoader {
     static let limit = 3 * 1024 * 1024
-    static let renderLimit = 1024 * 1024
+    static let renderLimit = 128 * 1024
 
     static func load(_ url: URL) -> TextDocument? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }

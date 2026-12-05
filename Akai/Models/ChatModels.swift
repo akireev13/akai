@@ -37,16 +37,22 @@ struct ChatAttachment: Identifiable, Hashable, Codable {
     var size: Int64?
     var url: URL?
     var path: String?
+    var modified: Double?
+    var etag: String?
+
+    static let rasterExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff"]
+    static let rasterTypes: Set<String> = ["image/*", "image/png", "image/jpeg", "image/jpg", "image/gif", "image/webp", "image/heic", "image/heif", "image/bmp", "image/x-ms-bmp", "image/tiff"]
 
     var fileExtension: String {
         (name as NSString).pathExtension.lowercased()
     }
 
     var isImage: Bool {
-        if let mime, mime.hasPrefix("image/") {
+        if ChatAttachment.rasterExtensions.contains(fileExtension) {
             return true
         }
-        return ["png", "jpg", "jpeg", "gif", "webp", "heic", "heif"].contains(fileExtension)
+        let type = (mime ?? "").lowercased().split(separator: ";").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        return ChatAttachment.rasterTypes.contains(type)
     }
 
     var isAvailable: Bool {
@@ -75,25 +81,41 @@ struct ChatAttachment: Identifiable, Hashable, Codable {
         return keys
     }
 
-    var cacheKey: String? {
-        guard let url else { return nil }
-        if let size, let link = SignedFileLink(url) {
-            return "\(link.person):\(link.path):\(size)"
+    var version: String? {
+        if let etag, !etag.isEmpty {
+            return "e" + etag
         }
-        return url.absoluteString
+        if let modified {
+            return "m\(modified)"
+        }
+        return nil
     }
 
-    init(id: String = UUID().uuidString, name: String, mime: String? = nil, size: Int64? = nil, url: URL? = nil, path: String? = nil) {
+    var cacheKey: String? {
+        guard let url else { return nil }
+        guard let link = SignedFileLink(url), size != nil || version != nil else {
+            return url.absoluteString
+        }
+        var key = "\(link.person):\(link.path):\(size.map(String.init) ?? "")"
+        if let version {
+            key += ":" + version
+        }
+        return key
+    }
+
+    init(id: String = UUID().uuidString, name: String, mime: String? = nil, size: Int64? = nil, url: URL? = nil, path: String? = nil, modified: Double? = nil, etag: String? = nil) {
         self.id = id
         self.name = name
         self.mime = mime
         self.size = size
         self.url = url
         self.path = path
+        self.modified = modified
+        self.etag = etag
     }
 
     init(_ file: HubFile) {
-        self.init(id: file.path ?? file.url?.absoluteString ?? UUID().uuidString, name: file.name, mime: file.mime, size: file.size, url: file.url, path: file.path)
+        self.init(id: file.path ?? file.url?.absoluteString ?? UUID().uuidString, name: file.name, mime: file.mime, size: file.size, url: file.url, path: file.path, modified: file.modified, etag: file.etag)
     }
 }
 

@@ -5,21 +5,48 @@ import UIKit
 import AppKit
 #endif
 
-struct FileViewerAction {
-    let open: @MainActor (ChatAttachment) -> Void
+@MainActor
+@Observable
+final class FileViewerPresenter {
+    private(set) var file: ChatAttachment?
 
-    @MainActor
-    func callAsFunction(_ file: ChatAttachment) {
-        open(file)
+    func open(_ attachment: ChatAttachment) {
+        guard attachment.isAvailable else { return }
+#if os(iOS)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.92)) {
+            file = attachment
+        }
+#else
+        withAnimation(.easeOut(duration: 0.22)) {
+            file = attachment
+        }
+#endif
+    }
+
+    func close() {
+#if os(iOS)
+        withAnimation(.easeOut(duration: 0.25)) {
+            file = nil
+        }
+#else
+        withAnimation(.easeOut(duration: 0.2)) {
+            file = nil
+        }
+#endif
+    }
+
+    func reset() {
+        file = nil
     }
 }
 
 private struct FileViewerKey: EnvironmentKey {
-    static let defaultValue: FileViewerAction? = nil
+    static let defaultValue: FileViewerPresenter? = nil
 }
 
 extension EnvironmentValues {
-    var fileViewer: FileViewerAction? {
+    var fileViewer: FileViewerPresenter? {
         get { self[FileViewerKey.self] }
         set { self[FileViewerKey.self] = newValue }
     }
@@ -41,48 +68,19 @@ extension View {
 
 struct FileViewerHost: ViewModifier {
     var resetKey: String?
-    @State private var file: ChatAttachment?
+    @State private var presenter = FileViewerPresenter()
 #if os(macOS)
     @AppStorage("fileViewerWidth") private var storedWidth: Double = FileViewerLayout.defaultPanel
     @State private var liveWidth: CGFloat?
     @State private var dragStart: CGFloat?
     @State private var totalWidth: CGFloat = 0
-#else
-    @State private var dragOffset: CGFloat = 0
 #endif
 
     func body(content: Content) -> some View {
-        host(content.environment(\.fileViewer, FileViewerAction(open: show)))
+        host(content.environment(\.fileViewer, presenter))
             .onChange(of: resetKey) { _, _ in
-                file = nil
+                presenter.reset()
             }
-    }
-
-    private func show(_ attachment: ChatAttachment) {
-        guard attachment.isAvailable else { return }
-#if os(iOS)
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        dragOffset = 0
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.92)) {
-            file = attachment
-        }
-#else
-        withAnimation(.easeOut(duration: 0.22)) {
-            file = attachment
-        }
-#endif
-    }
-
-    private func close() {
-#if os(iOS)
-        withAnimation(.easeOut(duration: 0.25)) {
-            file = nil
-        }
-#else
-        withAnimation(.easeOut(duration: 0.2)) {
-            file = nil
-        }
-#endif
     }
 
 #if os(macOS)
@@ -103,7 +101,7 @@ struct FileViewerHost: ViewModifier {
             chat
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            if let file {
+            if let file = presenter.file {
                 FileViewerDivider()
                     .gesture(
                         DragGesture(minimumDistance: 1, coordinateSpace: .global)
@@ -122,7 +120,7 @@ struct FileViewerHost: ViewModifier {
                     )
                     .zIndex(1)
 
-                FileViewerView(file: file, onClose: close)
+                FileViewerView(file: file, onClose: presenter.close)
                     .id(file.id)
                     .frame(width: panelWidth)
                     .frame(maxHeight: .infinity)
@@ -138,8 +136,8 @@ struct FileViewerHost: ViewModifier {
 #else
     private func host(_ chat: some View) -> some View {
         chat.overlay {
-            if let file {
-                FileViewerDrawer(file: file, offset: $dragOffset, onClose: close)
+            if let file = presenter.file {
+                FileViewerDrawer(file: file, onClose: presenter.close)
                     .id(file.id)
                     .transition(.move(edge: .bottom))
                     .zIndex(1)
@@ -186,8 +184,8 @@ struct FileViewerDivider: View {
 #if os(iOS)
 struct FileViewerDrawer: View {
     let file: ChatAttachment
-    @Binding var offset: CGFloat
     var onClose: () -> Void
+    @State private var offset: CGFloat = 0
 
     private var progress: CGFloat {
         min(1, max(0, offset) / 400)

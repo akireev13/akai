@@ -10,10 +10,6 @@ enum FileKind: Equatable {
     case quickLook
     case other
 
-    var isStreamed: Bool {
-        self == .audio || self == .video
-    }
-
     private static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "webp", "heic", "heif", "bmp", "tif", "tiff"]
     private static let audioExtensions: Set<String> = ["mp3", "m4a", "wav", "aac", "aif", "aiff", "caf", "flac"]
     private static let videoExtensions: Set<String> = ["mp4", "mov", "m4v"]

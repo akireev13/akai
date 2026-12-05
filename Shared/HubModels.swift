@@ -170,13 +170,17 @@ struct HubFile: Decodable, Hashable {
     var size: Int64?
     var mime: String?
     var url: URL?
+    var modified: Double?
+    var etag: String?
 
-    init(name: String, path: String? = nil, size: Int64? = nil, mime: String? = nil, url: URL? = nil) {
+    init(name: String, path: String? = nil, size: Int64? = nil, mime: String? = nil, url: URL? = nil, modified: Double? = nil, etag: String? = nil) {
         self.name = name
         self.path = path
         self.size = size
         self.mime = mime
         self.url = url
+        self.modified = modified
+        self.etag = etag
     }
 
     init(from decoder: Decoder) throws {
@@ -186,6 +190,8 @@ struct HubFile: Decodable, Hashable {
         size = c.double("size").map { Int64($0) }
         mime = c.string("mime")
         url = c.string("url").flatMap(URL.init(string:))
+        modified = c.double("modified")
+        etag = c.string("etag")
     }
 }
 
