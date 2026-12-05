@@ -40,6 +40,43 @@ enum FileDownloader {
         return destination
     }
 
+    static func previewCopy(of local: URL, name: String, mime: String?) -> URL {
+        guard isText(name: name, mime: mime), let data = try? Data(contentsOf: local), data.count <= 20_000_000 else {
+            return local
+        }
+        let bom = Data([0xEF, 0xBB, 0xBF])
+        if data.starts(with: bom) || data.starts(with: Data([0xFF, 0xFE])) || data.starts(with: Data([0xFE, 0xFF])) {
+            return local
+        }
+        let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1251)
+        guard let text else { return local }
+        let directory = local.deletingLastPathComponent().appendingPathComponent("Preview", isDirectory: true)
+        let destination = directory.appendingPathComponent(local.lastPathComponent, isDirectory: false)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try (bom + Data(text.utf8)).write(to: destination, options: .atomic)
+            return destination
+        } catch {
+            return local
+        }
+    }
+
+    static func isText(name: String, mime: String?) -> Bool {
+        if let mime = mime?.lowercased() {
+            if mime.hasPrefix("text/") {
+                return true
+            }
+            if ["application/json", "application/xml", "application/x-yaml", "application/yaml", "application/javascript", "application/x-sh"].contains(mime) {
+                return true
+            }
+        }
+        let textExtensions: Set<String> = [
+            "txt", "text", "md", "markdown", "csv", "tsv", "json", "xml", "yaml", "yml", "log", "ini", "conf", "cfg", "toml",
+            "html", "htm", "css", "js", "ts", "swift", "py", "rb", "go", "rs", "java", "kt", "c", "h", "cpp", "sh", "sql", "srt", "vtt",
+        ]
+        return textExtensions.contains((name as NSString).pathExtension.lowercased())
+    }
+
     private static func folderName(for remote: URL) -> String {
         let digest = SHA256.hash(data: Data(remote.absoluteString.utf8))
         let hex = digest.map { String(format: "%02x", $0) }.joined()

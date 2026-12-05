@@ -124,35 +124,124 @@ struct ChatMessage: Identifiable, Hashable, Codable {
     }
 
     var allAttachments: [ChatAttachment] {
-        attachments + linkedFiles
+        var seen = Set(attachments.compactMap { $0.url?.absoluteString })
+        let names = Set(attachments.map(\.name))
+        let extra = linkedFiles.filter { file in
+            if names.contains(file.name) {
+                return false
+            }
+            guard let link = file.url?.absoluteString else { return true }
+            return seen.insert(link).inserted
+        }
+        return attachments + extra
     }
 
     var openPrompts: [ChatPrompt] {
         prompts.filter(\.isOpen)
     }
 
-    static let fileLine = try! NSRegularExpression(pattern: #"^\s*📎\s*\[([^\]]*)\]\(([^)\s]+)\)\s*$"#)
-
-    static func split(_ text: String) -> (text: String, files: [ChatAttachment]) {
-        guard text.contains("📎") else {
-            return (text, [])
+    static func split(_ source: String) -> (text: String, files: [ChatAttachment]) {
+        guard source.unicodeScalars.contains("\u{1F4CE}") else {
+            return (source, [])
         }
+        let text = normalized(source)
         var kept: [String] = []
         var files: [ChatAttachment] = []
         for line in text.components(separatedBy: "\n") {
-            let range = NSRange(line.startIndex..<line.endIndex, in: line)
-            if let match = fileLine.firstMatch(in: line, range: range),
-               let nameRange = Range(match.range(at: 1), in: line),
-               let urlRange = Range(match.range(at: 2), in: line),
-               let url = URL(string: String(line[urlRange])) {
-                let name = String(line[nameRange])
-                files.append(ChatAttachment(id: url.absoluteString, name: name.isEmpty ? url.lastPathComponent : name, url: url))
-            } else {
+            guard line.contains("📎") else {
                 kept.append(line)
+                continue
+            }
+            let parts = line.components(separatedBy: "📎")
+            var rest = parts[0]
+            var found = false
+            for part in parts.dropFirst() {
+                if let link = fileLink(in: part) {
+                    files.append(link.file)
+                    rest += link.tail
+                    found = true
+                } else {
+                    rest += "📎" + part
+                }
+            }
+            let leftover = rest.trimmingCharacters(in: .whitespaces)
+            if !found {
+                kept.append(line)
+            } else if leftover.rangeOfCharacter(from: .alphanumerics) != nil, !isSizeNote(leftover) {
+                kept.append(leftover.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " "))
             }
         }
         let joined = kept.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         return (joined, files)
+    }
+
+    private static let sizeNote = try! NSRegularExpression(pattern: #"^[\s\-–—·,(\[]*[0-9.,]+\s*(?:B|KB|MB|GB|Б|КБ|МБ|ГБ)[\s)\]]*$"#, options: [.caseInsensitive])
+
+    private static func isSizeNote(_ text: String) -> Bool {
+        sizeNote.firstMatch(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text)) != nil
+    }
+
+    private static func normalized(_ text: String) -> String {
+        var scalars = String.UnicodeScalarView()
+        var previous: Unicode.Scalar?
+        for scalar in text.unicodeScalars {
+            if scalar == "\u{FE0F}", previous == "\u{1F4CE}" {
+                previous = scalar
+                continue
+            }
+            scalars.append(scalar)
+            previous = scalar
+        }
+        return String(scalars)
+    }
+
+    private static func fileLink(in part: String) -> (file: ChatAttachment, tail: String)? {
+        let text = part.drop { $0 == " " || $0 == "\t" }
+        guard text.first == "[", let close = text.firstIndex(of: "]") else { return nil }
+        let name = text[text.index(after: text.startIndex)..<close]
+        let open = text.index(after: close)
+        guard open < text.endIndex, text[open] == "(" else { return nil }
+        let start = text.index(after: open)
+        var depth = 0
+        var index = start
+        var end: Substring.Index?
+        while index < text.endIndex {
+            let character = text[index]
+            if character == "(" {
+                depth += 1
+            } else if character == ")" {
+                if depth == 0 {
+                    end = index
+                    break
+                }
+                depth -= 1
+            }
+            index = text.index(after: index)
+        }
+        guard let end else { return nil }
+        var raw = text[start..<end].trimmingCharacters(in: .whitespaces)
+        if raw.hasPrefix("<") && raw.hasSuffix(">") {
+            raw = String(raw.dropFirst().dropLast())
+        }
+        guard let url = fileURL(raw) else { return nil }
+        let title = name.trimmingCharacters(in: .whitespaces)
+        let file = ChatAttachment(id: url.absoluteString, name: title.isEmpty ? url.lastPathComponent : title, url: url)
+        return (file, String(text[text.index(after: end)...]))
+    }
+
+    static func fileURL(_ raw: String) -> URL? {
+        guard !raw.isEmpty else { return nil }
+        var parsed = URL(string: raw)
+        if parsed == nil, let encoded = raw.addingPercentEncoding(withAllowedCharacters: CharacterSet.urlFragmentAllowed.union(CharacterSet(charactersIn: "%"))) {
+            parsed = URL(string: encoded)
+        }
+        guard let url = parsed else { return nil }
+        if url.scheme == nil, raw.hasPrefix("/") {
+            let server = UserDefaults.standard.string(forKey: "serverURL").flatMap(URL.init(string:)) ?? AkaiServer.defaultBaseURL
+            return URL(string: url.absoluteString, relativeTo: server)?.absoluteURL
+        }
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http", url.host != nil else { return nil }
+        return url
     }
 }
 

@@ -152,7 +152,7 @@ struct MessageAttachmentsView: View {
 
     private func open(_ file: ChatAttachment) {
         download(file) { local in
-            previewURL = local
+            previewURL = FileDownloader.previewCopy(of: local, name: file.name, mime: file.mime)
         }
     }
 
@@ -173,7 +173,7 @@ struct MessageAttachmentsView: View {
 
     private func openExternally(_ file: ChatAttachment) {
         download(file) { local in
-            NSWorkspace.shared.open(local)
+            NSWorkspace.shared.open(FileDownloader.previewCopy(of: local, name: file.name, mime: file.mime))
         }
     }
 #endif
