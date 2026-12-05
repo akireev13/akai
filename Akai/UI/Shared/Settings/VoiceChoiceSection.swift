@@ -20,24 +20,24 @@ struct VoiceChoiceSection: View {
     var body: some View {
         Section {
             if serverSpeech {
-                LabeledContent {
-                    HStack(spacing: 6) {
-                        Picker(selection: voiceBinding) {
-                            ForEach(SpeechVoice.allCases) { voice in
-                                Self.title(voice).tag(voice)
-                            }
-                        } label: {
-                            Text("Voice")
-                        }
-                        .labelsHidden()
-                        .tint(Color.secondary)
-                        .fixedSize()
-
-                        sampleButton
-                    }
-                } label: {
+                HStack(spacing: 6) {
                     Label("Voice", systemImage: "waveform")
                         .foregroundStyle(Color(.label))
+
+                    Spacer(minLength: 8)
+
+                    Picker(selection: voiceBinding) {
+                        ForEach(SpeechVoice.allCases) { voice in
+                            Self.title(voice).tag(voice)
+                        }
+                    } label: {
+                        Text("Voice")
+                    }
+                    .labelsHidden()
+                    .tint(Color.secondary)
+                    .fixedSize()
+
+                    sampleButton
                 }
                 .background(SettingsDemo.anchor)
                 .onDisappear {
@@ -90,16 +90,24 @@ struct VoiceChoiceSection: View {
         }
     }
 
+#if os(macOS)
+    private static let sampleIcon: CGFloat = 18
+    private static let sampleTarget: CGFloat = 22
+#else
+    private static let sampleIcon: CGFloat = 24
+    private static let sampleTarget: CGFloat = 32
+#endif
+
     private var sampleButton: some View {
         let playing = sample.playing != nil
         return Button {
             sample.toggle(store.voice, client: AccountStore.shared.client)
         } label: {
             Image(systemName: playing ? "stop.circle.fill" : "play.circle.fill")
-                .appFont(size: 24)
+                .appFont(size: Self.sampleIcon)
                 .foregroundStyle(Color.accentColor)
                 .contentTransition(.symbolEffect(.replace))
-                .frame(minWidth: 32, minHeight: 32)
+                .frame(minWidth: Self.sampleTarget, minHeight: Self.sampleTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
