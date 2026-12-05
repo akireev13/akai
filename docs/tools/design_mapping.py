@@ -98,8 +98,6 @@ FAW = "lib/features/chat/widgets/file_attachment_widget.dart"
 FSIV = "lib/features/chat/widgets/full_screen_image_viewer.dart"
 SHD = "lib/shared/widgets/sheet_handle.dart"
 TS = "lib/shared/widgets/themed_sheets.dart"
-VCP = "lib/features/chat/views/voice_call_page.dart@4ecb53f8^"
-VMO = "lib/features/chat/voice_mode/chat_voice_mode_overlay.dart"
 ATH = "lib/shared/theme/app_theme.dart"
 GS = "lib/shared/widgets/utility/utility_grouped_surfaces.dart"
 UR = "lib/shared/widgets/utility/utility_rows.dart"
@@ -139,8 +137,6 @@ FVH = "Akai/UI/Shared/FileViewer/FileViewerHost.swift"
 FVP = "Akai/UI/Shared/FileViewer/FileViewerPlatform.swift"
 FVT = "Akai/UI/Shared/FileViewer/FileViewerPanes.swift"
 MAV = "Akai/UI/Shared/Chat/Components/ChatMessages/MessageAttachmentsView.swift"
-VOICE = "Akai/UI/Shared/Voice/Voice.swift"
-ORB = "Akai/UI/Shared/Voice/VoiceOrb.swift"
 CLK = "Akai/UI/Shared/Settings/Connections/ConnectionsLook.swift"
 CROW = "Akai/UI/Shared/Settings/Connections/ConnectionRow.swift"
 CVW = "Akai/UI/Shared/Settings/Connections/ConnectionsView.swift"
@@ -1209,111 +1205,6 @@ def dictation():
         "AK.AI's own.")
 
 
-def voice_mode():
-    section("Voice mode")
-    status = "Widget _buildStatusIndicator("
-    buttons = "class _CallActionButton extends StatelessWidget {"
-    orb_speaking = "private func speaking(pulse: Double) -> some View {"
-    orb_idle = "private var idle: some View {"
-    voice_action = "class _AdaptiveVoiceAction extends StatelessWidget {"
-    row("Layout", [C(VMO, "class _ExpandedVoicePanel extends ConsumerWidget {"), C(VMO, "color: theme.cardBackground.withValues(alpha: 0.96),", n=1),
-                   C(VCP, "return AdaptiveRouteShell(")],
-        "now an island over the chat, above the composer (status dot, phase, timer, mute / speaker / pause and a red end button); until 4ecb53f8 a full-screen voice-call page",
-        S(VOICE, "struct VoiceScreen: View {"), "a full-screen page",
-        FINDING + "AK.AI keeps the page Conduit replaced in 4ecb53f8. The rows below compare it with that page, read from `4ecb53f8^`.")
-    row("Title", [C(VCP, "title: l10n.voiceCallTitle,"), C(EN, '"voiceCallTitle": "Voice Call",'), C(RU, '"voiceCallTitle": "Голосовой звонок",'),
-                  C(VCP, "leading: FloatingAppBarIconButton("), C(VCP, "icon: Platform.isIOS ? CupertinoIcons.xmark : Icons.close,"),
-                  C(VCP, "await _controller.stop();", n=1, after="leading: FloatingAppBarIconButton(")],
-        "app bar “Voice Call” / «Голосовой звонок»; leading xmark on a floating glass circle in textPrimary, which stops the call like End",
-        [S(VOICE, 'Text("Voice mode")'), S(VOICE, ".appFont(size: Metrics.type(17), weight: .semibold)"), S(VOICE, ".scaledFrame(height: Metrics.control)"),
-         S(VOICE, "Button(action: onEnd) {"), S(VOICE, 'ToolbarGlyph(systemImage: "xmark")'), S(VOICE, ".padding(.leading, 16)"), xc("Voice mode", "Голосовой режим")],
-        "“Voice mode” / «Голосовой режим», type(17) semibold in a type(44) row; leading xmark `ToolbarGlyph` (`text`) on `chromeSurface(Circle())`, 16 in, which ends voice mode like End")
-    row("Model and timer", [C(VCP, "selectedModel?.name ?? '',"), C(VCP, "color: textColor.withValues(alpha: 0.7),"), C(VCP, "const SizedBox(height: 8),", n=1),
-                            C(VCP, "color: textColor.withValues(alpha: 0.6),"), C(VCP, "return '$minutes:$seconds';")],
-        "model name bodyLarge 17 at 70%, 8, timer bodySmall 13 at 60%, mm:ss",
-        [S(VOICE, ".foregroundStyle(Palette.ink(0.7, 0.7))"), S(VOICE, ".padding(.top, 8)"), S(VOICE, ".foregroundStyle(Palette.ink(0.6, 0.6))"),
-         S(VOICE, 'return String(format: "%d:%02d:%02d", hours, minutes, rest)')],
-        "level name type(17) at 70%, 8, timer type(13) at 60% with monospaced digits, mm:ss and h:mm:ss past an hour",
-        "Conduit's island also shows hours.")
-    row("Vertical rhythm", [C(VCP, "const SizedBox(height: 40),", n=1), C(VCP, "const SizedBox(height: 40),", n=2), C(VCP, "const SizedBox(height: 24),")],
-        "40 to the indicator, 40 to the phase, 24 to the text",
-        [S(VOICE, ".padding(.top, 40)", n=1), S(VOICE, ".padding(.top, 40)", n=2), S(VOICE, ".padding(.top, 24)")], "40, 40, 24")
-    row("Phase label", [C(VCP, "style: Theme.of(context).textTheme.headlineMedium"), C(VCP, "?.copyWith(fontWeight: FontWeight.w600),"), apple("headlineMediumStyle", 20)],
-        "headlineMedium 20 w600", S(VOICE, ".appFont(size: Metrics.type(20), weight: .semibold)"), "type(20) semibold `text`")
-    row("Phase words", [C(RU, '"voiceCallConnecting": "Подключение...",'), C(RU, '"voiceCallListening": "Слушает",'), C(RU, '"voiceCallProcessing": "Обрабатывает...",'),
-                        C(RU, '"voiceCallSpeaking": "Говорит",')],
-        "«Подключение...», «Слушает», «Обрабатывает...», «Говорит»",
-        [xc("Connecting…", "Подключение…"), xc("Listening…", "Слушаю…"), xc("Thinking…", "Думаю…"), xc("Speaking…", "Говорю…")],
-        "«Подключение…», «Слушаю…», «Думаю…», «Говорю…»",
-        DEVIATION + "First person, as in the chat's «Думаю…», where Conduit's voice strings are third person.")
-    row("Spoken text", [C(VCP, "constraints: const BoxConstraints(maxHeight: 220),"), C(VCP, "child: SingleChildScrollView(", n=1, after="Widget _buildTextDisplay("),
-                        C(VCP, "color: textColor.withValues(alpha: 0.82),"), C(VCP, "height: 1.45,")],
-        "chatMessageStyle 17 at 82%, line height 1.45 (24.65), centred, as tall as the text up to 220, then scrolls",
-        [S(VOICE, ".lineSpacing(Metrics.type(17) * textScale * 0.257)"), S(VOICE, ".foregroundStyle(Palette.ink(0.82, 0.82))"), S(VOICE, ".multilineTextAlignment(.center)"),
-         S(VOICE, ".frame(height: min(spokenHeight, 220))"), S(VOICE, ".defaultScrollAnchor(.bottom)"), S(VOICE, "proxy.scrollTo(Self.spokenEnd, anchor: .bottom)")],
-        "type(17) at 82%, +0.257 em over SF's 1.193 (24.65), centred, as tall as the text up to 220, then scrolls, held at the end while the text grows",
-        DEVIATION + "AK.AI keeps the latest words in view; Conduit's scroll view stays where it was.")
-    row("Listening bars", [C(VCP, "20.0 +"), C(VCP, "(math.sin(animation * math.pi * 2) * 30.0).abs() +"), C(VCP, "(snapshot.intensity * 4.0);"),
-                           C(VCP, "margin: const EdgeInsets.symmetric(horizontal: 4),"), C(VCP, "width: 8,", n=1, after=status)],
-        "5 bars 8 wide, 4 each side, height 20 + |sin| × 30 + level × 4, radius 4, primary, a 2 s wave",
-        [S(ORB, "let height = 20 + abs(sin(position * .pi * 2)) * 30 + intensity * 4"), S(ORB, ".frame(width: 8, height: height)"), S(ORB, ".padding(.horizontal, 4)", n=1),
-         S(ORB, "RoundedRectangle(cornerRadius: 4, style: .continuous)")],
-        "the same, level from the microphone (0 … 10)")
-    row("Speaking", [C(VCP, "final scale = 1.0 + (_pulseController.value * 0.2);"), C(VCP, "color: primaryColor.withValues(alpha: 0.2),"),
-                     C(VCP, "border: Border.all(color: primaryColor, width: 3),"), C(VCP, "CupertinoIcons.speaker_2_fill,")],
-        "120 circle, primary 20% with a 3 primary ring, speaker 48, pulsing to 1.2× every 1.5 s",
-        [S(ORB, ".scaleEffect(1 + pulse * 0.2)"), S(ORB, "let position = time.truncatingRemainder(dividingBy: 3) / 1.5"), S(ORB, ".fill(Palette.primary.opacity(0.2))"),
-         S(ORB, ".overlay(Circle().strokeBorder(Palette.primary, lineWidth: 3))"), S(ORB, 'Image(systemName: "speaker.wave.2.fill")')],
-        "the same circle, pulsing to 1.2× every 1.5 s and back")
-    row("Connecting", [C(VCP, "width: 34,"), C(VCP, "strokeWidth: 2.5,")], "spinner 34, 2.5 wide, in a 96 box",
-        [S(ORB, ".stroke(Palette.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))"), S(ORB, ".frame(width: 34, height: 34)")],
-        "a ¾ arc 34, 2.5 wide, turning once a second, in a 96 box", "Conduit's is the system spinner, whose arc grows and shrinks.")
-    row("Thinking", [C(VCP, "final alpha = 0.1 + (_pulseController.value * 0.14);"), C(VCP, "color: primaryColor.withValues(alpha: 0.38),"), C(VCP, "width: 1.5,"),
-                     C(VCP, "final scale = 0.7 + (math.sin(phase * math.pi) * 0.5);"), C(VCP, "width: 7,")],
-        "96 circle, primary 10–24%, ring 38% 1.5; three 7 dots, scale 0.7 + 0.5 sin, opacity 0.45 + 0.55 sin",
-        [S(ORB, ".fill(Palette.primary.opacity(0.1 + pulse * 0.14))"), S(ORB, ".overlay(Circle().strokeBorder(Palette.primary.opacity(0.38), lineWidth: 1.5))"),
-         S(ORB, ".scaleEffect(0.7 + curve * 0.5)"), S(ORB, ".frame(width: 7, height: 7)")],
-        "the same")
-    row("Idle microphone", [C(VCP, "color: textColor.withValues(alpha: 0.1),"), C(VCP, "size: 48,", n=2, after=status), C(VCP, "color: textColor.withValues(alpha: 0.5),")],
-        "120 circle textPrimary 10%, mic 48 at 50%",
-        [S(ORB, ".fill(Palette.ink(0.1, 0.1))"), S(ORB, ".appFont(size: Metrics.type(48))", n=1, after=orb_idle), S(ORB, ".foregroundStyle(Palette.ink(0.5, 0.5))")],
-        "120 circle 10%, mic type(48) at 50%")
-    row("Page padding", [C(VCP, "padding: const EdgeInsets.symmetric(horizontal: 24),"), C(VCP, "padding: const EdgeInsets.all(24),")], "24 at the sides, 24 around the buttons",
-        [S(VOICE, ".padding(.horizontal, 24)"), S(VOICE, ".padding(24)")], "24, 24")
-    row("Buttons", [C(VCP, "spacing: 20,"), C(VCP, "style: AdaptiveButtonStyle.filled,"), C(VCP, "minSize: const Size(62, 62),"), C(VCP, "child: Icon(icon, color: Colors.white, size: 30),"),
-                    C(VCP, "final warningColor = Colors.orange;"), C(VCP, "color: warningColor,", n=1, after="icon: CupertinoIcons.stop_fill,"),
-                    C(VCP, "const SizedBox(height: 8),", n=1, after=buttons), C(VCP, "textTheme.labelMedium?.copyWith(color: color) ??")],
-        "62 filled circles, 20 apart, white glyph 30; stop Colors.orange 0xFF9800; label labelMedium 13 w600 in the button's colour, 8 below",
-        [S(VOICE, "HStack(alignment: .top, spacing: 20) {"), S(VOICE, ".background(Circle().fill(color))"), S(VOICE, ".scaledFrame(width: Metrics.type(62), height: Metrics.type(62))"),
-         S(VOICE, ".appFont(size: Metrics.type(30))"), S(VOICE, ".foregroundStyle(.white)"), S(PAL, "static let orange = dynamic(0xFF9800, 0xFF9800)"),
-         S(VOICE, 'VoiceControl(systemImage: "stop.fill", label: String(localized: "Stop"), color: Palette.orange) {'),
-         S(VOICE, "VStack(spacing: 8) {"), S(VOICE, ".appFont(size: Metrics.type(13), weight: .semibold)"), S(VOICE, ".foregroundStyle(color)")],
-        "type(62) circles filled with the button's colour, 20 apart, white glyph type(30); stop `orange` 0xFF9800; label type(13) semibold in the button's colour, 8 below")
-    row("Mute button", [C(VCP, "? CupertinoIcons.mic_fill", n=1, after="final buttons = <Widget>["), C(VCP, "color: snapshot.isMuted ? successColor : warningColor,"),
-                        C(VCP, "final successColor = Theme.of(context).colorScheme.secondary;"), reg("secondary", "FFF4F4F4"), reg("secondary", "FF1A1A1A", True),
-                        C(VMO, "symbol: snapshot.isMuted ? 'mic.slash.fill' : 'mic.fill',")],
-        "page: the action's glyph (mic.slash while live), orange 0xFF9800 while live, colorScheme.secondary when muted (0xF4F4F4 / 0x1A1A1A in the Conduit theme); island: the state's glyph (mic.slash when muted)",
-        [S(VOICE, 'systemImage: session.isMuted ? "mic.slash.fill" : "mic.fill",'), S(VOICE, "color: session.isMuted ? Palette.success : Palette.orange,"),
-         xc("Mute", "Выключить микрофон"), xc("Unmute", "Включить микрофон")],
-        "the state's glyph; `orange` while live, `success` 0x10A37F when muted; «Выключить микрофон» / «Включить микрофон»",
-        DEVIATION + "The glyph follows Conduit's current island. Muted takes `success`, the role Conduit's code calls `successColor`: Conduit's theme gives it near-white 0xF4F4F4, where the white glyph and the label vanish in light mode.")
-    row("End button", [C(VCP, "icon: CupertinoIcons.phone_down_fill,"), C(VMO, "? Theme.of(context).colorScheme.error", n=1, after="color: destructive"),
-                       C(RU, '"voiceCallEnd": "Завершить звонок",')],
-        "phone.down.fill on the error red, «Завершить звонок»",
-        [S(VOICE, 'VoiceControl(systemImage: "phone.down.fill", label: String(localized: "End"), color: Palette.danger, action: { onEnd() })'), xc("End", "Завершить")],
-        "phone.down.fill, white on `danger`, «Завершить»")
-    row("Error banner", [C(VCP, "margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),"), C(VCP, "padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),"),
-                         C(VCP, "borderRadius: BorderRadius.circular(12),", n=1, after="Widget _buildBanner(BuildContext context, String text) {"),
-                         C(ATH, "tokens.statusError60.withValues(alpha: isDark ? 0.24 : 0.12),"), C(ATH, "onErrorContainer: tokens.neutralOnSurface,")],
-        "16 margins, 12 × 10 padding, radius 12; bodyMedium 16 in onErrorContainer (textPrimary) on errorContainer (error 12% / 24% over the page)",
-        [S(VOICE, ".padding(.horizontal, 16)"), S(VOICE, ".padding(.horizontal, 12)"), S(VOICE, ".padding(.vertical, 10)"),
-         S(VOICE, ".background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.dangerContainer))"),
-         S(PAL, "static let dangerContainer = dynamic(0xE21313, 0xEF4444, lightAlpha: 0.12, darkAlpha: 0.24)"),
-         S(VOICE, ".foregroundStyle(Palette.text)", n=1, after="if let error = session.errorMessage {")],
-        "16 margins, 12 × 10 padding, radius 12; type(16) `text` on `dangerContainer` (`danger` 12% / 24%)",
-        "The error colours are today's theme; the page predates them.")
-
-
 def connections():
     section("Connections")
     header_ss = "class SettingsSectionHeader extends StatelessWidget {"
@@ -1590,7 +1481,6 @@ def build():
     message_files()
     file_viewer()
     dictation()
-    voice_mode()
     connections()
     streaming_fade()
     mac()
