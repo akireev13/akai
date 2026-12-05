@@ -84,6 +84,7 @@ struct SideBarStack<SidebarContent: View, Content: View>: UIViewControllerRepres
             content
                 .environment(\.textScale, environment.textScale)
                 .environment(\.windowWidth, environment.windowWidth)
+                .environment(\.locale, environment.locale)
                 .font(environment.font)
         )
     }
@@ -212,6 +213,9 @@ final class SideBarController: UIViewController, UIGestureRecognizerDelegate {
         isOpen = open
         dim.isUserInteractionEnabled = open
         if changed {
+            if open {
+                view.window?.endEditing(true)
+            }
             Haptics.shared.lightTap()
             if notify {
                 onSettle(open)
@@ -254,6 +258,9 @@ final class SideBarController: UIViewController, UIGestureRecognizerDelegate {
             dragStart = position
             dragOrigin = translation
             sidebarHost.view.isHidden = false
+            if !isOpen {
+                view.window?.endEditing(true)
+            }
             cancelScrolling(at: pan.location(in: view))
         case .changed:
             position = min(max(dragStart + translation - dragOrigin, 0), width)
