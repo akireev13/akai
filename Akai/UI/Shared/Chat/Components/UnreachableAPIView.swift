@@ -46,13 +46,13 @@ struct ClaudeBannerView: View {
                 Text(title)
                     .appFont(size: 14, weight: .medium)
                     .foregroundStyle(Color(.label))
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(2)
 
                 if !content.text.isEmpty {
                     Text(content.text)
                         .appFont(size: 13)
                         .foregroundStyle(Color(.systemGray))
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(4)
                 }
             }
 

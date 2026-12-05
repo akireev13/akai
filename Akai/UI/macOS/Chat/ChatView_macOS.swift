@@ -51,13 +51,16 @@ struct ChatView: View {
                 ConversationStatusView(state: conversationStore.conversationState)
                     .padding(.horizontal)
                     .frame(maxWidth: 800)
+                    .layoutPriority(1)
 
                 if !appStore.isReachable {
                     UnreachableAPIView()
                         .frame(maxWidth: 800)
+                        .layoutPriority(1)
                 } else if let banner = accountStore.banner {
                     ClaudeBannerView(banner: banner)
                         .frame(maxWidth: 800)
+                        .layoutPriority(1)
                 }
 
                 InputFieldsView(
@@ -67,7 +70,9 @@ struct ChatView: View {
                 )
                 .padding()
                 .frame(maxWidth: 800)
+                .layoutPriority(1)
             }
+            .frame(minWidth: 400, maxWidth: .infinity, minHeight: 400, maxHeight: .infinity)
             .toolbar {
                 ToolbarItem(placement: .navigation) {
                     Text(conversationStore.selectedConversation?.name ?? "Akai")

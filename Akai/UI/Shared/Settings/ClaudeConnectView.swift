@@ -364,7 +364,7 @@ struct ClaudeConnectView: View {
         guard proxy.usesTLS else {
             return (ClaudeLoginProxy(host: host, port: proxy.port, username: proxy.username, password: proxy.password), nil)
         }
-        guard let relay = ClaudeLoginRelay(host: host, port: proxy.port, pin: proxy.certSHA256) else {
+        guard let relay = ClaudeLoginRelay(host: host, port: proxy.port, pin: proxy.trusted ? nil : proxy.certSHA256) else {
             throw ProxyFailure()
         }
         let port = try await relay.start()

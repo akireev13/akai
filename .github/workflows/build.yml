@@ -8,12 +8,16 @@ on:
       - docs/**
       - .github/scripts/**
       - .github/workflows/testflight.yml
+      - .github/workflows/testflight-status.yml
+      - .github/workflows/screens.yml
   pull_request:
     paths-ignore:
       - '**.md'
       - docs/**
       - .github/scripts/**
       - .github/workflows/testflight.yml
+      - .github/workflows/testflight-status.yml
+      - .github/workflows/screens.yml
 
 concurrency:
   group: build-${{ github.ref }}

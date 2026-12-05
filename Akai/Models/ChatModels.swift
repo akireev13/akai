@@ -8,8 +8,7 @@ extension HubSession {
         if !trimmed.isEmpty {
             return trimmed
         }
-        let snippet = preview.trimmingCharacters(in: .whitespacesAndNewlines)
-        return snippet.isEmpty ? String(localized: "New chat") : String(snippet.prefix(60))
+        return String(localized: "New chat")
     }
 }
 

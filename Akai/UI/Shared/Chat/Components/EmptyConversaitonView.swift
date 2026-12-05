@@ -24,43 +24,18 @@ struct EmptyConversaitonView: View, KeyboardReadable {
     @State private var visibleItems = Set<Int>()
     
     var body: some View {
-        VStack {
-            Spacer()
-            
-            VStack(spacing: 25) {
-                VStack(alignment: .center) {
-                    Text("Akai")
-                        .appFont(size: 46, weight: .thin)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [Color(hex: "4285f4"), Color(hex: "9b72cb"), Color(hex: "d96570"), Color(hex: "#d96570")],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                }
-                
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 15) {
-                    ForEach(0..<prompts.prefix(4).count, id: \.self) { index in
-                        promptButton(for: prompts[index], index: index)
-                    }
-                }
-                .onAppear {
-                    for index in 0..<4 {
-                        DispatchQueue.main.async {
-                            visibleItems.insert(index)
-                        }
-                    }
-                }
-                .frame(maxWidth: 700)
-                .padding()
-                .transition(AnyTransition(.opacity).combined(with: .slide))
-#if os(iOS)
-                .showIf(!isKeyboardVisible)
-#endif
+        ViewThatFits(in: .vertical) {
+            VStack {
+                Spacer(minLength: 0)
+                content
+                Spacer(minLength: 0)
             }
-            Spacer()
+
+            ScrollView {
+                content
+                    .padding(.vertical)
+                    .frame(maxWidth: .infinity)
+            }
         }
         .onAppear {
             DispatchQueue.main.async {
@@ -80,6 +55,42 @@ struct EmptyConversaitonView: View, KeyboardReadable {
         }
 #endif
 
+    }
+
+    private var content: some View {
+        VStack(spacing: 25) {
+            VStack(alignment: .center) {
+                Text("Akai")
+                    .appFont(size: 46, weight: .thin)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Color(hex: "4285f4"), Color(hex: "9b72cb"), Color(hex: "d96570"), Color(hex: "#d96570")],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+            }
+            
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 15) {
+                ForEach(0..<prompts.prefix(4).count, id: \.self) { index in
+                    promptButton(for: prompts[index], index: index)
+                }
+            }
+            .onAppear {
+                for index in 0..<4 {
+                    DispatchQueue.main.async {
+                        visibleItems.insert(index)
+                    }
+                }
+            }
+            .frame(maxWidth: 700)
+            .padding()
+            .transition(AnyTransition(.opacity).combined(with: .slide))
+#if os(iOS)
+            .showIf(!isKeyboardVisible)
+#endif
+        }
     }
 
     private func promptButton(for prompt: SamplePrompts, index: Int) -> some View {

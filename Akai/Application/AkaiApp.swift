@@ -15,6 +15,9 @@ struct AkaiApp: App {
     init() {
         UserDefaults.standard.register(defaults: ["vibrations": true])
         WatchLink.shared.activate()
+#if DEBUG
+        DemoMode.apply()
+#endif
     }
 
     var body: some Scene {
@@ -22,12 +25,14 @@ struct AkaiApp: App {
             ApplicationEntry()
                 .appTextScale()
 #if os(macOS)
+                .frame(minWidth: 640, maxWidth: .infinity, minHeight: 440, maxHeight: .infinity)
                 .onAppear {
                     NSWindow.allowsAutomaticWindowTabbing = false
                 }
 #endif
         }
 #if os(macOS)
+        .defaultSize(width: 1100, height: 760)
         .commands {
             Menus()
         }

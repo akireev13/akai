@@ -435,6 +435,7 @@ struct HubLoginProxy: Decodable, Hashable {
     let password: String?
     let certSHA256: String?
     let usesTLS: Bool
+    let trusted: Bool
     let expiresAt: Date?
 
     init(from decoder: Decoder) throws {
@@ -448,6 +449,7 @@ struct HubLoginProxy: Decodable, Hashable {
         password = c.string("password")
         certSHA256 = c.string("cert_sha256")?.lowercased()
         usesTLS = (c.string("type") ?? "https-connect") != "http-connect"
+        trusted = c.bool("trusted") ?? false
         expiresAt = hubDate(c.double("expires_at"))
     }
 }
