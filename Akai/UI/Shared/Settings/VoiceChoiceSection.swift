@@ -9,6 +9,10 @@ struct VoiceChoiceSection: View {
         SpeechVoices.shared
     }
 
+    private var sample: SpeechSample {
+        SpeechSample.shared
+    }
+
     private var serverSpeech: Bool {
         store.available ?? (SpeechCapabilities.shared.flag("hub_speech") == true)
     }
@@ -16,15 +20,29 @@ struct VoiceChoiceSection: View {
     var body: some View {
         Section {
             if serverSpeech {
-                Picker(selection: voiceBinding) {
-                    ForEach(SpeechVoice.allCases) { voice in
-                        Self.title(voice).tag(voice)
+                LabeledContent {
+                    HStack(spacing: 6) {
+                        Picker(selection: voiceBinding) {
+                            ForEach(SpeechVoice.allCases) { voice in
+                                Self.title(voice).tag(voice)
+                            }
+                        } label: {
+                            Text("Voice")
+                        }
+                        .labelsHidden()
+                        .tint(Color.secondary)
+                        .fixedSize()
+
+                        sampleButton
                     }
                 } label: {
                     Label("Voice", systemImage: "waveform")
                         .foregroundStyle(Color(.label))
                 }
                 .background(SettingsDemo.anchor)
+                .onDisappear {
+                    sample.stop()
+                }
             } else {
                 deviceVoice
             }
@@ -72,10 +90,32 @@ struct VoiceChoiceSection: View {
         }
     }
 
+    private var sampleButton: some View {
+        let playing = sample.playing != nil
+        return Button {
+            sample.toggle(store.voice, client: AccountStore.shared.client)
+        } label: {
+            Image(systemName: playing ? "stop.circle.fill" : "play.circle.fill")
+                .appFont(size: 24)
+                .foregroundStyle(Color.accentColor)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(minWidth: 32, minHeight: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(playing ? Text("Stop sample") : Text("Play sample"))
+        .help(playing ? Text("Stop sample") : Text("Play sample"))
+    }
+
     private var voiceBinding: Binding<SpeechVoice> {
         Binding(
             get: { store.voice },
-            set: { store.select($0, client: AccountStore.shared.client) }
+            set: { choice in
+                store.select(choice, client: AccountStore.shared.client)
+                if sample.playing != nil {
+                    sample.play(choice, client: AccountStore.shared.client)
+                }
+            }
         )
     }
 

@@ -177,6 +177,11 @@ enum SpeechVoiceReport {
             lines.append("\(voice.rawValue) read aloud: \(describe(client.speechSayRequest(text: "Привет", voice: voice, format: "pcm")))")
         }
         lines.append("default: \(SpeechVoice.standard.rawValue), current: \(SpeechVoices.shared.voice.rawValue)")
+        lines.append("ui language setting: \(UserDefaults.standard.string(forKey: "appLanguage") ?? "unset"), forced: \(UserDefaults.standard.string(forKey: "AkaiLanguage") ?? "none")")
+        lines.append("sample phrase: \(SpeechSample.phrase)")
+        for voice in SpeechVoice.allCases {
+            lines.append("\(voice.rawValue) sample: \(describe(SpeechSample.request(voice, client: client)))")
+        }
         let cases: [(String?, SpeechVoice, Bool)] = [
             (nil, .kore, false), ("Aoede", .kore, false), ("Kore", .kore, false),
             ("Charon", .kore, false), ("Kore", .charon, true), ("Charon", .kore, true),

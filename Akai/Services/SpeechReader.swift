@@ -3,6 +3,8 @@ import AVFoundation
 
 @MainActor
 final class ServerSpeechReader {
+    static let audioFormat = "pcm"
+
     private let format = AVAudioFormat(standardFormatWithSampleRate: 24000, channels: 1)!
     private var engine: AVAudioEngine?
     private var player: AVAudioPlayerNode?
@@ -23,7 +25,7 @@ final class ServerSpeechReader {
         stop()
         let current = generation
         self.completion = completion
-        let stream = client.speechSay(text: text, voice: voice, format: "pcm")
+        let stream = client.speechSay(text: text, voice: voice, format: Self.audioFormat)
         task = Task { [weak self] in
             do {
                 for try await data in stream {

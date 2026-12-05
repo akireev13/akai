@@ -57,6 +57,12 @@ print(fallback)
   shot iphone-markdown light markdown on
   shot iphone-markdown-top light markdown-top on
   cp "$(xcrun simctl get_app_container "$device" dev.kireyeu.akai data)/Documents/speech-voice-report.txt" "$out/ios-speech-voice-report.txt" || echo "::warning::No iOS speech voice report"
+  for language in english russian; do
+    xcrun simctl terminate "$device" dev.kireyeu.akai >/dev/null 2>&1 || true
+    xcrun simctl launch "$device" dev.kireyeu.akai -AkaiDemo settings -AkaiClaude on -AppleLanguages "(ru)" -AppleLocale ru_RU -AkaiLanguage "$language"
+    sleep 8
+    cp "$(xcrun simctl get_app_container "$device" dev.kireyeu.akai data)/Documents/speech-voice-report.txt" "$out/ios-speech-voice-report-$language.txt" || echo "::warning::No iOS speech voice report for $language"
+  done
   xcrun simctl shutdown "$device" || true
 fi
 
@@ -109,5 +115,13 @@ macshot mac-settings-voice-dark settings fit Dark on
 macshot mac-markdown markdown fit Light on
 macshot mac-markdown-top markdown-top fit Light on
 cp "$containers/speech-voice-report.txt" "$out/mac-speech-voice-report.txt" 2>/dev/null || cp "$HOME/Documents/speech-voice-report.txt" "$out/mac-speech-voice-report.txt" 2>/dev/null || echo "::warning::No Mac speech voice report"
+for language in english russian; do
+  "$app/Contents/MacOS/Akai" -AkaiDemo settings -AkaiClaude on -AppleLanguages "(ru)" -AppleLocale ru_RU -AkaiLanguage "$language" &
+  pid=$!
+  sleep 10
+  cp "$containers/speech-voice-report.txt" "$out/mac-speech-voice-report-$language.txt" 2>/dev/null || cp "$HOME/Documents/speech-voice-report.txt" "$out/mac-speech-voice-report-$language.txt" 2>/dev/null || echo "::warning::No Mac speech voice report for $language"
+  kill "$pid" 2>/dev/null || true
+  sleep 1
+done
 
 ls -la "$out"
