@@ -8,7 +8,7 @@ import UIKit
 enum SettingsDemo {
     static var opensSettings: Bool {
 #if DEBUG
-        if DemoMode.screen == "connections" || DemoMode.screen == "mac-access" {
+        if DemoMode.screen == "connections" || DemoMode.screen == "mac-access" || DemoMode.screen == "mac-access-bottom" {
             return true
         }
         guard DemoMode.screen == "settings" else { return false }
@@ -29,7 +29,7 @@ enum SettingsDemo {
 
     static var opensMacAccess: Bool {
 #if DEBUG && os(macOS)
-        DemoMode.screen == "mac-access"
+        DemoMode.screen == "mac-access" || DemoMode.screen == "mac-access-bottom"
 #else
         false
 #endif

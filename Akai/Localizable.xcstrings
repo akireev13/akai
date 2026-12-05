@@ -843,12 +843,12 @@
         }
       }
     },
-    "Claude on your AK.AI server can work with the folders below and run commands while AK.AI is open on this Mac. Only your own Claude reaches it. Changes ask you in the chat first; you can change that in Connections.": {
+    "Claude on your AK.AI server can work with the folders below and run commands while AK.AI is open on this Mac. Only your own Claude reaches it. Commands and deletions ask you in the chat first; you can change that in Connections.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Claude на вашем сервере AK.AI может работать с папками ниже и выполнять команды, пока AK.AI открыт на этом Mac. Доступ есть только у вашего Claude. Изменения сначала спрашивают вас в чате; это настраивается в «Подключениях»."
+            "value": "Claude на вашем сервере AK.AI может работать с папками ниже и выполнять команды, пока AK.AI открыт на этом Mac. Доступ есть только у вашего Claude. Команды и удаление сначала спрашивают вас в чате; это настраивается в «Подключениях»."
           }
         }
       }

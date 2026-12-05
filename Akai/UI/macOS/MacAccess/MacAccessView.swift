@@ -1,5 +1,7 @@
 #if os(macOS)
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct MacAccessView: View {
     var standalone = false
@@ -8,23 +10,35 @@ struct MacAccessView: View {
     @State private var access = MacAccess.shared
     @State private var pendingRemoval: MacFolder?
 
+    private static let bottom = "general"
+
     var body: some View {
         VStack(spacing: 0) {
             if !standalone {
                 header
             }
 
-            Form {
-                accessSection
+            ScrollViewReader { proxy in
+                Form {
+                    accessSection
 
-                if access.enabled {
-                    foldersSection
-                    commandsSection
-                    activitySection
-                    generalSection
+                    if access.enabled {
+                        foldersSection
+                        commandsSection
+                        activitySection
+                        generalSection
+                            .id(Self.bottom)
+                    }
                 }
+                .formStyle(.grouped)
+#if DEBUG
+                .task {
+                    guard DemoMode.screen == "mac-access-bottom" else { return }
+                    try? await Task.sleep(for: .seconds(1))
+                    proxy.scrollTo(Self.bottom, anchor: .bottom)
+                }
+#endif
             }
-            .formStyle(.grouped)
         }
         .navigationTitle("Access to this Mac")
         .navigationBarBackButtonHidden(true)
@@ -105,7 +119,7 @@ struct MacAccessView: View {
                 }
             }
         } footer: {
-            Text("Claude on your AK.AI server can work with the folders below and run commands while AK.AI is open on this Mac. Only your own Claude reaches it. Changes ask you in the chat first; you can change that in Connections.")
+            Text("Claude on your AK.AI server can work with the folders below and run commands while AK.AI is open on this Mac. Only your own Claude reaches it. Commands and deletions ask you in the chat first; you can change that in Connections.")
                 .appFont(.footnote)
         }
     }
@@ -277,6 +291,27 @@ struct MacAccessGlyph: View {
     }
 }
 
+struct MacFolderIcon: View {
+    var path: String
+
+    var body: some View {
+        Image(nsImage: Self.icon(path))
+            .resizable()
+            .interpolation(.high)
+            .frame(width: 26, height: 26)
+            .frame(width: 24)
+            .accessibilityHidden(true)
+    }
+
+    static func icon(_ path: String) -> NSImage {
+        var isDirectory: ObjCBool = false
+        if FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue {
+            return NSWorkspace.shared.icon(forFile: path)
+        }
+        return NSWorkspace.shared.icon(for: .folder)
+    }
+}
+
 struct MacAccessStatusRow: View {
     var state: MacLinkState
     var refusal: String?
@@ -385,8 +420,12 @@ struct MacFolderRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            MacAccessGlyph(systemImage: missing ? "exclamationmark.triangle.fill" : "folder.fill", tint: missing ? Palette.warning : Color.accentColor)
-                .padding(.top, 1)
+            if missing {
+                MacAccessGlyph(systemImage: "exclamationmark.triangle.fill", tint: Palette.warning)
+                    .padding(.top, 1)
+            } else {
+                MacFolderIcon(path: folder.path)
+            }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: name)
