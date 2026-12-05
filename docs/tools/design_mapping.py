@@ -167,9 +167,12 @@ def xc(key, value):
     return S(XC, f'"value": "{value}"', n=1, after=f'"{key}": {{')
 
 
-def palette_pair(element, light, dark, conduit_light, conduit_dark, swift, swift_light, swift_dark, note="", extra=()):
+def palette_pair(element, light, dark, conduit_light, conduit_dark, swift, swift_light, swift_dark, note="", extra=(), dark_note=None):
     row(f"{element} · light", [light, *extra], conduit_light, S(PAL, swift), swift_light, note)
-    row(f"{element} · dark", [dark, *extra], conduit_dark, S(PAL, swift), swift_dark, note)
+    row(f"{element} · dark", [dark, *extra], conduit_dark, S(PAL, swift), swift_dark, note if dark_note is None else dark_note)
+
+
+GREY_CHAT = "Raised with the grey dark chat surface (see `background`): halfway between "
 
 
 def mac_rule():
@@ -193,8 +196,10 @@ def palette():
     section("Palette")
     palette_pair("`background` ← `surfaceBackground`",
                  reg("background", "FFFFFFFF"), reg("background", "FF000000", True), "0xFFFFFFFF", "0xFF000000",
-                 "static let background = dynamic(0xFFFFFF, 0x000000)", "0xFFFFFF", "0x000000",
-                 extra=(C(EXT, "Color get surfaceBackground => surfaces.background;"),))
+                 "static let background = dynamic(0xFFFFFF, 0x111111)", "0xFFFFFF", "0x111111",
+                 extra=(C(EXT, "Color get surfaceBackground => surfaces.background;"),),
+                 dark_note=DEVIATION + "Andrei: dark grey like Claude's and ChatGPT's chat areas (ChatGPT `--color-surface` #212121, "
+                 "Claude `--bg-100` hsl(60 6.5% 12.2%) ≈ #21211D), set halfway to black; sources in docs/claude-reference.md.")
     palette_pair("`container` ← `surfaceContainer`",
                  reg("card", "FFF4F4F4"), reg("card", "FF141414", True),
                  "lerp(background, card 0xFFF4F4F4, 0.5) = 0xFFFAFAFA", "lerp(background, card 0xFF141414, 0.5) = 0xFF0A0A0A",
@@ -202,30 +207,35 @@ def palette():
                  extra=(C(EXT, "container: Color.lerp(variant.background, variant.card, 0.5)!,"),))
     palette_pair("`containerHighest` ← `surfaceContainerHighest`",
                  reg("card", "FFF4F4F4"), reg("card", "FF141414", True), "card 0xFFF4F4F4", "card 0xFF141414",
-                 "static let containerHighest = dynamic(0xF4F4F4, 0x141414)", "0xF4F4F4", "0x141414",
-                 extra=(C(EXT, "containerHighest: variant.card,"),))
+                 "static let containerHighest = dynamic(0xF4F4F4, 0x222222)", "0xF4F4F4", "0x222222",
+                 extra=(C(EXT, "containerHighest: variant.card,"),),
+                 dark_note=DEVIATION + GREY_CHAT + "0x141414 and ChatGPT's `--color-surface-secondary` #303030.")
     palette_pair("`sidebar` ← `surfaceBackground`",
                  reg("background", "FFFFFFFF"), reg("background", "FF000000", True), "0xFFFFFFFF", "0xFF000000",
-                 "static let sidebar = background", "= `background`", "= `background`",
-                 "Conduit's sidebar draws `surfaceBackground`, not the palette's `sidebarBackground` (0xFFF4F4F4 light).",
+                 "static let sidebar = dynamic(0xFFFFFF, 0x000000)", "0xFFFFFF", "0x000000",
+                 "Conduit's sidebar draws `surfaceBackground`, not the palette's `sidebarBackground` (0xFFF4F4F4 light). "
+                 "AK.AI's sidebar keeps these values while its dark chat surface is grey.",
                  extra=(C(SP, "final surface = theme.surfaceBackground;"),))
     palette_pair("`userBubble` ← `chatBubbleUser`",
                  gen("neutralTone20", "FFF4F4F4"), gen("neutralTone40", "FF1A1A1A", True),
                  "neutralTone20 0xFFF4F4F4", "neutralTone40 0xFF1A1A1A",
-                 "static let userBubble = dynamic(0xF4F4F4, 0x1A1A1A)", "0xF4F4F4", "0x1A1A1A",
-                 extra=(C(EXT, "isDark ? tokens.neutralTone40 : tokens.neutralTone20;", n=1, after="Color get chatBubbleUser =>"),))
+                 "static let userBubble = dynamic(0xF4F4F4, 0x252525)", "0xF4F4F4", "0x252525",
+                 extra=(C(EXT, "isDark ? tokens.neutralTone40 : tokens.neutralTone20;", n=1, after="Color get chatBubbleUser =>"),),
+                 dark_note=DEVIATION + GREY_CHAT + "0x1A1A1A and ChatGPT's `--color-surface-secondary` #303030.")
     palette_pair("`control` ← palette `accent`",
                  reg("accent", "FFECECEC"), reg("accent", "FF232323", True), "0xFFECECEC", "0xFF232323",
                  "static let control = dynamic(0xECECEC, 0x232323)", "0xECECEC", "0x232323")
     palette_pair("`border` ← `border` / `cardBorder`",
                  reg("border", "FFE5E5E5"), reg("border", "FF1E1E1E", True), "0xFFE5E5E5", "0xFF1E1E1E",
-                 "static let border = dynamic(0xE5E5E5, 0x1E1E1E)", "0xE5E5E5", "0x1E1E1E",
-                 extra=(C(EXT, "Color get cardBorder => surfaces.border;"),))
+                 "static let border = dynamic(0xE5E5E5, 0x303030)", "0xE5E5E5", "0x303030",
+                 extra=(C(EXT, "Color get cardBorder => surfaces.border;"),),
+                 dark_note=DEVIATION + GREY_CHAT + "0x1E1E1E and ChatGPT's `--color-border` (#FFFFFF26, #424242 over #212121).")
     palette_pair("`divider` ← `dividerColor`",
                  gen("neutralTone20", "FFF4F4F4"), gen("neutralTone40", "FF1A1A1A", True),
                  "neutralTone20 0xFFF4F4F4", "neutralTone40 0xFF1A1A1A",
-                 "static let divider = dynamic(0xF4F4F4, 0x1A1A1A)", "0xF4F4F4", "0x1A1A1A",
-                 extra=(C(EXT, "isDark ? tokens.neutralTone40 : tokens.neutralTone20;", n=1, after="Color get dividerColor =>"),))
+                 "static let divider = dynamic(0xF4F4F4, 0x252525)", "0xF4F4F4", "0x252525",
+                 extra=(C(EXT, "isDark ? tokens.neutralTone40 : tokens.neutralTone20;", n=1, after="Color get dividerColor =>"),),
+                 dark_note=DEVIATION + GREY_CHAT + "0x1A1A1A and ChatGPT's `--color-surface-secondary` #303030.")
     palette_pair("`text` ← `textPrimary`",
                  gen("neutralOnSurface", "FF000000"), gen("neutralOnSurface", "FFECECEC", True),
                  "neutralOnSurface 0xFF000000", "neutralOnSurface 0xFFECECEC",
@@ -932,9 +942,14 @@ def mac():
     row("Sidebar width", [C(SL, "const double minimumSidebarTabletWidth = 320.0;"), C(SL, "const double defaultSidebarTabletWidth = 320.0;"), C(SL, "const double maximumSidebarTabletWidth = 480.0;")],
         "320 … 480, default 320", S(MAC, ".navigationSplitViewColumnWidth(min: 320, ideal: 320, max: 480)"), "320 … 480, ideal 320")
     row("Toolbar", C(TB, "Widget buildConduitAdaptiveToolbarPillSurface({"), "glass model pill and the action cluster in the bar",
-        [S(MAC, "ToolbarItem(placement: .primaryAction) {"), S(OMV, 'Label("More", systemImage: "ellipsis")'), S(OMV, ".menuIndicator(.hidden)")],
-        "only «···» (Copy Chat, Copy Chat as JSON), a system toolbar item sized by macOS, while a chat is open",
-        DEVIATION + "Andrei: no model pill, title or new-chat button in the Mac toolbar; new chat is in the sidebar, the model picker in the composer.")
+        [S(MAC, "ToolbarItem(placement: .primaryAction) {"), S(OMV, 'Label("More", systemImage: "ellipsis")'), S(OMV, ".menuIndicator(.hidden)"),
+         S(MAC, ".toolbar(removing: .sidebarToggle)"), S(MAC, 'Label("Chats", systemImage: "sidebar.left")'),
+         S(MAC, ".controlSize(.large)", n=1), S(MAC, ".controlSize(.large)", n=2)],
+        "the sidebar button (in the sidebar column, after the window controls) and «···», the chat menu, while a chat is open: "
+        "system toolbar items at the large control size, glass circles about 33 × 35",
+        DEVIATION + "Andrei: no model pill, title or new-chat button in the Mac toolbar; new chat is in the sidebar, the model picker in the composer. "
+        "The large size keeps both buttons round, like Finder's single toolbar buttons; at the regular size macOS 26 draws a SwiftUI toolbar item "
+        "as a pill only as wide as its glyph. The sidebar button replaces the split view's own toggle and sits where Claude's does.")
     row("New chat shortcut", None, "—", S(MAC, '.keyboardShortcut(KeyEquivalent("n"), modifiers: .command)'), "⌘N, without a toolbar button")
     row("Chat title", [C(TB, "const double _kConduitTitledPillTitleSize = 15;"), C(TB, "fontWeight: FontWeight.w600,", n=1, after="TextStyle _titledPillTitleStyle(TextStyle base, double size) => base.copyWith(")],
         "15 w600, inside the pill, only when scrolled", None, "—", DEVIATION + "Andrei: no chat title in the Mac toolbar.")

@@ -27,7 +27,7 @@ What Claude's own apps show, measured from public screenshots on 2026-12-05, and
 
 ## Desktop (Mac and Windows share the UI)
 
-**Top bar.** Only the window controls, the sidebar toggle, search and back/forward. No chat title over the chat column, no model picker, no new-chat button: new chat is in the sidebar.
+**Top bar.** Only the window controls, the sidebar toggle, search and back/forward. No chat title over the chat column, no model picker, no new-chat button: new chat is in the sidebar. The sidebar toggle is the first button after the window controls; the buttons are plain glyphs with no fill at rest.
 
 **Composer.** Rounded rectangle, radius about 20, a light border and shadow. The placeholder (“How can I help you today?”, “Reply…”) on top, about 21 from the left; the controls row under it:
 
@@ -39,7 +39,7 @@ The model menu lists the models with a checkmark on the current one.
 
 ## What AK.AI uses
 
-- **Mac toolbar:** no title, no model picker, no new-chat button (new chat is in the sidebar, ⌘N still works). Only «···» (Copy Chat, Copy Chat as JSON) as a system toolbar item, `Label("More", systemImage: "ellipsis")` with the menu indicator hidden, so macOS sizes and pads it; shown while a chat is open.
+- **Mac toolbar:** no title, no model picker, no new-chat button (new chat is in the sidebar, ⌘N still works). Two system toolbar items, both at `.controlSize(.large)`: the sidebar button (`sidebar.left`), the app's own item in the sidebar column right after the window controls, as in Claude's app, in place of the split view's toggle; and «···», the chat menu, while a chat is open. At the regular size macOS 26 draws a SwiftUI toolbar item as a glass pill only as wide as its glyph, about 26–30 × 35, the narrow tall pill seen in TestFlight 15.1; at the large size it is a circle of about 33 × 35, like Finder's single toolbar buttons (36). The size used to follow the app's text scale (regular at 1.0, large at 1.15, extra large from 1.3); now it is always large. With the sidebar open the sidebar button is a plain glyph, as the split view's toggle was; with it closed it is a glass circle.
 - **iPhone header:** no title and no model picker; sidebar button in a 44 glass circle on the left; new chat and «···» in one glass capsule on the right with 4 inside each end (44 + 44 + 8 = 96 wide, near Claude's 104).
 - **Composer, both platforms:** text on top (16 from the shell edge, 14 from the top), controls row under it at every length: «+» on the left; on the right the model name as compact secondary text with a chevron (type(15), chevron type(11), 4 apart, 10 side insets, a 30-tall capsule fill on hover on the Mac), the mic, the send / voice disc. The row has 8 side and 4 bottom insets; the shell keeps `ComposerShape` (radius 24 at this height, like the iPhone app). The mic stays while typing, as in Claude's composer, so the model name does not jump.
 - **Not taken:** the model name sits on the right on both platforms (Andrei's choice; Claude's iPhone app puts it on the left beside «+»); AK.AI keeps its own glyphs, monochrome palette and 44 touch targets, with no filled circles behind «+» and the mic.
@@ -81,3 +81,23 @@ The desktop shot (sans reply face, 1 em ≈ 34 px at 3840 wide) agrees: lines 53
 User bubbles and the reasoning text share the theme and follow the same rules. Not taken: Claude's heading sizes (`#` at 1.375 em or less) and its list and quote indents; AK.AI keeps headings at 24 / 22 / 20 and its own indents. MarkdownUI uses the larger of two neighbouring margins, which gives Claude's top-only margins for these values; in a loose list (blank lines between items) it keeps the paragraph gap between items, where Claude uses the item gap.
 
 Wide tables: Claude puts a table in a `.prose-scroll` box that scrolls sideways, so a table never widens the chat. AK.AI does the same on iPhone and Mac: no cell is narrower than its longest word (at most 16 em), a table whose narrowest layout fits the column is laid out as before, and a wider one scrolls sideways inside the column.
+
+## Dark theme
+
+Claude's and ChatGPT's chat areas are dark grey, not black. Values from their public stylesheets, read on 2026-12-05:
+
+| App | Token | Light | Dark | Source |
+|---|---|---|---|---|
+| ChatGPT | `--color-surface`, the chat background | #FFFFFF | #212121 | chatgpt.com, `/cdn/assets/startup-v2/optimized/assets/18dd346d322a.css` |
+| ChatGPT | `--color-surface-secondary`, raised surfaces | #E8E8E8 | #303030 | the same file |
+| ChatGPT | `--color-border` | #0000001A | #FFFFFF26 (#424242 over #212121) | the same file |
+| Claude | `--bg-100` → `--_gray-800`, the chat background | | hsl(60 6.5% 12.2%) ≈ #21211D | https://assets-proxy.anthropic.com/claude-ai/v1/_next/static/css/5f9618b8fe0ac1d6.css |
+
+**What AK.AI uses (dark only, light is unchanged).** ChatGPT's #212121 was tried first; Andrei wanted it darker, so the chat surface sits halfway between black and it, and the surfaces on it sit halfway between their old values on black and ChatGPT's:
+
+- `background` #111111: the chat on the Mac and iPhone (also behind the iPhone drawer), the voice screen and the file viewer;
+- `containerHighest` #222222: cards, attachments and the composer before iOS / macOS 26;
+- `userBubble` and `divider` #252525, `border` #303030; `control` stays #232323;
+- `sidebar` stays #000000.
+
+The fades over the chat, code blocks, tables and inline code are translucent ink or read `background`, so they follow it.
