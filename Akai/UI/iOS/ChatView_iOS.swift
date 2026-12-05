@@ -30,6 +30,7 @@ struct ChatView: View {
     @State private var showFileImporter = false
     @State private var fileDropActive = false
     @State private var bottomInset: CGFloat = 0
+    @State private var headerShowsTitle = false
 
     private var conversationState: ConversationState {
         conversationStore.conversationState
@@ -59,7 +60,7 @@ struct ChatView: View {
             .chromeSurface(Circle())
             .accessibilityLabel(Text("Chats"))
 
-            ModelPill(accountStore: accountStore)
+            ModelPill(accountStore: accountStore, title: headerShowsTitle ? conversationStore.selectedConversation?.name : nil)
 
             Spacer(minLength: 8)
 
@@ -159,7 +160,8 @@ struct ChatView: View {
                     conversationState: conversationState,
                     editMessage: $editMessage,
                     onAnswer: conversationStore.answer,
-                    onRegenerate: conversationStore.regenerate
+                    onRegenerate: conversationStore.regenerate,
+                    onHeaderTitle: { headerShowsTitle = $0 }
                 )
                 if conversationStore.isLoadingMessages && conversationStore.messages.isEmpty {
                     ProgressView()
@@ -253,6 +255,9 @@ struct ChatView: View {
             }
         }
         .fileViewerHost(resetOn: conversationStore.selectedConversation?.id)
+        .onChange(of: conversationStore.selectedConversation?.id) {
+            headerShowsTitle = false
+        }
     }
 }
 #endif

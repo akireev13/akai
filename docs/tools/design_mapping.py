@@ -59,6 +59,7 @@ GLASS = "lib/shared/utils/adaptive_glass.dart"
 CP = "lib/features/chat/views/chat_page.dart"
 FADE = "lib/shared/widgets/chrome_gradient_fade.dart"
 HAP = "Akai/Services/HapticsService.swift"
+STORE = "Akai/Stores/ConversationStore.swift"
 TB = "lib/shared/widgets/adaptive_toolbar_components.dart"
 CC = "lib/shared/widgets/conduit_components.dart"
 SFS = "lib/shared/widgets/platform_ui/src/sf_symbols.dart"
@@ -454,7 +455,7 @@ def model_pill():
                   C(TB, "fontWeight: FontWeight.w400,", n=1, after="const TextStyle _kConduitNativeModelTitleStyle = TextStyle(")],
         "17 w400 textPrimary", [S(MSV, ".appFont(size: Metrics.type(17))"), S(MSV, ".foregroundStyle(Palette.text)", n=1)], "type(17) regular `text`")
     row("Chevron size", C(TB, "const double kConduitModelSelectorChevronExtent = 13;"), "chevron_down 13",
-        [S(MSV, 'Image(systemName: "chevron.down")'), S(MSV, ".appFont(size: Metrics.type(13), weight: .semibold)")], "chevron.down type(13) semibold")
+        [S(MSV, 'Image(systemName: "chevron.down")', n=2), S(MSV, ".appFont(size: Metrics.type(13), weight: .semibold)")], "chevron.down type(13) semibold")
     row("Chevron colour", [C(TB, "color: style.color ?? theme.textPrimary,"), C(TB, "color: context.conduitTheme.iconSecondary,", n=1, after=untitled)],
         "titled: label colour textPrimary (untitled: iconSecondary)", S(MSV, ".foregroundStyle(Palette.text)", n=2), "`text`, the label colour")
     row("Label–chevron gap", [C(TB, "double chevronGapAt(double size) => size < 12 ? 3.0 : 6.0;"), C(TB, "const SizedBox(width: Spacing.xs),", n=1, after=untitled)],
@@ -462,8 +463,16 @@ def model_pill():
     row("Glass capsule", C(TB, "final borderRadius = BorderRadius.circular(height / 2);", n=1, after="Widget buildConduitAdaptiveToolbarPillSurface({"),
         "glass, radius height / 2", S(MSV, "content.chromeSurface(Capsule())"), "`chromeSurface(Capsule())`")
     row("Chat title in the pill (iOS)", [C(TB, "const double _kConduitTitledPillTitleSize = 15;"), C(TB, "const double _kConduitTitledPillSubtitleSize = 12;")],
-        "scrolled: title 15 w600 over the model at 12", S(MSV, "Text(accountStore.levelTitle)"), "level only",
-        FINDING + "The iOS pill never shows the chat title.")
+        "scrolled: title 15 w600 (−0.23 tracking, down to 13) over the model at 12 in textSecondary with a 9 chevron 3 apart; spring stiffness 600, critically damped",
+        [S(MSV, ".appFont(size: Metrics.type(15), weight: .semibold)"), S(MSV, ".tracking(-0.23)"), S(MSV, ".minimumScaleFactor(13.0 / 15.0)"), S(MSV, ".appFont(size: Metrics.type(12))"),
+         S(MSV, ".appFont(size: Metrics.type(9), weight: .semibold)"), S(MSV, "HStack(spacing: 3) {"), S(MSV, ".animation(.interpolatingSpring(stiffness: 600, damping: 49), value: title)"),
+         S(IOS, "ModelPill(accountStore: accountStore, title: headerShowsTitle ? conversationStore.selectedConversation?.name : nil)")],
+        "the same sizes and spring (damping 49 = 2√600); title and model line cross-fade instead of Conduit's morph",
+        DEVIATION + "Cross-fade with a slight scale instead of the model line morphing into the subtitle.")
+    row("Pill title trigger", [C(CP, "if (currentlyShowing) return scrolledFromTop > 8.0;"), C(CP, "if (!contentOverflowsViewport) return false;"), C(CP, "return scrolledFromTop > 20.0;", n=1, after="if (!contentOverflowsViewport) return false;")],
+        "shows past 20 pt of scroll when the content overflows; hides back at 8 pt",
+        [S(MLV, "return showing ? scrolled > 8 : overflows && scrolled > 20"), S(MLV, "if #available(iOS 18, macOS 15, *), enabled {")],
+        "the same thresholds; iOS 18+ (`onScrollGeometryChange`), none on iOS 17")
 
 
 def top_bar():
@@ -571,9 +580,10 @@ def reasoning():
     row("Header strings", [C(EN, '"thinking": "Thinking…",'), C(EN, '"thoughtForDuration": "Thought for {duration}",'),
                            C(RU, '"thinking": "Думаю...",'), C(RU, '"thoughtForDuration": "Думал {duration}",')],
         "“Thinking…”, “Thought for {duration}” / «Думаю...», «Думал {duration}»",
-        [S(CMV, 'String(localized: "Thought for a few seconds.") : String(localized: "Thinking…")'), xc("Thought for a few seconds.", "Думал несколько секунд."), xc("Thinking…", "Думаю…")],
-        "“Thinking…”, “Thought for a few seconds.” / «Думаю…», «Думал несколько секунд.»",
-        FINDING + "No duration: AK.AI does not time the reasoning. Russian «Думаю…» has the ellipsis character where Conduit's has three dots.")
+        [S(CMV, 'return String(localized: "Thought for \\(duration)")'), S(CMV, 'return String(localized: "Thoughts")'), S(CMV, "guard let seconds = message.reasoningSeconds, seconds >= 1 else {"),
+         S(STORE, "pendingReasoningSeconds += max(0, Int(Date.now.timeIntervalSince(started).rounded()))"), xc("Thought for %@", "Думал %@"), xc("Thoughts", "Мысли"), xc("Thinking…", "Думаю…")],
+        "“Thinking…”, “Thought for {duration}”, “Thoughts” / «Думаю…», «Думал {duration}», «Мысли»; duration timed on the device from the first reasoning chunk to the first answer chunk, localized units (“5 секунд”)",
+        "Conduit's server times the block and formats the duration in English only; reasoning in history has no timing here, so it reads “Thoughts” like Conduit's untimed blocks. «Думаю…» uses the ellipsis character.")
     row("Thinking row height", C(STF, "const double kStreamingTurnFooterRowHeight = 44;"), "44",
         S(CMV, ".scaledFrame(height: Metrics.control)"), "type(44)")
     row("Thinking mark", C(STF, "size: 28,"), "streaming orbit 28, textSecondary 75%",

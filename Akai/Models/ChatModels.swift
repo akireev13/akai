@@ -155,6 +155,7 @@ struct ChatMessage: Identifiable, Hashable, Codable {
     var role: String
     var content: String
     var reasoning: String = ""
+    var reasoningSeconds: Int?
     var attachments: [ChatAttachment] = []
     var tools: [ToolActivity] = []
     var prompts: [ChatPrompt] = []

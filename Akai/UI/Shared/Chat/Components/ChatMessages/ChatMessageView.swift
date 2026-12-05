@@ -153,7 +153,7 @@ struct ChatMessageView: View {
                 }
             }) {
                 HStack(spacing: 4) {
-                    Text(message.done || !content.isEmpty ? String(localized: "Thought for a few seconds.") : String(localized: "Thinking…"))
+                    Text(reasoningTitle)
                         .appFont(size: Metrics.type(17))
                     Image(systemName: "chevron.right")
                         .appFont(size: Metrics.type(16), weight: .semibold)
@@ -181,6 +181,17 @@ struct ChatMessageView: View {
                 .transition(.opacity)
             }
         }
+    }
+
+    private var reasoningTitle: String {
+        guard message.done || !content.isEmpty else {
+            return String(localized: "Thinking…")
+        }
+        guard let seconds = message.reasoningSeconds, seconds >= 1 else {
+            return String(localized: "Thoughts")
+        }
+        let duration = Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide, maximumUnitCount: 1))
+        return String(localized: "Thought for \(duration)")
     }
 
     private var actions: some View {

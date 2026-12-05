@@ -1,6 +1,9 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ is added.": {},
+    "%@ is connected.": {},
+    "%@ is removed.": {},
     "%@ of %@": {
       "localizations": {
         "ru": {
@@ -11,6 +14,7 @@
         }
       }
     },
+    "%@ will be removed and signed out. Claude will stop using it.": {},
     "%@ will be signed out and will need a new code to sign in again.": {
       "localizations": {
         "ru": {
@@ -73,6 +77,7 @@
         }
       }
     },
+    "A connection with this name already exists. Choose another name.": {},
     "AK.AI account": {
       "localizations": {
         "ru": {
@@ -143,6 +148,7 @@
         }
       }
     },
+    "Add": {},
     "Add a device": {
       "localizations": {
         "ru": {
@@ -153,6 +159,8 @@
         }
       }
     },
+    "Add a remote MCP server by its https address.": {},
+    "Add a server": {},
     "Added from another device": {
       "localizations": {
         "ru": {
@@ -313,6 +321,7 @@
         }
       }
     },
+    "Can't reach your AK.AI server.": {},
     "Cancel": {
       "localizations": {
         "ru": {
@@ -333,6 +342,7 @@
         }
       }
     },
+    "Check again": {},
     "Check my text for mistakes and make it clearer": {
       "localizations": {
         "ru": {
@@ -343,6 +353,7 @@
         }
       }
     },
+    "Check the name and the address. The address must start with https:// and lead to a server on the internet.": {},
     "Checking Claude…": {
       "localizations": {
         "ru": {
@@ -353,6 +364,7 @@
         }
       }
     },
+    "Checking connections…": {},
     "Claude": {
       "localizations": {
         "ru": {
@@ -483,6 +495,7 @@
         }
       }
     },
+    "Connect Claude in Settings to use the connectors of your Claude account.": {},
     "Connect your Claude": {
       "localizations": {
         "ru": {
@@ -533,6 +546,8 @@
         }
       }
     },
+    "Connections": {},
+    "Connectors you add at claude.ai show up here.": {},
     "Continue": {
       "localizations": {
         "ru": {
@@ -683,6 +698,10 @@
         }
       }
     },
+    "Couldn't load connections.": {},
+    "Couldn't remove the server.": {},
+    "Couldn't sign out of the server.": {},
+    "Couldn't start the sign-in.": {},
     "Dark": {
       "localizations": {
         "ru": {
@@ -913,6 +932,7 @@
         }
       }
     },
+    "Error": {},
     "Every device signed in to your account. Remove the ones you no longer use.": {
       "localizations": {
         "ru": {
@@ -983,6 +1003,7 @@
         }
       }
     },
+    "From your Claude account": {},
     "Give me ten gift ideas for a friend who loves books": {
       "localizations": {
         "ru": {
@@ -1213,6 +1234,9 @@
         }
       }
     },
+    "Local server": {},
+    "Log in": {},
+    "Log out": {},
     "Lost connection to the server.": {
       "localizations": {
         "ru": {
@@ -1313,6 +1337,7 @@
         }
       }
     },
+    "New connectors are added and removed at claude.ai → Settings → Connectors.": {},
     "No chats yet": {
       "localizations": {
         "ru": {
@@ -1333,6 +1358,8 @@
         }
       }
     },
+    "No connectors yet": {},
+    "No internet connection.": {},
     "No longer needed": {
       "localizations": {
         "ru": {
@@ -1363,6 +1390,7 @@
         }
       }
     },
+    "No servers yet": {},
     "Not signed in.": {
       "localizations": {
         "ru": {
@@ -1683,6 +1711,7 @@
         }
       }
     },
+    "Remote MCP servers added by their https address. Claude finds their tools by itself; a new connection works from the next message.": {},
     "Remove": {
       "localizations": {
         "ru": {
@@ -1703,6 +1732,7 @@
         }
       }
     },
+    "Remove this server?": {},
     "Rename": {
       "localizations": {
         "ru": {
@@ -1923,6 +1953,9 @@
         }
       }
     },
+    "Sign-in needed": {},
+    "Signed in, but the server does not answer.": {},
+    "Signed out of %@.": {},
     "Skip": {
       "localizations": {
         "ru": {
@@ -2143,6 +2176,7 @@
         }
       }
     },
+    "The server asks every connection, which takes a few seconds.": {},
     "The server could not recognise speech.": {
       "localizations": {
         "ru": {
@@ -2193,6 +2227,9 @@
         }
       }
     },
+    "The server took too long to answer. Try again.": {},
+    "The server was not added.": {},
+    "The sign-in did not finish.": {},
     "The sign-in is valid until %@. Reconnect in advance, it takes a minute.": {
       "localizations": {
         "ru": {
@@ -2203,6 +2240,8 @@
         }
       }
     },
+    "The sign-in page returned an unexpected address. Start it again.": {},
+    "The sign-in took too long or was already used. Start it again.": {},
     "Thinking…": {
       "localizations": {
         "ru": {
@@ -2263,6 +2302,8 @@
         }
       }
     },
+    "This connection no longer exists.": {},
+    "This connector comes from your Claude account. Remove it at claude.ai → Settings → Connectors.": {},
     "This device": {
       "localizations": {
         "ru": {
@@ -2343,6 +2384,7 @@
         }
       }
     },
+    "This server works with a token and needs no sign-in.": {},
     "This sign-in has expired. Start it again.": {
       "localizations": {
         "ru": {
@@ -2353,12 +2395,22 @@
         }
       }
     },
-    "Thought for a few seconds.": {
+    "Thought for %@": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Думал несколько секунд."
+            "value": "Думал %@"
+          }
+        }
+      }
+    },
+    "Thoughts": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мысли"
           }
         }
       }
@@ -2453,6 +2505,7 @@
         }
       }
     },
+    "Unknown": {},
     "Unmute": {
       "localizations": {
         "ru": {
@@ -2633,6 +2686,7 @@
         }
       }
     },
+    "Your servers": {},
     "proxy %@:%@": {
       "localizations": {
         "ru": {

@@ -26,6 +26,8 @@ final class ConversationStore {
     private var uploads: [UUID: Task<Void, Never>] = [:]
     private var pendingText = ""
     private var pendingReasoning = ""
+    private var reasoningStartedAt: Date?
+    private var pendingReasoningSeconds = 0
     private let throttler = Throttler(delay: 0.1)
 
     private struct ActiveRun {
@@ -362,6 +364,8 @@ final class ConversationStore {
             conversationState = .loading
         }
         Haptics.shared.mediumTap()
+        reasoningStartedAt = nil
+        pendingReasoningSeconds = 0
         let level = account.level
         runTask?.cancel()
         runTask = Task {
@@ -554,13 +558,23 @@ final class ConversationStore {
     private func buffer(text: String) {
         guard !text.isEmpty else { return }
         pendingText += text
+        closeReasoning()
         scheduleFlush()
     }
 
     private func buffer(reasoning: String) {
         guard !reasoning.isEmpty else { return }
         pendingReasoning += reasoning
+        if reasoningStartedAt == nil {
+            reasoningStartedAt = .now
+        }
         scheduleFlush()
+    }
+
+    private func closeReasoning() {
+        guard let started = reasoningStartedAt else { return }
+        reasoningStartedAt = nil
+        pendingReasoningSeconds += max(0, Int(Date.now.timeIntervalSince(started).rounded()))
     }
 
     private func scheduleFlush() {
@@ -572,19 +586,25 @@ final class ConversationStore {
     }
 
     private func flush() {
-        guard !pendingText.isEmpty || !pendingReasoning.isEmpty else { return }
+        guard !pendingText.isEmpty || !pendingReasoning.isEmpty || pendingReasoningSeconds > 0 else { return }
         guard let index = assistantIndex() else {
             pendingText = ""
             pendingReasoning = ""
+            pendingReasoningSeconds = 0
             return
         }
         messages[index].content += pendingText
         messages[index].reasoning += pendingReasoning
+        if pendingReasoningSeconds > 0 {
+            messages[index].reasoningSeconds = (messages[index].reasoningSeconds ?? 0) + pendingReasoningSeconds
+        }
         pendingText = ""
         pendingReasoning = ""
+        pendingReasoningSeconds = 0
     }
 
     private func complete(output: String?, status: String) {
+        closeReasoning()
         flush()
         let run = activeRun
         activeRun?.finished = true
@@ -643,6 +663,8 @@ final class ConversationStore {
         activeRun = nil
         pendingText = ""
         pendingReasoning = ""
+        reasoningStartedAt = nil
+        pendingReasoningSeconds = 0
         conversationState = .completed
     }
 
