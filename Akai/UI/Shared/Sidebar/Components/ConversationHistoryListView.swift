@@ -126,7 +126,7 @@ struct ConversationHistoryList: View {
                 SidebarSectionHeader(title: String(localized: "Pinned"), first: !showsProjects, expanded: $showPinned)
                 if showPinned || isSearching {
                     ForEach(pinned, id: \.id) { conversation in
-                        row(conversation)
+                        row(conversation, group: "pinned")
                     }
                 }
             }
@@ -135,7 +135,7 @@ struct ConversationHistoryList: View {
                 SidebarSectionHeader(title: String(localized: "Recent"), first: pinned.isEmpty && !showsProjects, expanded: $showRecent)
                 if showRecent || isSearching {
                     ForEach(recent, id: \.id) { conversation in
-                        row(conversation)
+                        row(conversation, group: "recent")
                     }
                 }
             }
@@ -194,15 +194,7 @@ struct ConversationHistoryList: View {
                 if isOpen(project) && !isSearching {
                     let items = chats(of: project)
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, conversation in
-                        row(conversation)
-                            .padding(.leading, ProjectTreeGuide.width)
-                            .background(alignment: .leading) {
-                                ProjectTreeGuide(last: index == items.count - 1)
-                                    .stroke(Palette.treeGuide, style: StrokeStyle(lineWidth: ProjectTreeGuide.lineWidth, lineCap: .square, lineJoin: .miter))
-                                    .frame(width: ProjectTreeGuide.width)
-                                    .padding(.leading, 8)
-                                    .accessibilityHidden(true)
-                            }
+                        row(conversation, group: project.id, guide: index == items.count - 1)
                     }
                     if !items.isEmpty {
                         Color.clear
@@ -290,7 +282,7 @@ struct ConversationHistoryList: View {
         .id("project|\(project.id)|\(project.name)")
     }
 
-    private func row(_ conversation: Conversation) -> some View {
+    private func row(_ conversation: Conversation, group: String, guide last: Bool? = nil) -> some View {
         let selected = selectedConversation?.id == conversation.id
         let unread = conversation.unread && !selected
         let state = activity(conversation)
@@ -386,7 +378,17 @@ struct ConversationHistoryList: View {
                 Label("Delete", systemImage: "trash")
             }
         })
-        .id("\(conversation.id)|\(conversation.pinned)|\(conversation.name)")
+        .padding(.leading, last == nil ? 0 : ProjectTreeGuide.width)
+        .background(alignment: .leading) {
+            if let last {
+                ProjectTreeGuide(last: last)
+                    .stroke(Palette.treeGuide, style: StrokeStyle(lineWidth: ProjectTreeGuide.lineWidth, lineCap: .square, lineJoin: .miter))
+                    .frame(width: ProjectTreeGuide.width)
+                    .padding(.leading, 8)
+                    .accessibilityHidden(true)
+            }
+        }
+        .id("\(group)|\(conversation.id)|\(conversation.pinned)|\(conversation.name)")
     }
 }
 

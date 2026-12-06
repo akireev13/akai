@@ -850,7 +850,7 @@ def sidebar():
     header = rx(r"^\s*header$")
     searching = "if searching {"
     settings = "Button(action: onSettingsTap) {"
-    row_fn = "private func row(_ conversation: Conversation) -> some View {"
+    row_fn = "private func row(_ conversation: Conversation, group: String, guide last: Bool? = nil) -> some View {"
     native_search = "if (nativeOnIOS26 && PlatformUiCapabilities.usesNativeIOS26) {"
     glass = "if #available(iOS 26, macOS 26, *) {"
     clear = 'Image(systemName: "xmark.circle.fill")'
@@ -989,7 +989,7 @@ def sidebar_projects():
     folder_fn = "Widget _buildFolderHeader({"
     plus = 'Image(systemName: "plus")'
     disclosure = "icon: sidebarSectionDisclosureIcon(isExpanded),"
-    guide = "ProjectTreeGuide(last: index == items.count - 1)"
+    guide = "row(conversation, group: project.id, guide: index == items.count - 1)"
     section_header = "struct SidebarSectionHeader<Trailing: View>: View {"
     row("Section", [C(CD, "title: l10n.folders,"), C(CD, "isExpanded: collapsible ? ref.watch(showFoldersProvider) : null,"), C(EN, '"folders": "Folders",')],
         "Folders, with New Folder at the trailing end; no chevron while there are no folders",
@@ -1531,7 +1531,7 @@ def background_work():
     t3 = "From T3 Code (pingdotgg/t3code, main 4cc0a41): "
     line_fn = "struct BackgroundWorkLine: View {"
     list_fn = "struct BackgroundWorkList: View {"
-    chat_row = "private func row(_ conversation: Conversation) -> some View {"
+    chat_row = "private func row(_ conversation: Conversation, group: String, guide last: Bool? = nil) -> some View {"
     row("Background line", None, "— (Conduit has no background work)",
         [S(IOS, "BackgroundWorkLine(tasks: conversationStore.background, onStop: conversationStore.stopBackground)"), S(MAC, "BackgroundWorkLine(tasks: conversationStore.background, onStop: conversationStore.stopBackground)"),
          S(BWV, 'Image(systemName: "terminal")', n=1, after=line_fn), S(BWV, ".appFont(size: Metrics.type(13), weight: .medium)", n=1, after=line_fn),

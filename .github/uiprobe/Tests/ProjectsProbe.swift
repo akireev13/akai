@@ -4,14 +4,6 @@ import UIKit
 #endif
 
 final class ProjectsProbe: ProbeCase {
-    private struct Stop: Error, CustomStringConvertible {
-        let description: String
-    }
-
-    private final class Reply: @unchecked Sendable {
-        var object: [String: Any] = [:]
-    }
-
     private let projectName = "Магазин"
     private let instructionLine = "Цены всегда в евро"
     private let skillTitle = "Weekly report"
@@ -338,6 +330,65 @@ final class ProjectsProbe: ProbeCase {
         fake("POST", "/fake/release", ["run_id": run])
     }
 
+    func testDeleteProjectAsksFirst() throws {
+        try resetFake()
+        let name = "Ремонт квартиры"
+        let projectID = makeProject(name, instructions: "Бюджет — 1,2 млн ₽.")
+        try require(!projectID.isEmpty, "Fake hub did not make the project: \(projectSummary())")
+        let moved = fake("PATCH", "/api/sessions/ses_two", ["project_id": projectID])
+        note("ses_two moved: \(moved)")
+        try require(session("ses_two")?["project_id"] as? String == projectID, "Fake hub did not move ses_two into the project: \(sessionSummary())")
+
+        launchHub(arguments: ["-AkaiOpenProject", projectID])
+        try require(byID("project.screen").waitForExistence(timeout: 30), "The project screen did not open (project.screen)")
+
+        try openDelete()
+        let asked = waitFor(10) { shown("Все чаты проекта") }
+        shot("delete-confirm")
+        try require(asked, "Delete Project did not ask first: no confirmation that names the project chats")
+        XCTAssertTrue(shown("Удалить проект «\(name)»?"), "The confirmation does not name the project «\(name)»")
+        XCTAssertTrue(requests("DELETE", "/x/projects/").isEmpty, "The project was deleted before the confirmation was answered")
+
+        let cancel = button("Отменить", exact: true)
+        if cancel.waitForExistence(timeout: 3), cancel.isHittable {
+            cancel.tap()
+        } else {
+            note("no hittable «Отменить» in the confirmation; tapping outside it")
+            tap(screen.width / 2, 60)
+        }
+        pause(1.5)
+        XCTAssertTrue(waitFor(5) { !shown("Все чаты проекта") }, "The confirmation stayed after cancelling")
+        XCTAssertTrue(requests("DELETE", "/x/projects/").isEmpty, "Cancelling the confirmation still deleted the project")
+        XCTAssertNotNil(project(named: name), "The project is gone after cancelling the confirmation")
+        XCTAssertNotNil(session("ses_two"), "The project chat is gone after cancelling the confirmation")
+        XCTAssertTrue(byID("project.screen").exists, "The project screen closed after cancelling the confirmation")
+        shot("delete-cancelled")
+
+        try openDelete()
+        try require(waitFor(10) { shown("Все чаты проекта") }, "The confirmation did not come back on the second try")
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Удалить проект")).allElementsBoundByIndex.last { $0.exists && $0.isHittable }
+        try require(confirm != nil, "No «Удалить проект» button in the confirmation")
+        confirm?.tap()
+
+        let gone = waitFor(15) { project(named: name) == nil }
+        let delete = requests("DELETE", "/x/projects/\(projectID)").last
+        note("after confirming: \(projectSummary()); sessions \(sessionSummary()); request \(String(describing: delete))")
+        XCTAssertTrue(gone, "Fake hub still has the project after confirming")
+        XCTAssertEqual(delete?["status"] as? Int, 200, "DELETE /x/projects/\(projectID) did not succeed")
+        XCTAssertNil(session("ses_two"), "The project chat survived deleting the project")
+        XCTAssertTrue(waitFor(10) { !byID("project.screen").exists }, "The project screen stayed after deleting the project")
+        shot("deleted")
+    }
+
+    private func openDelete() throws {
+        try tapID("project.menu")
+        let item = byID("project.delete")
+        let target = item.waitForExistence(timeout: 5) ? item : menuItem("Удалить проект")
+        try require(target.exists, "No «Удалить проект» in the project menu (project.delete)")
+        target.tap()
+        pause(1)
+    }
+
     private func makeProject(_ name: String, instructions: String) -> String {
         let made = fake("POST", "/x/projects", ["name": name, "instructions": instructions])
         let project = made["project"] as? [String: Any] ?? [:]
@@ -525,7 +576,8 @@ final class ProjectsProbe: ProbeCase {
             }
             tree("row-menu")
         }
-        throw Stop(description: "No «Переместить» item (chat.move) in the chat menu or the sidebar row menu")
+        try require(false, "No «Переместить» item (chat.move) in the chat menu or the sidebar row menu")
+        return byID("chat.move")
     }
 
     private var composer: XCUIElement {
@@ -618,51 +670,6 @@ final class ProjectsProbe: ProbeCase {
             node.frame.height > 0 && node.frame.midX > 0 && node.frame.midX < width
                 && (node.label.contains(text) || ((node.value as? String)?.contains(text) ?? false))
         }.isEmpty == false
-    }
-
-    private func waitFor(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        repeat {
-            if condition() {
-                return true
-            }
-            pause(0.5)
-        } while Date() < deadline
-        return condition()
-    }
-
-    private func require(_ condition: Bool, _ message: String) throws {
-        guard condition else {
-            note("STOP \(message)")
-            tree("stop")
-            shot("stop")
-            throw Stop(description: message)
-        }
-    }
-
-    @discardableResult
-    private func fake(_ method: String, _ path: String, _ body: [String: Any]? = nil) -> [String: Any] {
-        guard let base = hubURL, let url = URL(string: base + path) else { return [:] }
-        var request = URLRequest(url: url)
-        request.httpMethod = method
-        request.timeoutInterval = 15
-        request.setValue("Bearer probe", forHTTPHeaderField: "Authorization")
-        if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        }
-        let done = DispatchSemaphore(value: 0)
-        let reply = Reply()
-        URLSession.shared.dataTask(with: request) { data, _, error in
-            if let data, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-                reply.object = object
-            } else if let error {
-                reply.object = ["transport_error": error.localizedDescription]
-            }
-            done.signal()
-        }.resume()
-        _ = done.wait(timeout: .now() + 20)
-        return reply.object
     }
 
     private func resetFake() throws {

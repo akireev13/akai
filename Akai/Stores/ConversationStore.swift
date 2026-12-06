@@ -1858,6 +1858,10 @@ extension ConversationStore {
     }
 
     func openRequestedChat() async {
+        if let project = UserDefaults.standard.string(forKey: "AkaiOpenProject"), !project.isEmpty {
+            openProject(project)
+            return
+        }
         guard let id = UserDefaults.standard.string(forKey: "AkaiOpenChat"), !id.isEmpty, selectedConversation?.id != id else { return }
         let conversation = conversations.first(where: { $0.id == id }) ?? Conversation(id: id, title: "")
         await selectConversation(conversation)

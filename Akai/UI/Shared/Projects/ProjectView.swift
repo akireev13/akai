@@ -458,6 +458,7 @@ struct ProjectView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("project.folder")
 
             if busy.contains("folders") {
                 ConnectionsPending()
@@ -475,7 +476,6 @@ struct ProjectView: View {
                 Label("Remove from Project", systemImage: "minus.circle")
             }
         }
-        .accessibilityIdentifier("project.folder")
     }
 
     private var filesSection: some View {

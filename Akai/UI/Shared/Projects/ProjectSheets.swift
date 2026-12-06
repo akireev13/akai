@@ -646,21 +646,31 @@ struct ProjectBreadcrumb: View {
     var project: HubProject
     var action: () -> Void
 
+    private var height: CGFloat {
+#if os(iOS)
+        Metrics.control
+#else
+        Metrics.type(30)
+#endif
+    }
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: "folder")
                     .appFont(size: Metrics.type(14))
+                    .foregroundStyle(Palette.secondaryText)
                 Text(verbatim: project.displayName)
                     .appFont(size: Metrics.type(15), weight: .medium)
+                    .foregroundStyle(Palette.text)
                     .lineLimit(1)
             }
-            .foregroundStyle(Palette.secondaryText)
-            .padding(.horizontal, 8)
-            .scaledFrame(minHeight: Metrics.type(32))
-            .contentShape(Rectangle())
+            .padding(.horizontal, 14)
+            .scaledFrame(minHeight: height)
+            .contentShape(Capsule())
         }
         .buttonStyle(PressStyle())
+        .chromeSurface(Capsule())
         .help(Text("Open the project"))
         .accessibilityLabel(Text(verbatim: project.displayName))
         .accessibilityHint(Text("Open the project"))
