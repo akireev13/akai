@@ -146,6 +146,13 @@ struct ConversationHistoryList: View {
                         .scaledFrame(width: Metrics.type(16), height: Metrics.type(16))
                         .help(Text("Claude is working"))
                         .transition(.opacity)
+                case .background:
+                    Image(systemName: "terminal")
+                        .appFont(size: Metrics.type(15))
+                        .foregroundStyle(Palette.secondaryText)
+                        .scaledFrame(width: Metrics.type(16), height: Metrics.type(16))
+                        .help(Text("Running in the background"))
+                        .transition(.opacity)
                 case .queued:
                     Image(systemName: "clock")
                         .appFont(size: Metrics.type(15))
@@ -177,7 +184,7 @@ struct ConversationHistoryList: View {
         }
         .buttonStyle(SidebarRowStyle())
         .accessibilityIdentifier("chat-row-\(conversation.id)")
-        .accessibilityValue(activityLabel(state))
+        .accessibilityValue(state == .idle && unread ? Text("Unread") : activityLabel(state))
         .padding(.horizontal, 8)
         .padding(.vertical, 1)
         .contextMenu(menuItems: {
@@ -210,6 +217,8 @@ private func activityLabel(_ state: ConversationStore.Activity) -> Text {
         return Text("Queued")
     case .waiting:
         return Text("Waiting for your answer")
+    case .background:
+        return Text("Running in the background")
     case .idle:
         return Text(verbatim: "")
     }

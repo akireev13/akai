@@ -89,6 +89,13 @@ struct ChatView: View {
                         .padding(.horizontal)
                         .frame(maxWidth: Metrics.column)
 
+                    if !conversationStore.background.isEmpty {
+                        BackgroundWorkLine(tasks: conversationStore.background, onStop: conversationStore.stopBackground)
+                            .padding(.horizontal, 16)
+                            .frame(maxWidth: Metrics.column + 32)
+                            .transition(.opacity)
+                    }
+
                     if !appStore.isReachable {
                         UnreachableAPIView()
                             .frame(maxWidth: Metrics.column + 32)
@@ -102,6 +109,7 @@ struct ChatView: View {
                     composer
                         .padding(.horizontal, 16)
                 }
+                .animation(.easeOut(duration: 0.2), value: conversationStore.background)
                 .padding(.bottom, 8)
                 .frame(maxWidth: .infinity)
                 .background {

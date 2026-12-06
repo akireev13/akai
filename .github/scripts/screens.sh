@@ -105,7 +105,7 @@ print(fallback)
   runshot() {
     local name=$1 appearance=$2 chat=$3
     shift 3
-    fake_start shots
+    fake_start "${scenario:-shots}"
     xcrun simctl ui "$device" appearance "$appearance"
     xcrun simctl terminate "$device" dev.kireyeu.akai >/dev/null 2>&1 || true
     xcrun simctl launch "$device" dev.kireyeu.akai -AkaiHubURL "$hub" -AkaiHubKey screens -AkaiOpenChat "$chat" -AppleLanguages "(ru)" -AppleLocale ru_RU "$@"
@@ -123,6 +123,12 @@ print(fallback)
   runshot iphone-runs-sidebar light ses_work -AkaiShowSidebar 1
   runshot iphone-runs-sidebar-dark dark ses_work -AkaiShowSidebar 1
   runshot iphone-runs-ask light ses_ask
+  scenario=background runshot iphone-background light ses_build
+  scenario=background runshot iphone-background-dark dark ses_build
+  scenario=background runshot iphone-background-sidebar light ses_build -AkaiShowSidebar 1
+  scenario=background runshot iphone-background-sidebar-dark dark ses_build -AkaiShowSidebar 1
+  scenario=background runshot iphone-background-wake light ses_export
+  scenario=background runshot iphone-background-wake-dark dark ses_export
   fake_stop
   xcrun simctl terminate "$device" dev.kireyeu.akai >/dev/null 2>&1 || true
   xcrun simctl shutdown "$device" || true
@@ -151,7 +157,7 @@ macshot() {
 
 macshot_hub() {
   local name=$1 chat=$2 style=${3:-Light}
-  fake_start shots
+  fake_start "${scenario:-shots}"
   rm -f "$containers/$name.window" "$HOME/Documents/$name.window" "$containers/$name.info" "$HOME/Documents/$name.info"
   "$app/Contents/MacOS/Akai" -AkaiHubURL "$hub" -AkaiHubKey screens -AkaiOpenChat "$chat" -AkaiSnapshot "$name" -AkaiWindow fit -AppleInterfaceStyle "$style" -AppleLanguages "(ru)" -AppleLocale ru_RU &
   capture "$name" $!
@@ -240,6 +246,10 @@ done
 
 macshot_hub mac-runs ses_work Light
 macshot_hub mac-runs-dark ses_work Dark
+scenario=background macshot_hub mac-background ses_build Light
+scenario=background macshot_hub mac-background-dark ses_build Dark
+scenario=background macshot_hub mac-background-wake ses_export Light
+scenario=background macshot_hub mac-background-wake-dark ses_export Dark
 fake_stop
 
 ls -la "$out"

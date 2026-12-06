@@ -145,6 +145,7 @@ CVW = "Akai/UI/Shared/Settings/Connections/ConnectionsView.swift"
 SRV = "Akai/UI/Shared/Chat/Components/ChatMessages/StreamingReveal.swift"
 SFD = "Akai/UI/Shared/Chat/Components/ChatMessages/StreamingFade.swift"
 XC = "Akai/Localizable.xcstrings"
+BWV = "Akai/UI/Shared/Chat/Components/BackgroundWorkView.swift"
 
 LIGHT = "const ThemeVariant _conduitLight = ThemeVariant("
 DARK = "const ThemeVariant _conduitDark = ThemeVariant("
@@ -589,7 +590,7 @@ def user_bubble():
                            C(UMB, "style: AppTypography.small.copyWith(color: theme.textSecondary),"), C(UMB, "const SizedBox(width: Spacing.xs),", n=1, after="Widget _buildHeldCaption() {"),
                            C(UMB, "const SizedBox(height: Spacing.xs),", n=1, after="] else if (_heldByServer) ...[")],
         "under the bubble while the server holds the message behind a running reply: clock 12, bodySmall 13 textSecondary, 4 between, 4 above",
-        [S(CMV, 'QueuedCaption(text: "Queued", identifier: "message-queued")'), S(CMV, 'Image(systemName: "clock")'), S(CMV, ".appFont(size: Metrics.type(12))", n=1, after="struct QueuedCaption: View {"),
+        [S(CMV, 'QueuedCaption(text: "Queued", identifier: "message-queued")'), S(CMV, 'var systemImage = "clock"'), S(CMV, ".appFont(size: Metrics.type(12))", n=1, after="struct QueuedCaption: View {"),
          S(CMV, ".appFont(size: Metrics.type(13))", n=1, after="struct QueuedCaption: View {"), S(CMV, ".foregroundStyle(Palette.secondaryText)", n=1, after="struct QueuedCaption: View {"),
          S(CMV, "HStack(spacing: 4) {", n=1, after="struct QueuedCaption: View {"), S(CMV, ".padding(.top, 4)", n=1, after="struct QueuedCaption: View {"), S(STORE, "var queuedMessageIDs: Set<String> {")],
         "under the bubble from `run.queued` to `run.running`: clock type(12), type(13) `secondaryText`, 4 between, 4 above")
@@ -919,12 +920,12 @@ def sidebar():
         "hand.raised.fill type(16) in `warning`, in place of the spinner while a run waits on an approval card or a question")
     row("Queued chat", None, "— (no chat-level queued state)",
         [S(CHL, "case .queued:", n=1, after=row_fn), S(CHL, 'Image(systemName: "clock")', n=1, after=(row_fn, "case .queued:")), S(CHL, ".foregroundStyle(Palette.secondaryText)", n=1, after=(row_fn, "case .queued:")),
-         S(CHL, ".appFont(size: Metrics.type(15))", n=1, after=(row_fn, "case .queued:")), S(STORE, "return local.isEmpty && remote.isEmpty ? .idle : .queued")],
+         S(CHL, ".appFont(size: Metrics.type(15))", n=1, after=(row_fn, "case .queued:")), S(STORE, "return .queued", n=1, after="func activity(for conversation: Conversation) -> Activity {")],
         "clock type(15) in `secondaryText` in a type(16) box in place of the date while every run of the chat is queued",
         DEVIATION + "Andrei: a chat waiting for a free place among the person's four chats must show that it waits; it takes the clock of the queued caption instead of a spinner.")
     row("Working labels", [C(EN, '"chatWaitingForApproval": "Waiting for approval",'), C(RU, '"chatWaitingForApproval": "Ожидает подтверждения",')],
         "spoken and tooltip: “Waiting for approval” / «Ожидает подтверждения»",
-        [S(CHL, '.accessibilityValue(activityLabel(state))'), xc("Claude is working", "Claude работает"), xc("Waiting for your answer", "Ждёт вашего ответа"), xc("Queued", "В очереди")],
+        [S(CHL, '.accessibilityValue(state == .idle && unread ? Text("Unread") : activityLabel(state))'), xc("Claude is working", "Claude работает"), xc("Waiting for your answer", "Ждёт вашего ответа"), xc("Queued", "В очереди")],
         "the row's value and tooltip: “Claude is working” / «Claude работает», “Waiting for your answer” / «Ждёт вашего ответа», “Queued” / «В очереди»",
         DEVIATION + "Claude's questions wait on the same mark, so the label names an answer, not an approval; the spinner gets a spoken label too.")
     row("Unread dot", [C(CT, "const double kSidebarUnreadDotDiameter = 8;"), C(CT, "color: theme.textPrimary,", n=1, after="key: const ValueKey<String>('conversation-unread-indicator'),"),
@@ -1450,6 +1451,47 @@ def streaming_fade():
         [S(SFD, "@Environment(\\.accessibilityReduceMotion) private var reduceMotion"), S(SFD, "guard !reduceMotion else { return nil }")], "no fade")
 
 
+def background_work():
+    section("Background work")
+    t3 = "From T3 Code (pingdotgg/t3code, main 4cc0a41): "
+    line_fn = "struct BackgroundWorkLine: View {"
+    list_fn = "struct BackgroundWorkList: View {"
+    chat_row = "private func row(_ conversation: Conversation) -> some View {"
+    row("Background line", None, "— (Conduit has no background work)",
+        [S(IOS, "BackgroundWorkLine(tasks: conversationStore.background, onStop: conversationStore.stopBackground)"), S(MAC, "BackgroundWorkLine(tasks: conversationStore.background, onStop: conversationStore.stopBackground)"),
+         S(BWV, 'Image(systemName: "terminal")', n=1, after=line_fn), S(BWV, ".appFont(size: Metrics.type(13), weight: .medium)", n=1, after=line_fn),
+         S(BWV, ".foregroundStyle(Palette.secondaryText)", n=1, after=line_fn), S(BWV, "HStack(spacing: 6) {", n=1, after=line_fn), S(STORE, "var background: [HubBackgroundTask] {")],
+        "above the composer while the chat's `background` is not empty, left-aligned: terminal type(13), the title type(13) medium `secondaryText` on one line, 6 apart",
+        t3 + "the iPhone app's `ThreadStatusLine` (apps/mobile/src/features/threads/thread-context-divider.tsx:68-117) closes the feed with SF Symbol `terminal` 13, the title text-xs medium muted, 6 apart; AK.AI keeps its caption size 13.")
+    row("Background line title", None, "—",
+        [S(BWV, 'return String(localized: "Running \\(tasks.count) commands")'), S(BWV, 'String(localized: "Running a command")'), xc("Running · %@", "В фоне · %@"), xc("Running a command", "Команда в фоне")],
+        "one command: “Running · <description>” / «В фоне · <описание>», without a description “Running a command” / «Команда в фоне»; several: “Running 2 commands” / «В фоне: 2 команды»",
+        t3 + "`Running · <command>`, `Running a command`, `Running 2 commands` (packages/client-runtime/src/state/threadExecution.ts:840-909). **Deviation.** Russian says «В фоне», Andrei's word for it.")
+    row("Stop", None, "—",
+        [S(BWV, "Button(action: { onStop(nil) }) {"), S(BWV, ".appFont(size: Metrics.type(13), weight: .medium)", n=2, after=line_fn), S(BWV, ".foregroundStyle(Palette.text)", n=1, after=line_fn),
+         S(BWV, '.accessibilityLabel(Text("Stop background work"))', n=1, after=line_fn), S(STORE, "func stopBackground(_ task: HubBackgroundTask? = nil) {")],
+        "after a “·”: “Stop” / «Остановить» type(13) medium `text`, spoken “Stop background work”; stops every command of the chat at once with `POST /api/sessions/{id}/background/stop`, no confirmation",
+        t3 + "` · ` then `Stop` (font-t3-medium text-xs foreground), accessibility label “Stop background work” (ThreadDetailScreen.tsx:796-819). Claude Code stops a task with `x` in `/tasks`, also without a confirmation.")
+    row("Background work sheet", None, "—",
+        [S(BWV, ".sheet(isPresented: $showsDetails) {"), S(BWV, ".popover(isPresented: $showsDetails, arrowEdge: .top) {"), S(BWV, '.navigationTitle("Background work")'),
+         S(BWV, ".padding(.vertical, 14)", n=1, after=list_fn), S(BWV, "HStack(spacing: 12) {", n=1, after=list_fn), S(BWV, ".frame(height: 0.5)", n=1, after=list_fn)],
+        "tapping the title opens “Background work” / «Фоновая работа» (a sheet on the iPhone, a popover on the Mac): per command terminal, the description type(15) medium, “Command · 4:12” type(13) `secondaryText` with a live timer, and its own Stop; 12 apart, 14 above and below, a hairline under each; it closes when the last command stops",
+        t3 + "`ThreadBackgroundWorkSheet.tsx`: title `Background work`, rows with a symbol, the label (text-sm medium) and the kind (text-xs muted), gap 12, py 14, border-b; empty `Nothing running in the background.`. **Deviation.** Each row has its own Stop (the server stops one command by `task_id`), the sheet closes instead of showing the empty text, and the timer comes from T3's web banner and Claude's desktop task chips.")
+    row("Chat with background work", None, "— (no such state)",
+        [S(CHL, "case .background:", n=1, after=chat_row), S(CHL, 'Image(systemName: "terminal")'), S(CHL, ".foregroundStyle(Palette.secondaryText)", n=1, after=(chat_row, "case .background:")),
+         S(CHL, ".appFont(size: Metrics.type(15))", n=1, after=(chat_row, "case .background:")), S(STORE, "return conversation.background.isEmpty ? .idle : .background"), xc("Running in the background", "Работает в фоне")],
+        "terminal type(15) in `secondaryText` in a type(16) box in place of the date while the chat has background commands and no run; the row's value “Running in the background” / «Работает в фоне»",
+        t3 + "the sidebar shows a grey `Waiting` dot while background work holds a thread (apps/web/src/components/Sidebar.logic.ts:1023-1139). **Deviation.** AK.AI marks chat states with glyphs in place of the date, so it shows the line's terminal glyph instead of a dot.")
+    row("Unread chat, spoken", None, "—",
+        [S(CHL, '.accessibilityValue(state == .idle && unread ? Text("Unread") : activityLabel(state))'), xc("Unread", "Не прочитано")],
+        "the row's value “Unread” / «Не прочитано» while it shows the unread dot", "AK.AI's own: VoiceOver and the probes read the dot.")
+    row("Answer after waking up", None, "—",
+        [S(CMV, 'QueuedCaption(text: "Background work finished", identifier: "message-wake", systemImage: "terminal")'), S(STORE, "wake: row.wake ? true : nil"), xc("Background work finished", "Фоновая работа завершена"),
+         S(MLV, "canRegenerate: !message.isWake && message.id == lastAssistantID && conversationState != .loading,")],
+        "a separate Claude message, live or from history (`wake: true`), with the queued caption's look above it: terminal type(12), “Background work finished” / «Фоновая работа завершена»; no Regenerate",
+        "From Claude Code: a finished background command puts a ● line `Background command \"<description>\" completed (exit code 0)` into the transcript before Claude's new turn (CHANGELOG 2.1.0). The history row has no description or exit code, so the caption names neither. T3 Code shows the new message as an ordinary turn.")
+
+
 def resolve(loc, files, errors):
     lines = files.get(loc)
     if lines is None:
@@ -1597,6 +1639,7 @@ def build():
     dictation()
     connections()
     streaming_fade()
+    background_work()
     mac()
 
 

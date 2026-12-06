@@ -224,14 +224,31 @@ final class HubClient: @unchecked Sendable {
         try await perform("POST", "/v1/runs/\(runID)/clarify", json: ["request_id": promptID, "execution_generation": 0, "answer": answer])
     }
 
+    func stopBackground(_ sessionID: String, taskID: String? = nil) async throws {
+        var body: [String: Any] = [:]
+        if let taskID {
+            body["task_id"] = taskID
+        }
+        try await perform("POST", "/api/sessions/\(sessionID)/background/stop", json: body)
+    }
+
     func runEvents(_ runID: String, after seq: Int?) -> AsyncThrowingStream<HubRunEvent, Error> {
-        let session = session
-        let decoder = decoder
         var events = self.request("GET", "/v1/runs/\(runID)/events", timeout: 120)
-        events.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         if let seq {
             events.setValue(String(seq), forHTTPHeaderField: "Last-Event-ID")
         }
+        return stream(events)
+    }
+
+    func personEvents() -> AsyncThrowingStream<HubRunEvent, Error> {
+        stream(request("GET", "/x/events", timeout: 120))
+    }
+
+    private func stream(_ request: URLRequest) -> AsyncThrowingStream<HubRunEvent, Error> {
+        let session = session
+        let decoder = decoder
+        var events = request
+        events.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         let prepared = events
         return AsyncThrowingStream { continuation in
             let task = Task {

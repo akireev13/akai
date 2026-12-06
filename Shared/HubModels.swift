@@ -121,15 +121,22 @@ struct HubRunRef: Codable, Hashable {
 
     var runID: String
     var status: Status
+    var kind: String?
 
-    init(runID: String, status: Status) {
+    init(runID: String, status: Status, kind: String? = nil) {
         self.runID = runID
         self.status = status
+        self.kind = kind
+    }
+
+    var isWake: Bool {
+        kind == "wake"
     }
 
     enum CodingKeys: String, CodingKey {
         case runID = "run_id"
         case status
+        case kind
     }
 
     init(from decoder: Decoder) throws {
@@ -139,12 +146,30 @@ struct HubRunRef: Codable, Hashable {
         }
         runID = id
         status = c.string("status").flatMap(Status.init(rawValue:)) ?? .running
+        kind = c.string("kind")
     }
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(runID, forKey: .runID)
         try c.encode(status, forKey: .status)
+        try c.encodeIfPresent(kind, forKey: .kind)
+    }
+}
+
+struct HubBackgroundTask: Hashable, Identifiable, Decodable {
+    var id: String
+    var description: String
+    var startedAt: Date?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: DynamicKey.self)
+        guard let id = c.string("task_id") ?? c.string("id") else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "background task without id"))
+        }
+        self.id = id
+        description = (c.string("description") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        startedAt = hubDate(c.double("started_at"))
     }
 }
 
@@ -158,8 +183,9 @@ struct HubSession: Decodable, Identifiable, Hashable {
     var archived: Bool
     var hidden: Bool
     var runs: [HubRunRef]
+    var background: [HubBackgroundTask]
 
-    init(id: String, title: String, preview: String = "", updatedAt: Date = .now, pinned: Bool = false, unread: Bool = false, runs: [HubRunRef] = []) {
+    init(id: String, title: String, preview: String = "", updatedAt: Date = .now, pinned: Bool = false, unread: Bool = false, runs: [HubRunRef] = [], background: [HubBackgroundTask] = []) {
         self.id = id
         self.title = title
         self.preview = preview
@@ -169,6 +195,7 @@ struct HubSession: Decodable, Identifiable, Hashable {
         self.archived = false
         self.hidden = false
         self.runs = runs
+        self.background = background
     }
 
     init(from decoder: Decoder) throws {
@@ -185,6 +212,7 @@ struct HubSession: Decodable, Identifiable, Hashable {
         archived = c.bool("archived") ?? false
         hidden = c.bool("hidden") ?? false
         runs = c.decode("runs", as: [Lenient<HubRunRef>].self)?.compactMap(\.value) ?? []
+        background = c.decode("background", as: [Lenient<HubBackgroundTask>].self)?.compactMap(\.value) ?? []
     }
 }
 
@@ -287,6 +315,7 @@ struct HubHistoryRow: Decodable {
     let createdAt: Date?
     let runID: String?
     let joinedRunID: String?
+    let wake: Bool
     struct Prompt: Decodable {
         let id: String
         let approval: Bool
@@ -355,6 +384,7 @@ struct HubHistoryRow: Decodable {
         createdAt = hubDate(c.double("created_at") ?? c.double("timestamp"))
         runID = c.string("run_id")
         joinedRunID = c.string("joined_run_id")
+        wake = c.bool("wake") ?? false
         toolCalls = c.decode("tool_calls", as: [Lenient<ToolCall>].self)?.compactMap(\.value) ?? []
         toolCallID = c.string("tool_call_id")
         let error = c.string("error")
@@ -439,6 +469,9 @@ struct HubRunEvent: Decodable {
     let messageID: String?
     let followupRunID: String?
     let timestamp: Double?
+    let runID: String?
+    let kind: String?
+    let background: [HubBackgroundTask]?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: DynamicKey.self)
@@ -480,6 +513,9 @@ struct HubRunEvent: Decodable {
         userMessageID = c.string("user_message_id")
         messageID = c.string("message_id")
         followupRunID = c.string("followup_run_id")
+        runID = c.string("run_id")
+        kind = c.string("kind")
+        background = c.decode("background", as: [Lenient<HubBackgroundTask>].self)?.compactMap(\.value) ?? c.decode("tasks", as: [Lenient<HubBackgroundTask>].self)?.compactMap(\.value)
     }
 }
 

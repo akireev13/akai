@@ -233,9 +233,14 @@ struct ChatMessage: Identifiable, Hashable, Codable {
     var stopped: Bool = false
     var runID: String?
     var joinedRunID: String?
+    var wake: Bool?
 
     var isUser: Bool {
         role == "user"
+    }
+
+    var isWake: Bool {
+        wake == true
     }
 
     var visibleContent: String {

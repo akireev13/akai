@@ -50,6 +50,10 @@ struct ApplicationEntry: View {
         }
 #endif
         .onChange(of: scenePhase) { _, phase in
+            conversationStore.visible = phase != .background
+            if phase == .background {
+                conversationStore.stopListening()
+            }
             guard phase == .active, accountStore.isSignedIn else { return }
             Task {
                 await accountStore.refresh()

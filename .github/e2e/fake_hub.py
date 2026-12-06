@@ -107,6 +107,8 @@ def plain(text):
 
 def behaviour_of(text):
     low = (text or "").lower()
+    if "в фоне" in low or "background" in low:
+        return "background"
     if "долго" in low or "hold" in low:
         return "hold"
     if "вопрос" in low:
@@ -282,6 +284,10 @@ class Run:
         self.closed = False
         self.level = state.level
         self.effort = state.effort_of(state.level)
+        self.kind = "user"
+        self.wake_row = False
+        self.background = None
+        self.hold = False
 
     @property
     def done(self):
@@ -312,7 +318,7 @@ class Run:
         kind, data = event["type"], event["data"]
         base = {"run_id": self.id, "seq": event["seq"], "timestamp": event["ts"]}
         if kind == "run.created":
-            return dict(base, event="run.created", session_id=self.session_id)
+            return dict(base, event="run.created", session_id=self.session_id, kind=self.kind)
         if kind == "run.started":
             return dict(base, event="run.running")
         if kind == "run.queued":
@@ -336,7 +342,7 @@ class Run:
             return dict(base, event="clarify.settled", prompt_id=data["id"], execution_generation=0)
         if kind in ("run.completed", "run.failed"):
             return dict(base, event="run.completed", output=data.get("output") or "", usage=data.get("usage"), message_id=data.get("message_id"),
-                        files=[])
+                        files=[], background=data.get("background") or [])
         if kind == "run.cancelled":
             return dict(base, event="run.cancelled")
         if kind == "message.joined":
@@ -364,6 +370,7 @@ class Run:
             "run_id": self.id,
             "id": self.id,
             "status": STATUS.get(self.status, self.status),
+            "kind": self.kind,
             "session_id": self.session_id,
             "created_at": self.created,
             "output": self.text_so_far() if self.done else None,
@@ -545,7 +552,45 @@ def play_short(script):
     script.say(short_answer(run.text), seconds=2.0)
 
 
-PLAYS = {"hold": play_hold, "question": play_question, "approval": play_approval, "short": play_short}
+BACKGROUND_JOBS = [
+    ("Сборка проекта (npm run build)", "Запускаю сборку в фоне"),
+    ("Прогон тестов (npm test)", "Запускаю тесты в фоне"),
+    ("Выгрузка отчётов за год", "Запускаю выгрузку в фоне"),
+]
+
+
+def play_background(script):
+    run = script.run
+    with COND:
+        index = len(run.state.background.get(run.session_id, [])) % len(BACKGROUND_JOBS)
+    description, preview = BACKGROUND_JOBS[index]
+    script.think("Это надолго, запущу в фоне и вернусь, когда закончится.")
+    script.tool("Bash", preview, seconds=1.0)
+    with COND:
+        script.check()
+        run.state.add_background(run.session_id, description)
+    script.say(f"Запустил в фоне: {description.lower()}. Это займёт несколько минут — напишу, когда закончится.", seconds=1.6)
+
+
+def play_wake(script):
+    run = script.run
+    script.think("Фоновая задача закончилась, посмотрю результат.")
+    script.tool("Read", "logs/background.log", seconds=1.0)
+    index = 0
+    while run.hold and not script.released():
+        index += 1
+        script.tool("Bash", f"Проверяю результат, шаг {index}", seconds=1.2)
+        script.sleep(1.0)
+    script.say(wake_answer(run.text), seconds=2.0)
+
+
+def wake_answer(description):
+    return (f"Готово: {short(description, 60).lower()} — закончилась без ошибок.\n\n"
+            "- **Время:** 4 мин 12 с.\n"
+            "- **Предупреждения:** 2, оба про устаревшие зависимости.")
+
+
+PLAYS = {"hold": play_hold, "question": play_question, "approval": play_approval, "short": play_short, "background": play_background, "wake": play_wake}
 
 
 class State:
@@ -565,6 +610,8 @@ class State:
         self.chat_waiters = collections.defaultdict(collections.deque)
         self.slot_holders = set()
         self.slot_waiters = collections.deque()
+        self.background = {}
+        self.events = []
 
     def add_session(self, session_id=None, title=None, created=None):
         now = created or time.time()
@@ -597,6 +644,37 @@ class State:
     def add_message(self, message_id, session_id, role, data, run_id=None, created=None, joined_run_id=None):
         self.messages[session_id].append({"id": message_id, "session_id": session_id, "role": role, "created": created or time.time(),
                                           "run_id": run_id, "joined_run_id": joined_run_id, "data": data})
+
+    def notify(self, frame):
+        self.events.append(dict(frame, timestamp=time.time()))
+        COND.notify_all()
+
+    def add_background(self, session_id, description, started=None):
+        task = {"task_id": "bash_" + uuid.uuid4().hex[:8], "description": description, "started_at": started or time.time()}
+        self.background.setdefault(session_id, []).append(task)
+        self.notify({"event": "session.background", "session_id": session_id, "tasks": list(self.background[session_id])})
+        return task
+
+    def drop_background(self, session_id, task_id=None):
+        tasks = self.background.get(session_id, [])
+        dropped = [task for task in tasks if task_id is None or task["task_id"] == task_id]
+        if dropped:
+            self.background[session_id] = [task for task in tasks if task not in dropped]
+            self.notify({"event": "session.background", "session_id": session_id, "tasks": list(self.background[session_id])})
+        return dropped
+
+    def wake(self, session_id, task, hold=False):
+        run = Run(self, session_id, task["description"], [], "wake", "generic", "ru")
+        run.kind = "wake"
+        run.hold = hold
+        self.runs[run.id] = run
+        run.publish("run.created", {"session_id": session_id, "user_message_id": None})
+        run.status = "running"
+        run.started = time.time()
+        run.publish("run.started", {})
+        self.notify({"event": "run.created", "session_id": session_id, "run_id": run.id, "kind": "wake"})
+        threading.Thread(target=work, args=(run,), daemon=True).start()
+        return run
 
     def join_target(self, session_id):
         found = [run for run in self.runs.values() if run.session_id == session_id and not run.done and not run.cancelled and not run.closed]
@@ -631,6 +709,9 @@ class State:
                 closed = run.message_id
                 output = run.text_so_far()
                 data = {"parts": run.parts, "files": [], "model": LEVELS.get(run.level), "status": "completed", "usage": None}
+                if run.kind == "wake" and not run.wake_row:
+                    data["wake"] = True
+                    run.wake_row = True
                 rows.insert(at, {"id": closed, "session_id": run.session_id, "role": "assistant", "created": time.time(), "run_id": run.id,
                                  "joined_run_id": None, "data": data})
                 run.parts = []
@@ -661,7 +742,7 @@ class State:
 
     def live_runs(self, session_id):
         runs = sorted((run for run in self.runs.values() if run.session_id == session_id and not run.done), key=lambda run: run.created)
-        return [{"run_id": run.id, "status": STATUS.get(run.status, run.status)} for run in runs]
+        return [{"run_id": run.id, "status": STATUS.get(run.status, run.status), "kind": run.kind} for run in runs]
 
     def session_json(self, row, runs=True):
         preview = ""
@@ -687,6 +768,7 @@ class State:
             "unread": row["unread"],
             "message_count": len(self.messages[row["id"]]),
             "model": LEVELS.get(row.get("level") or ""),
+            "background": list(self.background.get(row["id"], [])),
         }
         if runs:
             found["runs"] = self.live_runs(row["id"])
@@ -718,6 +800,8 @@ class State:
                 "timestamp": row["created"],
                 "run_id": row["run_id"],
             }
+            if data.get("wake"):
+                item["wake"] = True
             prompts = history_prompts(data)
             if prompts:
                 item["prompts"] = prompts
@@ -758,6 +842,7 @@ class State:
         self.touch(session["id"], run.created)
         self.runs[run.id] = run
         run.publish("run.created", {"session_id": session["id"], "user_message_id": run.user_message_id})
+        self.notify({"event": "run.created", "session_id": session["id"], "run_id": run.id, "kind": run.kind})
         if self.chat_holder.get(session["id"]) or self.slots_locked():
             run.publish("run.queued", {})
         self.enqueue(run)
@@ -820,16 +905,23 @@ class State:
                          "duration_ms": int((time.time() - run.started) * 1000)}
         if run.parts or status != "cancelled":
             data = {"parts": run.parts, "files": [], "model": LEVELS.get(run.level), "status": status, "usage": run.usage}
+            if run.kind == "wake" and not run.wake_row:
+                data["wake"] = True
             self.add_message(run.message_id, run.session_id, "assistant", data, run_id=run.id)
             self.touch(run.session_id)
             session = self.sessions[run.session_id]
+            if run.kind == "wake" and run.parts:
+                session["unread"] = True
             session["level"] = run.level
             if not session.get("title"):
                 first = next((row["data"].get("text") for row in self.messages[run.session_id] if row["role"] == "user"), "") or ""
                 session["title"] = short(first, 48) or None
         run.status = status
         run.finished = time.time()
-        run.publish(f"run.{status}", {"message_id": run.message_id, "files": [], "output": run.text_so_far(), "usage": run.usage, "error": None})
+        run.background = list(self.background.get(run.session_id, []))
+        run.publish(f"run.{status}", {"message_id": run.message_id, "files": [], "output": run.text_so_far(), "usage": run.usage, "error": None,
+                                      "background": run.background})
+        self.notify({"event": "run.finished", "session_id": run.session_id, "run_id": run.id, "kind": run.kind, "status": status})
 
     def stop(self, run):
         run.cancelled = True
@@ -868,6 +960,7 @@ class State:
                 "steps": run.steps,
                 "events": len(run.events),
                 "released": run.released,
+                "kind": run.kind,
                 "pending": [dict(prompt.payload, kind="approval" if prompt.kind == "approval" else "clarify")
                             for prompt in run.prompts.values() if not prompt.done],
                 "output": run.text_so_far() if run.done else None,
@@ -998,6 +1091,23 @@ def scenario_shots(state):
          (), "Руководству важны итоги и динамика, детали — в приложение."),
     ])
     seed_chat(state, "ses_ask", "Поздравление команды с Новым годом", 3, [])
+    seed_shelf(state)
+    sessions = state.sessions
+    work = state.start(sessions["ses_work"], "Выгрузки из CRM за октябрь и ноябрь положил в папку reports. Собери отчёт по этой структуре и сравни месяцы.",
+                       behaviour="hold", topic="sales", ago=16)
+    if state.join:
+        state.join_run(work, "алё, ты тут?", [])
+    else:
+        state.start(sessions["ses_work"], "алё, ты тут?", behaviour="short", topic="generic", ago=5)
+    state.start(sessions["ses_ask"], "Напиши поздравление команде с Новым годом для общего чата, нас человек сорок.",
+                behaviour="question", topic="greeting", ago=40)
+    state.start(sessions["ses_trip"], "Да, собери подробный маршрут: поезда, отели до 120 € за ночь и общий бюджет.",
+                behaviour="hold", topic="trip", ago=90)
+    state.start(sessions["ses_contract"], "Да, подготовь протокол разногласий с этими правками.", behaviour="hold", topic="contract", ago=25)
+    state.start(sessions["ses_python"], "Добавь выгрузку расхождений в Excel, по листу на каждый месяц.", behaviour="short", topic="generic")
+
+
+def seed_shelf(state):
     seed_chat(state, "ses_trip", "Маршрут по Португалии на 10 дней", 50, [
         ("Хотим в Португалию на 10 дней в мае, вдвоём. С чего начать?",
          "Май — отличное время: уже тепло, но ещё без летних толп.\n\n"
@@ -1044,22 +1154,42 @@ def scenario_shots(state):
          "- **KR3:** цикл сделки — с 45 до 30 дней.\n\n"
          "Каждый KR измерим и проверяется в CRM без ручных подсчётов."),
     ])
-    sessions = state.sessions
-    work = state.start(sessions["ses_work"], "Выгрузки из CRM за октябрь и ноябрь положил в папку reports. Собери отчёт по этой структуре и сравни месяцы.",
-                       behaviour="hold", topic="sales", ago=16)
-    if state.join:
-        state.join_run(work, "алё, ты тут?", [])
-    else:
-        state.start(sessions["ses_work"], "алё, ты тут?", behaviour="short", topic="generic", ago=5)
-    state.start(sessions["ses_ask"], "Напиши поздравление команде с Новым годом для общего чата, нас человек сорок.",
-                behaviour="question", topic="greeting", ago=40)
-    state.start(sessions["ses_trip"], "Да, собери подробный маршрут: поезда, отели до 120 € за ночь и общий бюджет.",
-                behaviour="hold", topic="trip", ago=90)
-    state.start(sessions["ses_contract"], "Да, подготовь протокол разногласий с этими правками.", behaviour="hold", topic="contract", ago=25)
-    state.start(sessions["ses_python"], "Добавь выгрузку расхождений в Excel, по листу на каждый месяц.", behaviour="short", topic="generic")
 
 
-SCENARIOS = {"probe": scenario_probe, "shots": scenario_shots}
+def scenario_background(state):
+    now = time.time()
+    build = seed_chat(state, "ses_build", "Релизная сборка приложения", 4, [
+        ("Собери релизную сборку и прогони все тесты.",
+         "Запустил в фоне: сборка проекта (npm run build). Это займёт несколько минут — напишу, когда закончится.",
+         [("Bash", "Запускаю сборку в фоне")], "Это надолго, запущу в фоне и вернусь, когда закончится."),
+    ])
+    state.add_background(build["id"], "Сборка проекта (npm run build)", now - 252)
+    export = seed_chat(state, "ses_export", "Выгрузка отчётов за год", 1, [
+        ("Выгрузи все отчёты за год в один архив.",
+         "Запустил в фоне: выгрузка отчётов за год. Это займёт несколько минут — напишу, когда закончится.",
+         [("Bash", "Запускаю выгрузку в фоне")]),
+    ])
+    parts = [{"type": "reasoning", "text": "Выгрузка закончилась, проверю архив."},
+             {"type": "tool", "id": "toolu_" + uuid.uuid4().hex[:24], "name": "Read", "input": {}, "status": "completed", "label": LABELS["ru"]["Read"],
+              "preview": "exports/reports_2026.zip"},
+             {"type": "text", "text": "Выгрузка закончилась: 12 отчётов за год в архиве reports_2026.zip, 48 МБ.\n\n"
+                                      "- **Пропусков нет:** все месяцы на месте.\n"
+                                      "- **Самый большой отчёт** — декабрьский, 9 МБ."}]
+    state.add_message(new_id("msg"), export["id"], "assistant", {"parts": parts, "files": [], "model": "Opus", "status": "completed", "usage": None, "wake": True},
+                      run_id=new_id("run"), created=now - 60)
+    export["unread"] = True
+    tests = seed_chat(state, "ses_tests", "Тесты платёжного модуля", 25, [
+        ("Прогони тесты платёжного модуля и линтер, это долго.",
+         "Запустил в фоне две команды: тесты и линтер. Напишу, когда обе закончатся.",
+         [("Bash", "Запускаю тесты в фоне"), ("Bash", "Запускаю линтер в фоне")]),
+    ])
+    state.add_background(tests["id"], "Прогон тестов (npm test)", now - 1500)
+    state.add_background(tests["id"], "Линтер (npm run lint)", now - 1490)
+    seed_shelf(state)
+    state.events.clear()
+
+
+SCENARIOS = {"probe": scenario_probe, "shots": scenario_shots, "background": scenario_background}
 
 
 class Hub:
@@ -1192,6 +1322,8 @@ class Handler(BaseHTTPRequestHandler):
                 "hub_claude_status": True,
                 "hub_login_proxy": False,
                 "hub_fork_turns": True,
+                "hub_background": True,
+                "hub_events": True,
                 "hub_levels": list(LEVELS),
                 "hub_efforts": {key: {"efforts": list(EFFORTS), "default": DEFAULT_EFFORTS[key]} for key in LEVELS},
             },
@@ -1365,6 +1497,7 @@ class Handler(BaseHTTPRequestHandler):
                 for run in list(state.runs.values()):
                     if run.session_id == session_id and not run.done:
                         state.stop(run)
+                state.drop_background(session_id)
                 row["deleted"] = True
         if not row:
             return self.error(404, "not_found", "Not Found")
@@ -1459,6 +1592,51 @@ class Handler(BaseHTTPRequestHandler):
         if not session_id and HUB.state.start_delay:
             time.sleep(HUB.state.start_delay)
         self.send_json(202, {"run_id": run.id, "id": run.id, "session_id": session["id"], "status": "started", "replayed": False})
+
+    def stop_background(self, session_id):
+        task_id = self.data.get("task_id") if isinstance(self.data.get("task_id"), str) else None
+        with COND:
+            state = HUB.state
+            row = state.session(session_id)
+            stopped = [task["task_id"] for task in state.drop_background(session_id, task_id)] if row else []
+        if not row:
+            return self.error(404, "not_found", "Not Found")
+        self.log_message("background stop session=%s tasks=%d", session_id, len(stopped))
+        self.send_json(200, {"session_id": session_id, "stopped": stopped})
+
+    def person_events(self):
+        self.close_connection = True
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache, no-transform")
+        self.send_header("X-Accel-Buffering", "no")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(b": open\n\n")
+        self.wfile.flush()
+        with COND:
+            state = HUB.state
+            index = len(state.events)
+        started = time.monotonic()
+        while time.monotonic() - started < STREAM_LIMIT:
+            with COND:
+                deadline = time.monotonic() + HEARTBEAT
+                while HUB.state is state and index >= len(state.events):
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        break
+                    COND.wait(left)
+                if HUB.state is not state:
+                    break
+                fresh = state.events[index:]
+                index += len(fresh)
+            if not fresh:
+                self.wfile.write(b": keepalive\n\n")
+            for frame in fresh:
+                self.wfile.write(f"data: {json.dumps(frame, ensure_ascii=False)}\n\n".encode())
+            self.wfile.flush()
+        self.wfile.write(b": stream closed\n\n")
+        self.wfile.flush()
 
     def own_run(self, run_id):
         with COND:
@@ -1621,7 +1799,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.error(400, "invalid_params", "run_id or session_id is required")
             released = []
             for run in targets:
-                if run.behaviour == "hold" and not run.done and not run.released:
+                if (run.behaviour == "hold" or run.hold) and not run.done and not run.released:
                     run.released = True
                     released.append(run.id)
             COND.notify_all()
@@ -1650,6 +1828,31 @@ class Handler(BaseHTTPRequestHandler):
             value = self.data.get("new_chat_seconds")
             HUB.state.start_delay = max(0.0, min(float(value), 10.0)) if isinstance(value, (int, float)) else 0.0
         self.fake_state()
+
+    def fake_background(self):
+        session_id = self.data.get("session_id")
+        description = self.data.get("description") or BACKGROUND_JOBS[0][0]
+        with COND:
+            state = HUB.state
+            if not state.session(session_id):
+                return self.error(404, "not_found", "Session not found")
+            task = state.add_background(session_id, str(description), time.time() - float(self.data.get("ago") or 0))
+        self.send_json(200, task)
+
+    def fake_background_finish(self):
+        session_id = self.data.get("session_id")
+        with COND:
+            state = HUB.state
+            if not state.session(session_id):
+                return self.error(404, "not_found", "Session not found")
+            tasks = state.background.get(session_id) or []
+            task_id = self.data.get("task_id") or (tasks[0]["task_id"] if tasks else None)
+            dropped = state.drop_background(session_id, task_id) if task_id else []
+            if not dropped:
+                return self.error(409, "nothing_running", "No background work in this chat")
+            run = state.wake(session_id, dropped[0], hold=self.data.get("hold") is True)
+        self.log_message("background finished session=%s wake=%s", session_id, run.id)
+        self.send_json(200, {"run_id": run.id, "session_id": session_id, "task_id": dropped[0]["task_id"]})
 
     def fake_state(self):
         with COND:
@@ -1680,6 +1883,8 @@ ROUTES = [
     route("DELETE", rf"/api/sessions/{SEGMENT}", Handler.delete_session),
     route("POST", rf"/api/sessions/{SEGMENT}/fork", Handler.fork_session),
     route("GET", rf"/api/sessions/{SEGMENT}/messages", Handler.messages),
+    route("POST", rf"/api/sessions/{SEGMENT}/background/stop", Handler.stop_background),
+    route("GET", r"/x/events", Handler.person_events),
     route("POST", r"/v1/runs", Handler.create_run),
     route("GET", rf"/v1/runs/{SEGMENT}", Handler.get_run),
     route("GET", rf"/v1/runs/{SEGMENT}/events", Handler.run_events),
@@ -1720,6 +1925,8 @@ ROUTES = [
     route("POST", r"/fake/joins", Handler.fake_joins),
     route("POST", r"/fake/delay", Handler.fake_delay),
     route("POST", r"/fake/join", Handler.fake_join),
+    route("POST", r"/fake/background", Handler.fake_background),
+    route("POST", r"/fake/background/finish", Handler.fake_background_finish),
     route("GET", r"/fake/state", Handler.fake_state),
 ]
 

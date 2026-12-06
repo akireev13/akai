@@ -80,7 +80,7 @@ struct MessageListView: View {
                                     }
                                 }
 
-                                if !message.isUser && message.id == lastAssistantID && conversationState != .loading {
+                                if !message.isUser && !message.isWake && message.id == lastAssistantID && conversationState != .loading {
                                     Button(action: { onRegenerate(message) }) {
                                         Label("Regenerate", systemImage: "arrow.clockwise")
                                     }
@@ -100,7 +100,7 @@ struct MessageListView: View {
                                 showLoader: !message.isUser && !message.done,
                                 queued: queued.contains(message.id),
                                 joining: joining.contains(message.id),
-                                canRegenerate: message.id == lastAssistantID && conversationState != .loading,
+                                canRegenerate: !message.isWake && message.id == lastAssistantID && conversationState != .loading,
                                 bubbleWidth: windowWidth > 0 ? min(windowWidth * 0.78, 640) : 640,
                                 editing: editMessage?.id == message.id,
                                 editMessage: $editMessage,

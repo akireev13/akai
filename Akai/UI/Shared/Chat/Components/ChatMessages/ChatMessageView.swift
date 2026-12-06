@@ -99,6 +99,10 @@ struct ChatMessageView: View {
 
     private var assistantBody: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if message.isWake {
+                QueuedCaption(text: "Background work finished", identifier: "message-wake", systemImage: "terminal")
+            }
+
             if !message.reasoning.isEmpty {
                 reasoning
             }
@@ -314,10 +318,11 @@ struct MessageBlock: Identifiable {
 struct QueuedCaption: View {
     var text: LocalizedStringKey
     var identifier: String
+    var systemImage = "clock"
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "clock")
+            Image(systemName: systemImage)
                 .appFont(size: Metrics.type(12))
             Text(text)
                 .appFont(size: Metrics.type(13))

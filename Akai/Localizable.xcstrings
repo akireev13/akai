@@ -603,6 +603,26 @@
         }
       }
     },
+    "Background work": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фоновая работа"
+          }
+        }
+      }
+    },
+    "Background work finished": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фоновая работа завершена"
+          }
+        }
+      }
+    },
     "Builds, git and scripts work": {
       "localizations": {
         "ru": {
@@ -949,6 +969,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Свёрнуто"
+          }
+        }
+      }
+    },
+    "Command": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Команда"
           }
         }
       }
@@ -3215,12 +3245,94 @@
         }
       }
     },
+    "Running %lld commands": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Running %lld command"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Running %lld commands"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "В фоне: %lld команды"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "В фоне: %lld команд"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "В фоне: %lld команда"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "В фоне: %lld команды"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Running a command": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Команда в фоне"
+          }
+        }
+      }
+    },
     "Running in %@": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Выполняется в %@"
+          }
+        }
+      }
+    },
+    "Running in the background": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работает в фоне"
+          }
+        }
+      }
+    },
+    "Running · %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В фоне · %@"
           }
         }
       }
@@ -3641,6 +3753,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Остановить"
+          }
+        }
+      }
+    },
+    "Stop background work": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановить фоновую работу"
           }
         }
       }
@@ -4411,6 +4533,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Открепить"
+          }
+        }
+      }
+    },
+    "Unread": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не прочитано"
           }
         }
       }
