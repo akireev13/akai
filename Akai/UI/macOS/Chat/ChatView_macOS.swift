@@ -97,8 +97,13 @@ struct ChatView: View {
                     .padding(.vertical, 4)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background {
-                        ChromeFade(edge: .top)
-                            .padding(.bottom, -20)
+                        VStack(spacing: 0) {
+                            Palette.background
+                            ChromeFade(edge: .top)
+                                .frame(height: 24)
+                        }
+                        .padding(.bottom, -24)
+                        .allowsHitTesting(false)
                     }
                 }
             }

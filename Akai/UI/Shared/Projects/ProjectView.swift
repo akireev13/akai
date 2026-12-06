@@ -1,3 +1,4 @@
+import MarkdownUI
 import SwiftUI
 import UniformTypeIdentifiers
 #if os(iOS)
@@ -296,8 +297,9 @@ struct ProjectView: View {
                         .appFont(size: ConnectionsLook.titleSize, weight: chat.unread ? .semibold : .regular)
                         .foregroundStyle(Palette.text)
                         .lineLimit(1)
-                    if !chat.preview.isEmpty {
-                        Text(verbatim: chat.preview)
+                    let preview = ChatPreview.plain(chat.preview)
+                    if !preview.isEmpty {
+                        Text(verbatim: preview)
                             .appFont(size: ConnectionsLook.smallSize)
                             .foregroundStyle(Palette.secondaryText)
                             .lineLimit(1)
@@ -709,5 +711,16 @@ struct ProjectRowMenu<Items: View>: View {
         .fixedSize()
         .padding(.leading, ConnectionsLook.trailingGap)
         .accessibilityLabel(Text("More"))
+    }
+}
+
+enum ChatPreview {
+    static func plain(_ text: String) -> String {
+        guard !text.isEmpty else { return "" }
+        return MarkdownContent(text).renderPlainText()
+            .replacingOccurrences(of: "\\|?(\\s*:?-{3,}:?\\s*\\|)+", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "\\s*\\|\\s*", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
