@@ -135,14 +135,12 @@ struct BrowserWindow: View {
     @AppStorage("colorScheme") private var colorScheme: AppColorScheme = .system
 
     var body: some View {
-        Group {
-            if let target {
-                BrowserView(url: target.url, chrome: .toolbar, closeTitle: nil)
-                    .onDisappear {
-                        Browser.closed(target)
-                    }
+        BrowserView(url: target?.url ?? Browser.claude, chrome: .toolbar, closeTitle: nil)
+            .onDisappear {
+                if let target {
+                    Browser.closed(target)
+                }
             }
-        }
         .frame(minWidth: 560, idealWidth: 1100, maxWidth: .infinity, minHeight: 420, idealHeight: 780, maxHeight: .infinity)
         .background(BrowserWindowHook())
         .preferredColorScheme(colorScheme.toiOSFormat)
