@@ -20,6 +20,8 @@ STATUS = {"queued": "queued", "running": "running", "waiting": "waiting_for_appr
 TERMINAL = {"completed", "failed", "cancelled"}
 OPAQUE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._~:+/=\-]{0,511}")
 LEVELS = {"sonnet": "Sonnet", "opus": "Opus", "fable": "Fable"}
+EFFORTS = ["low", "medium", "high", "xhigh", "max"]
+DEFAULT_EFFORTS = {"sonnet": "high", "opus": "xhigh", "fable": "xhigh"}
 LABELS = {
     "ru": {"Bash": "Команда", "Read": "Читаю файл", "Write": "Пишу файл", "Edit": "Правлю файл", "Glob": "Ищу файлы",
            "Grep": "Ищу в файлах", "WebSearch": "Ищу в интернете", "WebFetch": "Открываю страницу", "TodoWrite": "План"},
@@ -278,6 +280,8 @@ class Run:
         self.ago = 0.0
         self.joins = []
         self.closed = False
+        self.level = state.level
+        self.effort = state.effort_of(state.level)
 
     @property
     def done(self):
@@ -556,6 +560,7 @@ class State:
         self.messages = {}
         self.runs = {}
         self.level = "opus"
+        self.efforts = {}
         self.chat_holder = {}
         self.chat_waiters = collections.defaultdict(collections.deque)
         self.slot_holders = set()
@@ -568,6 +573,22 @@ class State:
                                      "hidden": False, "unread": False, "deleted": False, "title_by_user": False, "level": None}
         self.messages[session_id] = []
         return self.sessions[session_id]
+
+    def effort_of(self, level, requested=None):
+        for choice in (requested, self.efforts.get(level)):
+            if choice in EFFORTS:
+                return choice
+        return DEFAULT_EFFORTS[level]
+
+    def choose_effort(self, level, effort):
+        if effort in (None, "default"):
+            self.efforts.pop(level, None)
+        else:
+            self.efforts[level] = effort
+
+    def levels_json(self):
+        return [{"id": key, "title": title, "efforts": list(EFFORTS), "default_effort": DEFAULT_EFFORTS[key], "effort": self.efforts.get(key)}
+                for key, title in LEVELS.items()]
 
     def session(self, session_id):
         row = self.sessions.get(session_id) if opaque(session_id) else None
@@ -609,7 +630,7 @@ class State:
             if run.parts:
                 closed = run.message_id
                 output = run.text_so_far()
-                data = {"parts": run.parts, "files": [], "model": LEVELS.get(self.level), "status": "completed", "usage": None}
+                data = {"parts": run.parts, "files": [], "model": LEVELS.get(run.level), "status": "completed", "usage": None}
                 rows.insert(at, {"id": closed, "session_id": run.session_id, "role": "assistant", "created": time.time(), "run_id": run.id,
                                  "joined_run_id": None, "data": data})
                 run.parts = []
@@ -721,13 +742,15 @@ class State:
                 })
         return rows
 
-    def start(self, session, text, attachments=None, language="ru", behaviour=None, topic=None, ago=0.0):
+    def start(self, session, text, attachments=None, language="ru", behaviour=None, topic=None, ago=0.0, level=None, effort=None):
         for other in self.runs.values():
             if other.session_id == session["id"] and not other.done:
                 for prompt in other.prompts.values():
                     if not prompt.done:
                         prompt.done, prompt.value = True, None
         run = Run(self, session["id"], text, attachments or [], behaviour or behaviour_of(text), topic or topic_of(text), language)
+        run.level = level if level in LEVELS else self.level
+        run.effort = self.effort_of(run.level, effort)
         run.ago = ago
         run.created = time.time() - ago
         run.user_message_id = new_id("msg")
@@ -796,11 +819,11 @@ class State:
             run.usage = {"input_tokens": 1800 + 3 * len(run.text), "output_tokens": max(1, len(output) // 3),
                          "duration_ms": int((time.time() - run.started) * 1000)}
         if run.parts or status != "cancelled":
-            data = {"parts": run.parts, "files": [], "model": LEVELS.get(self.level), "status": status, "usage": run.usage}
+            data = {"parts": run.parts, "files": [], "model": LEVELS.get(run.level), "status": status, "usage": run.usage}
             self.add_message(run.message_id, run.session_id, "assistant", data, run_id=run.id)
             self.touch(run.session_id)
             session = self.sessions[run.session_id]
-            session["level"] = self.level
+            session["level"] = run.level
             if not session.get("title"):
                 first = next((row["data"].get("text") for row in self.messages[run.session_id] if row["role"] == "user"), "") or ""
                 session["title"] = short(first, 48) or None
@@ -849,6 +872,8 @@ class State:
                             for prompt in run.prompts.values() if not prompt.done],
                 "output": run.text_so_far() if run.done else None,
                 "created": run.created,
+                "level": run.level,
+                "effort": run.effort,
             })
         return {
             "scenario": self.scenario,
@@ -858,6 +883,8 @@ class State:
             "hold_joins": self.hold_joins,
             "pending_joins": sum(len(run.joins) for run in self.runs.values()),
             "start_delay": self.start_delay,
+            "level": self.level,
+            "efforts": dict(self.efforts),
             "sessions": [dict(self.session_json(row), message_ids=[item["id"] for item in self.messages[row["id"]]],
                               user_texts=[item["data"].get("text") or "" for item in self.messages[row["id"]] if item["role"] == "user"])
                          for row in self.sessions_sorted()],
@@ -1166,6 +1193,7 @@ class Handler(BaseHTTPRequestHandler):
                 "hub_login_proxy": False,
                 "hub_fork_turns": True,
                 "hub_levels": list(LEVELS),
+                "hub_efforts": {key: {"efforts": list(EFFORTS), "default": DEFAULT_EFFORTS[key]} for key in LEVELS},
             },
             "endpoints": {"responses": {"method": "POST", "path": "/v1/responses"}},
         })
@@ -1206,13 +1234,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def me(self):
         with COND:
-            level = HUB.state.level
+            state = HUB.state
+            level, effort, levels = state.level, state.effort_of(state.level), state.levels_json()
         self.send_json(200, {
             "name": "andrei",
             "display": "Андрей",
             "email": "andrei@example.org",
             "level": level,
-            "levels": [{"id": key, "title": title} for key, title in LEVELS.items()],
+            "effort": effort,
+            "levels": levels,
             "login": {"logged_in": True, "email": "andrei@example.org"},
             "claude": self.claude_record(),
             "storage": {"used": 1288490188, "total": 10737418240, "free": 9448928052},
@@ -1226,6 +1256,19 @@ class Handler(BaseHTTPRequestHandler):
         with COND:
             HUB.state.level = self.data["level"]
         self.send_json(200, {"level": self.data["level"]})
+
+    def set_effort(self):
+        if self.data.get("level") is not None and self.data.get("level") not in LEVELS:
+            return self.error(400, "invalid_params", "Unknown level")
+        effort = self.data.get("effort")
+        if effort not in (None, "default") and effort not in EFFORTS:
+            return self.error(400, "invalid_params", f"Effort must be one of: {', '.join(EFFORTS)}")
+        with COND:
+            state = HUB.state
+            level = self.data.get("level") or state.level
+            state.choose_effort(level, effort)
+            payload = {"level": level, "effort": state.effort_of(level), "levels": state.levels_json()}
+        self.send_json(200, payload)
 
     def claude(self):
         self.send_json(200, self.claude_record())
@@ -1395,6 +1438,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.error(400, "bad_request", "Empty input")
             if self.data.get("model") in LEVELS:
                 state.level = self.data["model"]
+            level = self.data.get("level") if self.data.get("level") in LEVELS else state.level
+            if self.data.get("effort") == "default" or self.data.get("effort") in EFFORTS:
+                state.choose_effort(level, self.data["effort"])
+            options = self.data.get("model_options")
+            reasoning = options.get("reasoning") if isinstance(options, dict) else None
+            requested = reasoning.get("effort") if isinstance(reasoning, dict) else None
             if session is None:
                 session = state.add_session()
             joinable = state.join and self.data.get("join") is True and not re.match(r"^/(sonnet|opus|fable|status|login|logout)\b", text, re.IGNORECASE)
@@ -1402,7 +1451,7 @@ class Handler(BaseHTTPRequestHandler):
             if target:
                 joined_id = state.join_run(target, text, files)
             else:
-                run = state.start(session, text, files, language=self.language)
+                run = state.start(session, text, files, language=self.language, level=level, effort=requested)
         if target:
             self.log_message("run %s joined %s session=%s", joined_id, target.id, session["id"])
             return self.send_json(202, {"run_id": joined_id, "id": joined_id, "session_id": session["id"], "status": "joined", "joined": target.id})
@@ -1640,6 +1689,7 @@ ROUTES = [
     route("POST", rf"/v1/runs/{SEGMENT}/resolve-unknown", Handler.resolve_unknown),
     route("GET", r"/x/me", Handler.me),
     route("PUT", r"/x/level", Handler.set_level),
+    route("PUT", r"/x/effort", Handler.set_effort),
     route("GET", r"/x/claude", Handler.claude),
     route("GET", r"/x/login", Handler.claude),
     route("POST", r"/x/claude/reconnect", Handler.reconnect),
