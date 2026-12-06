@@ -142,6 +142,11 @@ final class HubClient: @unchecked Sendable {
         return list.data
     }
 
+    func session(_ id: String) async throws -> HubSession {
+        let envelope: HubSessionEnvelope = try await send("GET", "/api/sessions/\(id)")
+        return envelope.session
+    }
+
     func createSession(title: String?) async throws -> String {
         var body: [String: Any] = [:]
         if let title, !title.isEmpty {

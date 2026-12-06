@@ -112,6 +112,42 @@ func hubDate(_ seconds: Double?) -> Date? {
     return Date(timeIntervalSince1970: seconds > 100_000_000_000 ? seconds / 1000 : seconds)
 }
 
+struct HubRunRef: Codable, Hashable {
+    enum Status: String, Codable {
+        case queued
+        case running
+        case waiting = "waiting_for_approval"
+    }
+
+    var runID: String
+    var status: Status
+
+    init(runID: String, status: Status) {
+        self.runID = runID
+        self.status = status
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case runID = "run_id"
+        case status
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: DynamicKey.self)
+        guard let id = c.string("run_id") ?? c.string("id") else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "run without id"))
+        }
+        runID = id
+        status = c.string("status").flatMap(Status.init(rawValue:)) ?? .running
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(runID, forKey: .runID)
+        try c.encode(status, forKey: .status)
+    }
+}
+
 struct HubSession: Decodable, Identifiable, Hashable {
     var id: String
     var title: String
@@ -121,8 +157,9 @@ struct HubSession: Decodable, Identifiable, Hashable {
     var unread: Bool
     var archived: Bool
     var hidden: Bool
+    var runs: [HubRunRef]
 
-    init(id: String, title: String, preview: String = "", updatedAt: Date = .now, pinned: Bool = false, unread: Bool = false) {
+    init(id: String, title: String, preview: String = "", updatedAt: Date = .now, pinned: Bool = false, unread: Bool = false, runs: [HubRunRef] = []) {
         self.id = id
         self.title = title
         self.preview = preview
@@ -131,6 +168,7 @@ struct HubSession: Decodable, Identifiable, Hashable {
         self.unread = unread
         self.archived = false
         self.hidden = false
+        self.runs = runs
     }
 
     init(from decoder: Decoder) throws {
@@ -146,6 +184,20 @@ struct HubSession: Decodable, Identifiable, Hashable {
         unread = c.bool("unread") ?? false
         archived = c.bool("archived") ?? false
         hidden = c.bool("hidden") ?? false
+        runs = c.decode("runs", as: [Lenient<HubRunRef>].self)?.compactMap(\.value) ?? []
+    }
+}
+
+struct HubSessionEnvelope: Decodable {
+    let session: HubSession
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: DynamicKey.self)
+        if let session = c.decode("session", as: HubSession.self) {
+            self.session = session
+        } else {
+            session = try HubSession(from: decoder)
+        }
     }
 }
 

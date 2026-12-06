@@ -40,6 +40,9 @@ struct ApplicationEntry: View {
             async let me: () = account.refresh()
             async let list: () = chats.loadConversations()
             _ = await (me, list)
+#if DEBUG
+            await chats.openRequestedChat()
+#endif
         }
 #if os(macOS)
         .onChange(of: accountStore.credentials) { _, _ in

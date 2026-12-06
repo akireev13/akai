@@ -65,12 +65,25 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
     @ViewBuilder
     private var sendButton: some View {
         if conversationStore.conversationState == .loading {
-            Button(action: conversationStore.stopGenerate) {
-                PrimaryDisc(systemImage: "stop.fill", enabled: true)
+            HStack(spacing: 4) {
+                if canSend && !recording {
+                    Button(action: onSend) {
+                        SendPill()
+                    }
+                    .buttonStyle(PrimaryDiscStyle())
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .help(Text("Send"))
+                    .accessibilityLabel(Text("Send"))
+                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing)))
+                }
+                Button(action: conversationStore.stopGenerate) {
+                    PrimaryDisc(systemImage: "stop.fill", enabled: true)
+                }
+                .buttonStyle(PrimaryDiscStyle())
+                .help(Text("Stop"))
+                .accessibilityLabel(Text("Stop"))
             }
-            .buttonStyle(PrimaryDiscStyle())
-            .help(Text("Stop"))
-            .accessibilityLabel(Text("Stop"))
+            .animation(.easeOut(duration: 0.2), value: canSend)
         } else if recording {
             Color.clear
                 .scaledFrame(width: Metrics.control, height: Metrics.control)
@@ -134,6 +147,30 @@ struct PrimaryDisc: View {
         } else if #available(iOS 26, macOS 26, *) {
             Color.clear.glassEffect(.regular, in: Circle())
         }
+    }
+}
+
+struct SendPill: View {
+    @Environment(\.discPressed) private var pressed
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "arrow.up")
+                .appFont(size: Metrics.type(15), weight: .semibold)
+                .foregroundStyle(Palette.primary)
+            Text("Send")
+                .appFont(size: Metrics.type(13), weight: .semibold)
+                .foregroundStyle(Palette.text)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 8)
+        .scaledFrame(height: Metrics.type(30))
+        .background(Palette.primary.opacity(pressed ? 0.18 : 0.1), in: Capsule())
+        .overlay(Capsule().stroke(Palette.primary.opacity(0.4), lineWidth: 1))
+        .scaleEffect(pressed ? 0.96 : 1)
+        .animation(.interactiveSpring(response: 0.2, dampingFraction: 1), value: pressed)
+        .scaledFrame(height: Metrics.control)
+        .contentShape(Rectangle())
     }
 }
 

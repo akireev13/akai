@@ -15,6 +15,7 @@ import AppKit
 struct MessageListView: View {
     var messages: [ChatMessage]
     var conversationState: ConversationState
+    var queued: Set<String> = []
     @Binding var editMessage: ChatMessage?
     var onAnswer: (ChatPrompt, String) -> Void
     var onRegenerate: (ChatMessage) -> Void
@@ -37,6 +38,10 @@ struct MessageListView: View {
 
     private var lastAssistantID: String? {
         messages.last(where: { !$0.isUser })?.id
+    }
+
+    private var streamingProgress: [Int] {
+        messages.filter { !$0.done }.map { $0.content.count + $0.tools.count + $0.prompts.count }
     }
 
     private func text(of message: ChatMessage) -> String {
@@ -91,7 +96,8 @@ struct MessageListView: View {
 
                             MessageRow(
                                 message: message,
-                                showLoader: conversationState == .loading && messages.last?.id == message.id,
+                                showLoader: !message.isUser && !message.done,
+                                queued: queued.contains(message.id),
                                 canRegenerate: message.id == lastAssistantID && conversationState != .loading,
                                 bubbleWidth: windowWidth > 0 ? min(windowWidth * 0.78, 640) : 640,
                                 editing: editMessage?.id == message.id,
@@ -123,7 +129,7 @@ struct MessageListView: View {
                         scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
                     }
                 }
-                .onChange(of: messages.last?.content) {
+                .onChange(of: streamingProgress) {
                     guard following else { return }
                     withAnimation(.easeOut(duration: 0.25)) {
                         scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
@@ -170,6 +176,7 @@ extension MessageListView {
 private struct MessageRow: View, Equatable {
     let message: ChatMessage
     let showLoader: Bool
+    let queued: Bool
     let canRegenerate: Bool
     let bubbleWidth: CGFloat
     let editing: Bool
@@ -178,7 +185,7 @@ private struct MessageRow: View, Equatable {
     let onRegenerate: (ChatMessage) -> Void
 
     static func == (lhs: MessageRow, rhs: MessageRow) -> Bool {
-        lhs.message == rhs.message && lhs.showLoader == rhs.showLoader && lhs.canRegenerate == rhs.canRegenerate
+        lhs.message == rhs.message && lhs.showLoader == rhs.showLoader && lhs.queued == rhs.queued && lhs.canRegenerate == rhs.canRegenerate
             && lhs.bubbleWidth == rhs.bubbleWidth && lhs.editing == rhs.editing
     }
 
@@ -186,6 +193,7 @@ private struct MessageRow: View, Equatable {
         ChatMessageView(
             message: message,
             showLoader: showLoader,
+            queued: queued,
             canRegenerate: canRegenerate,
             bubbleWidth: bubbleWidth,
             editMessage: $editMessage,

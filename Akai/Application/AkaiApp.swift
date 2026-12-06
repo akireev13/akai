@@ -22,6 +22,7 @@ struct AkaiApp: App {
         WatchLink.shared.activate()
 #if DEBUG
         DemoMode.apply()
+        HubHook.apply()
 #if os(macOS)
         MacAccess.shared.applyE2E()
 #endif

@@ -4,6 +4,15 @@ import SwiftUI
 import AppKit
 #endif
 
+enum HubHook {
+    @MainActor
+    static func apply() {
+        let defaults = UserDefaults.standard
+        guard DemoMode.screen == nil, let server = defaults.string(forKey: "AkaiHubURL").flatMap(URL.init(string:)), let key = defaults.string(forKey: "AkaiHubKey"), !key.isEmpty else { return }
+        AccountStore.shared.credentials = HubCredentials(baseURL: server, apiKey: key, name: "probe", display: "Андрей", email: nil)
+    }
+}
+
 enum DemoMode {
     static let screen: String? = UserDefaults.standard.string(forKey: "AkaiDemo")
 

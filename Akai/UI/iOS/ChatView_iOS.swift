@@ -154,6 +154,7 @@ struct ChatView: View {
                 MessageListView(
                     messages: conversationStore.messages,
                     conversationState: conversationState,
+                    queued: conversationStore.queuedMessageIDs,
                     editMessage: $editMessage,
                     onAnswer: conversationStore.answer,
                     onRegenerate: conversationStore.regenerate

@@ -387,7 +387,7 @@ def composer():
     row("Shell surface", C(MCI, "if (conduitSupportsNativeGlass() && _isRouteVisible) {"), "glass, or the fallback shell",
         S(COMP, ".chromeSurface(ComposerShape(), shadow: true)"), "`chromeSurface(ComposerShape(), shadow: true)`")
     row("Inner horizontal inset", C(MCI, "static const double _composerHorizontalInset = Spacing.sm;"), "Spacing.sm 8",
-        S(COMP, ".padding(.horizontal, 8)"), "8")
+        S(COMP, ".padding(.horizontal, 8)", n=1), "8")
     row("Control size", C(MCI, "static const double _composerControlSize = TouchTarget.minimum;"), "44",
         S(COMP, ".scaledFrame(width: Metrics.control, height: Metrics.control)", n=1, after="struct ComposerIcon: View {"), "`Metrics.control` = type(44)")
     row("Gap between controls", C(MCI, "const SizedBox(width: Spacing.xs),", n=2, after=compact), "Spacing.xs 4",
@@ -463,6 +463,16 @@ def primary_disc():
         glyph, "regular")
     row("Enabled fill", [C(MCI, "final effectiveColor = color ?? theme.buttonPrimary;"), C(EXT, "Color get buttonPrimary => variant.primary;")], "buttonPrimary = primary",
         S(COMP, ".fill(Palette.primary)", n=1, after=disc), "`primary`")
+    pill = "struct SendPill: View {"
+    row("Send while Claude works", [C(MCI, "final bool showQueueAction ="), C(MCI, "label: l10n.queueDraftAction,"), C(MCI, "? theme.buttonPrimary.withValues(alpha: 0.10)"),
+                                    C(MCI, "? theme.buttonPrimary.withValues(alpha: 0.4)"), C(MCI, "horizontal: dense ? Spacing.sm : Spacing.md,"), C(MCI, "fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,"),
+                                    C(EN, '"queueDraftAction": "Queue",'), C(RU, '"queueDraftAction": "В очередь",')],
+        "with text typed during a reply: an active pill beside Stop, primary 10% fill, 40% border, 8 side inset, label 13 w600, “Queue” / «В очередь»",
+        [S(COMP, "if canSend && !recording {"), S(COMP, "SendPill()"), S(COMP, ".background(Palette.primary.opacity(pressed ? 0.18 : 0.1), in: Capsule())"),
+         S(COMP, ".overlay(Capsule().stroke(Palette.primary.opacity(0.4), lineWidth: 1))"), S(COMP, ".padding(.horizontal, 8)", n=1, after=pill),
+         S(COMP, ".appFont(size: Metrics.type(13), weight: .semibold)", n=1, after=pill), S(COMP, 'Image(systemName: "arrow.up")', n=1, after=pill), xc("Send", "Отправить")],
+        "with text typed while the chat works: the same pill beside Stop, arrow.up and “Send” / «Отправить»",
+        DEVIATION + "The server holds the message itself (and, once it can, adds it to the running answer), so the pill sends now instead of keeping a queue on the device.")
     row("Enabled glyph", C(EXT, "Color get buttonPrimaryText => _onSurfaceColor(variant.primary);"), "buttonPrimaryText (white / black)",
         S(COMP, ".foregroundStyle(enabled ? Palette.onPrimary : Palette.text.opacity(0.38))"), "`onPrimary`")
     row("Disabled fill", [C(CPB, "context.conduitTheme.textPrimary.withValues(alpha: 0.1);"), C(MCI, "widget.enabled && !_isRecording && !isGenerating;")],
@@ -481,7 +491,7 @@ def primary_disc():
         "Conduit's `surfaceContainerHighest` 95% is the Android background (`androidShowBackground`).")
     row("Press scale", C(CPB, "static const double pressedScale = 0.9;"), "0.9", S(COMP, ".scaleEffect(pressed ? 0.9 : 1)"), "0.9")
     row("Press spring", [C(CPB, "static const double pressResponse = 0.2;"), C(CPB, "ratio: 1,")], "response 0.2, critically damped",
-        S(COMP, ".animation(.interactiveSpring(response: 0.2, dampingFraction: 1), value: pressed)"), "response 0.2, damping 1")
+        S(COMP, ".animation(.interactiveSpring(response: 0.2, dampingFraction: 1), value: pressed)", n=1, after="struct PrimaryDisc: View {"), "response 0.2, damping 1")
     row("Press dim", [C(CPB, "static const double pressedDim = 0.2;"), C(CPB, "final page = Theme.of(context).scaffoldBackgroundColor;")], "fill blends 20% toward the page; glyph unchanged",
         S(COMP, ".overlay(Circle().fill(Palette.background.opacity(pressed ? 0.2 : 0)))"), "`background` at 20% over the fill, under the glyph")
     row("Send glyph", C(MCI, "iosSymbol: hasUploadsInProgress ? null : 'arrow.up',"), "arrow.up",
@@ -575,6 +585,17 @@ def user_bubble():
         "`userMessageSize` 17, `text`")
     row("Attachments to bubble", C(UMB, "if (hasText) const SizedBox(height: Spacing.xs),"), "Spacing.xs 4 (also above a bubble without attachments)",
         [S(CMV, "VStack(alignment: .trailing, spacing: 4) {"), S(CMV, ".padding(.top, attachments.isEmpty ? 4 : 0)")], "4, also above a bubble without attachments")
+    row("Queued caption", [C(UMB, "_buildHeldCaption(),"), C(UMB, "Platform.isIOS ? CupertinoIcons.clock : Icons.schedule,"), C(UMB, "size: IconSize.xs,", n=1, after="Widget _buildHeldCaption() {"),
+                           C(UMB, "style: AppTypography.small.copyWith(color: theme.textSecondary),"), C(UMB, "const SizedBox(width: Spacing.xs),", n=1, after="Widget _buildHeldCaption() {"),
+                           C(UMB, "const SizedBox(height: Spacing.xs),", n=1, after="] else if (_heldByServer) ...[")],
+        "under the bubble while the server holds the message behind a running reply: clock 12, bodySmall 13 textSecondary, 4 between, 4 above",
+        [S(CMV, "QueuedCaption()"), S(CMV, 'Image(systemName: "clock")'), S(CMV, ".appFont(size: Metrics.type(12))", n=1, after="struct QueuedCaption: View {"),
+         S(CMV, ".appFont(size: Metrics.type(13))", n=1, after="struct QueuedCaption: View {"), S(CMV, ".foregroundStyle(Palette.secondaryText)", n=1, after="struct QueuedCaption: View {"),
+         S(CMV, "HStack(spacing: 4) {", n=1, after="struct QueuedCaption: View {"), S(CMV, ".padding(.top, 4)", n=1, after="struct QueuedCaption: View {"), S(STORE, "var queuedMessageIDs: Set<String> {")],
+        "under the bubble from `run.queued` to `run.running`: clock type(12), type(13) `secondaryText`, 4 between, 4 above")
+    row("Queued caption text", [C(EN, '"chatHeldMessageWaiting": "Waiting for the current reply to finish",'), C(RU, '"chatHeldMessageWaiting": "Ожидает завершения текущего ответа",')],
+        "“Waiting for the current reply to finish” / «Ожидает завершения текущего ответа»", [S(CMV, 'Text("Queued")', n=1), xc("Queued", "В очереди")], "“Queued” / «В очереди»",
+        DEVIATION + "Andrei's wording: the message may also wait for a free place among the person's chats, not only for this chat's reply.")
     row("Edit and copy", C(UMB, "cupertinoIcon: CupertinoIcons.pencil,"), "Edit sits in the bubble's context menu; no action row under user messages",
         [S(MLV, 'Label("Edit", systemImage: "pencil")'), S(MLV, 'Label("Copy", systemImage: "doc.on.doc")')],
         "Edit and Copy in the message's context menu; no action row under user messages")
@@ -634,7 +655,7 @@ def reasoning():
                            C(RU, '"thinking": "Думаю...",'), C(RU, '"thoughtForDuration": "Думал {duration}",')],
         "“Thinking…”, “Thought for {duration}” / «Думаю...», «Думал {duration}»",
         [S(CMV, 'return String(localized: "Thought for \\(duration)")'), S(CMV, 'return String(localized: "Thoughts")'), S(CMV, "guard let seconds = message.reasoningSeconds, seconds >= 1 else {"),
-         S(STORE, "pendingReasoningSeconds += max(0, Int(Date.now.timeIntervalSince(started).rounded()))"), xc("Thought for %@", "Думал %@"), xc("Thoughts", "Мысли"), xc("Thinking…", "Думаю…")],
+         S(STORE, "buffers[token]?.reasoningSeconds += max(0, Int(Date.now.timeIntervalSince(started).rounded()))"), xc("Thought for %@", "Думал %@"), xc("Thoughts", "Мысли"), xc("Thinking…", "Думаю…")],
         "“Thinking…”, “Thought for {duration}”, “Thoughts” / «Думаю…», «Думал {duration}», «Мысли»; duration timed on the device from the first reasoning chunk to the first answer chunk, short localized units like Claude's “21s” (“Думал 21 с”, “Думал 1 мин”)",
         "Conduit's server times the block and formats the duration in English only; reasoning in history has no timing here, so it reads “Thoughts” like Conduit's untimed blocks. «Думаю…» uses the ellipsis character.")
     row("Thinking row height", C(STF, "const double kStreamingTurnFooterRowHeight = 44;"), "44",
@@ -873,6 +894,21 @@ def sidebar():
         "15 textSecondary, tabular figures",
         [S(CHL, ".appFont(size: Metrics.type(15))", n=1, after="Text(verbatim: RecencyStamp.text(conversation.updatedAt))"), S(CHL, ".monospacedDigit()")],
         "type(15) `secondaryText`, monospaced digits")
+    row("Working chat", [C(CT, "} else if (isLoading || isGenerating) {"), C(CT, "child: AdaptiveProgressIndicator(", n=1, after="} else if (isLoading || isGenerating) {"),
+                         C(CT, "width: IconSize.sm,", n=1, after="} else if (isLoading || isGenerating) {")],
+        "a 16 spinner in place of the date while the server generates",
+        [S(CHL, "case .working:", n=1, after=row_fn), S(CHL, "ProgressView()", n=1, after=(row_fn, "case .working:")), S(CHL, ".scaledFrame(width: Metrics.type(16), height: Metrics.type(16))", n=1, after=(row_fn, "case .working:")), S(STORE, "func activity(for conversation: Conversation) -> Activity {")],
+        "a small `ProgressView` in a type(16) box in place of the date while the chat has queued or running runs (the server's `runs` or the device's own)")
+    row("Chat waiting for an answer", [C(CT, "if (isAwaitingApproval && !isLoading) {"), C(CT, "Platform.isIOS", n=1, after="if (isAwaitingApproval && !isLoading) {"),
+                                       C(CT, "color: theme.warning,", n=1, after="if (isAwaitingApproval && !isLoading) {"), C(CT, "size: IconSize.sm,", n=1, after="if (isAwaitingApproval && !isLoading) {")],
+        "hand_raised_fill 16 in warning, in place of the spinner while a tool call waits for approval",
+        [S(CHL, "case .waiting:", n=1, after=row_fn), S(CHL, 'Image(systemName: "hand.raised.fill")'), S(CHL, ".foregroundStyle(Palette.warning)", n=1, after=(row_fn, "case .waiting:")), S(CHL, ".appFont(size: Metrics.type(16))", n=1, after=(row_fn, "case .waiting:"))],
+        "hand.raised.fill type(16) in `warning`, in place of the spinner while a run waits on an approval card or a question")
+    row("Working labels", [C(EN, '"chatWaitingForApproval": "Waiting for approval",'), C(RU, '"chatWaitingForApproval": "Ожидает подтверждения",')],
+        "spoken and tooltip: “Waiting for approval” / «Ожидает подтверждения»",
+        [S(CHL, '.accessibilityValue(activityLabel(state))'), xc("Claude is working", "Claude работает"), xc("Waiting for your answer", "Ждёт вашего ответа")],
+        "the row's value and tooltip: “Claude is working” / «Claude работает», “Waiting for your answer” / «Ждёт вашего ответа»",
+        DEVIATION + "Claude's questions wait on the same mark, so the label names an answer, not an approval; the spinner gets a spoken label too.")
     row("Unread dot", [C(CT, "const double kSidebarUnreadDotDiameter = 8;"), C(CT, "color: theme.textPrimary,", n=1, after="key: const ValueKey<String>('conversation-unread-indicator'),"),
                        C(CT, "if (unread) ...[unreadDot, const SizedBox(width: Spacing.sm)],")],
         "8, textPrimary, 8 before the title", [S(CHL, ".frame(width: 8, height: 8)"), S(CHL, ".fill(Palette.text)"), S(CHL, "HStack(spacing: 8) {", n=1, after=row_fn)],

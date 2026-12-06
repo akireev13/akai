@@ -69,6 +69,7 @@ struct ChatView: View {
                     MessageListView(
                         messages: conversationStore.messages,
                         conversationState: conversationStore.conversationState,
+                        queued: conversationStore.queuedMessageIDs,
                         editMessage: $editMessage,
                         onAnswer: conversationStore.answer,
                         onRegenerate: conversationStore.regenerate

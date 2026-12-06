@@ -43,6 +43,7 @@ struct ConversationHistoryList: View {
     var onDelete: (_ conversation: Conversation) -> ()
     var onRename: (_ conversation: Conversation, _ title: String) -> ()
     var onTogglePin: (_ conversation: Conversation) -> ()
+    var activity: (_ conversation: Conversation) -> ConversationStore.Activity = { _ in .idle }
 
     @State private var renaming: Conversation?
     @State private var newTitle = ""
@@ -117,6 +118,7 @@ struct ConversationHistoryList: View {
     private func row(_ conversation: Conversation) -> some View {
         let selected = selectedConversation?.id == conversation.id
         let unread = conversation.unread && !selected
+        let state = activity(conversation)
         return Button(action: { onTap(conversation) }) {
             HStack(spacing: 8) {
                 if unread {
@@ -130,13 +132,30 @@ struct ConversationHistoryList: View {
                     .foregroundStyle(Palette.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                Text(verbatim: RecencyStamp.text(conversation.updatedAt))
-                    .appFont(size: Metrics.type(15))
-                    .monospacedDigit()
-                    .foregroundStyle(Palette.secondaryText)
-                    .lineLimit(1)
-                    .fixedSize()
+                switch state {
+                case .waiting:
+                    Image(systemName: "hand.raised.fill")
+                        .appFont(size: Metrics.type(16))
+                        .foregroundStyle(Palette.warning)
+                        .scaledFrame(width: Metrics.type(16), height: Metrics.type(16))
+                        .help(Text("Waiting for your answer"))
+                        .transition(.opacity)
+                case .working:
+                    ProgressView()
+                        .controlSize(.small)
+                        .scaledFrame(width: Metrics.type(16), height: Metrics.type(16))
+                        .help(Text("Claude is working"))
+                        .transition(.opacity)
+                case .idle:
+                    Text(verbatim: RecencyStamp.text(conversation.updatedAt))
+                        .appFont(size: Metrics.type(15))
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.secondaryText)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
             }
+            .animation(.easeOut(duration: 0.2), value: state)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .scaledFrame(minHeight: Metrics.control)
@@ -150,6 +169,8 @@ struct ConversationHistoryList: View {
             .animation(.easeOut(duration: 0.15), value: selectedConversation?.id)
         }
         .buttonStyle(SidebarRowStyle())
+        .accessibilityIdentifier("chat-row-\(conversation.id)")
+        .accessibilityValue(activityLabel(state))
         .padding(.horizontal, 8)
         .padding(.vertical, 1)
         .contextMenu(menuItems: {
@@ -171,6 +192,17 @@ struct ConversationHistoryList: View {
             }
         })
         .id("\(conversation.id)|\(conversation.pinned)|\(conversation.name)")
+    }
+}
+
+private func activityLabel(_ state: ConversationStore.Activity) -> Text {
+    switch state {
+    case .working:
+        return Text("Claude is working")
+    case .waiting:
+        return Text("Waiting for your answer")
+    case .idle:
+        return Text(verbatim: "")
     }
 }
 

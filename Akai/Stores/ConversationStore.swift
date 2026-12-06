@@ -14,32 +14,61 @@ import SwiftUI
 final class ConversationStore {
     static let shared = ConversationStore()
 
+    enum Activity: Equatable {
+        case idle
+        case working
+        case waiting
+    }
+
+    struct LiveRun: Equatable {
+        enum Status: Equatable {
+            case starting
+            case queued
+            case running
+            case waiting
+        }
+
+        let token: String
+        let order: Int
+        var runID: String?
+        var key: String
+        var userMessageID: String?
+        var assistantID: String?
+        var status: Status
+        var segments: [String] = []
+    }
+
+    private struct RunBuffer {
+        var text = ""
+        var reasoning = ""
+        var reasoningStartedAt: Date?
+        var reasoningSeconds = 0
+    }
+
     var conversations: [Conversation] = []
     var selectedConversation: Conversation?
     var messages: [ChatMessage] = []
-    var conversationState: ConversationState = .completed
     var draft: [PendingAttachment] = []
     var draftFolders: [ChatAttachment] = []
     var isLoadingMessages = false
+    private(set) var liveRuns: [String: LiveRun] = [:]
+    private var failure: String?
+    private var forking = false
+    private var draftKey = ConversationStore.newDraftKey()
 
-    private var runTask: Task<Void, Never>?
-    private var activeRun: ActiveRun?
-    private var uploads: [UUID: Task<Void, Never>] = [:]
-    private var pendingText = ""
-    private var pendingReasoning = ""
-    private var reasoningStartedAt: Date?
-    private var pendingReasoningSeconds = 0
-    private var startRequest: Task<HubRunStarted, Error>?
-    private var flushScheduled = false
-    private var lastFlush = Date.distantPast
+    @ObservationIgnored private var stash: [String: [ChatMessage]] = [:]
+    @ObservationIgnored private var followers: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var starts: [String: Task<HubRunStarted, Error>] = [:]
+    @ObservationIgnored private var sequences: [String: Int] = [:]
+    @ObservationIgnored private var buffers: [String: RunBuffer] = [:]
+    @ObservationIgnored private var uploads: [UUID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var reloading: Set<String> = []
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var runCounter = 0
+    @ObservationIgnored private var flushScheduled = false
+    @ObservationIgnored private var lastFlush = Date.distantPast
 
-    private struct ActiveRun {
-        let runID: String
-        let assistantID: String
-        var sessionID: String?
-        var lastSeq: Int?
-        var finished = false
-    }
+    private static let reasoningEvents: Set<String> = ["reasoning.delta", "response.reasoning.delta", "response.reasoning_text.delta"]
 
     init() {
         conversations = ChatCache.loadConversations()
@@ -73,20 +102,82 @@ final class ConversationStore {
         account.client
     }
 
+    private static func newDraftKey() -> String {
+        "draft-" + UUID().uuidString
+    }
+
+    var currentKey: String {
+        selectedConversation?.id ?? draftKey
+    }
+
+    var conversationState: ConversationState {
+        if forking || hasLiveRuns(currentKey) {
+            return .loading
+        }
+        if let failure {
+            return .error(message: failure)
+        }
+        return .completed
+    }
+
     var isRunning: Bool {
         conversationState == .loading
     }
 
+    var queuedMessageIDs: Set<String> {
+        let key = currentKey
+        return Set(liveRuns.values.filter { $0.key == key && $0.status == .queued }.compactMap(\.userMessageID))
+    }
+
+    func activity(for conversation: Conversation) -> Activity {
+        let local = liveRuns.values.filter { $0.key == conversation.id }
+        let followed = Set(local.compactMap(\.runID))
+        if local.contains(where: { $0.status == .waiting }) || conversation.runs.contains(where: { $0.status == .waiting && !followed.contains($0.runID) }) {
+            return .waiting
+        }
+        if !local.isEmpty || !conversation.runs.isEmpty {
+            return .working
+        }
+        return .idle
+    }
+
+    private func hasLiveRuns(_ key: String) -> Bool {
+        liveRuns.values.contains { $0.key == key }
+    }
+
+    private func runs(for key: String) -> [LiveRun] {
+        liveRuns.values.filter { $0.key == key }.sorted { $0.order < $1.order }
+    }
+
+    private func isFollowing(_ runID: String) -> Bool {
+        liveRuns.values.contains { $0.runID == runID }
+    }
+
+    private func nextOrder() -> Int {
+        runCounter += 1
+        return runCounter
+    }
+
     func reset() {
-        runTask?.cancel()
-        runTask = nil
-        activeRun = nil
+        for task in followers.values {
+            task.cancel()
+        }
+        followers = [:]
+        starts = [:]
+        sequences = [:]
+        buffers = [:]
+        stash = [:]
+        refreshTask?.cancel()
+        refreshTask = nil
+        liveRuns = [:]
         conversations = []
         messages = []
         selectedConversation = nil
         draft = []
         draftFolders = []
-        conversationState = .completed
+        failure = nil
+        forking = false
+        draftKey = Self.newDraftKey()
         ChatCache.clear()
     }
 
@@ -95,7 +186,7 @@ final class ConversationStore {
         do {
             let list = try await client.sessions().filter { !$0.archived && !$0.hidden }
             var sorted = list.sorted { $0.updatedAt > $1.updatedAt }
-            if let selected = selectedConversation, !sorted.contains(where: { $0.id == selected.id }), isRunning {
+            if let selected = selectedConversation, !sorted.contains(where: { $0.id == selected.id }), hasLiveRuns(selected.id) {
                 sorted.insert(selected, at: 0)
             }
             withAnimation {
@@ -105,8 +196,28 @@ final class ConversationStore {
                 selectedConversation = fresh
             }
             ChatCache.saveConversations(sorted)
+            if let selected = selectedConversation, !reloading.contains(selected.id), selected.runs.contains(where: { ref in !isFollowing(ref.runID) }) {
+                if !hasLiveRuns(selected.id) {
+                    await reloadMessages(selected.id)
+                }
+                await attach(selected.id)
+            }
+            scheduleRefresh()
         } catch {
             account.handle(error)
+        }
+    }
+
+    private func scheduleRefresh() {
+        let pending = conversations.contains { conversation in
+            conversation.runs.contains { ref in !isFollowing(ref.runID) }
+        }
+        guard pending, refreshTask == nil else { return }
+        refreshTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled, let self else { return }
+            self.refreshTask = nil
+            await self.loadConversations()
         }
     }
 
@@ -114,16 +225,27 @@ final class ConversationStore {
         if selectedConversation?.id == conversation.id, !messages.isEmpty {
             return
         }
-        if isRunning {
-            detachRun()
-        }
+        park()
         selectedConversation = conversation
-        conversationState = .completed
-        messages = ChatCache.loadMessages(conversation.id)
+        failure = nil
         if let index = conversations.firstIndex(where: { $0.id == conversation.id }) {
             conversations[index].unread = false
         }
+        if let parked = stash.removeValue(forKey: conversation.id) {
+            messages = parked
+            return
+        }
+        messages = ChatCache.loadMessages(conversation.id)
+        reloading.insert(conversation.id)
         await reloadMessages(conversation.id)
+        reloading.remove(conversation.id)
+        await attach(conversation.id)
+    }
+
+    private func park() {
+        let key = currentKey
+        guard hasLiveRuns(key) else { return }
+        stash[key] = messages
     }
 
     func reloadMessages(_ sessionID: String) async {
@@ -132,7 +254,7 @@ final class ConversationStore {
         defer { isLoadingMessages = false }
         do {
             let rows = try await client.messages(sessionID)
-            guard selectedConversation?.id == sessionID, activeRun == nil else { return }
+            guard selectedConversation?.id == sessionID, !hasLiveRuns(sessionID) else { return }
             let mapped = ConversationStore.carryPrompts(from: messages, into: ConversationStore.map(rows))
             messages = mapped
             ChatCache.saveMessages(mapped, for: sessionID)
@@ -147,6 +269,59 @@ final class ConversationStore {
             }
             account.handle(error)
         }
+    }
+
+    func attach(_ sessionID: String) async {
+        guard let client, currentKey == sessionID else { return }
+        let fresh = try? await client.session(sessionID)
+        guard currentKey == sessionID else { return }
+        if let fresh {
+            update(sessionID, save: false) { $0.runs = fresh.runs }
+        }
+        guard !liveRuns.values.contains(where: { $0.key == sessionID && $0.runID == nil }) else { return }
+        let refs = fresh?.runs ?? selectedConversation?.runs ?? []
+        let missing = refs.filter { !isFollowing($0.runID) }
+        guard !missing.isEmpty else { return }
+        let owners = Self.askers(of: refs, in: messages)
+        for ref in missing {
+            let token = UUID().uuidString
+            let userID = owners[ref.runID]
+            if let userID, let index = messages.firstIndex(where: { $0.id == userID }) {
+                messages[index].runID = ref.runID
+            }
+            let status: LiveRun.Status
+            switch ref.status {
+            case .queued:
+                status = .queued
+            case .running:
+                status = .running
+            case .waiting:
+                status = .waiting
+            }
+            liveRuns[token] = LiveRun(token: token, order: nextOrder(), runID: ref.runID, key: sessionID, userMessageID: userID, assistantID: nil, status: status)
+            if status != .queued {
+                withAssistant(token) { _ in }
+            }
+            followers[token] = Task { @MainActor [weak self] in
+                await self?.follow(token)
+            }
+        }
+    }
+
+    static func askers(of refs: [HubRunRef], in messages: [ChatMessage]) -> [String: String] {
+        var owners: [String: String] = [:]
+        for ref in refs {
+            if let message = messages.last(where: { $0.isUser && $0.runID == ref.runID }) {
+                owners[ref.runID] = message.id
+            }
+        }
+        guard owners.count < refs.count else { return owners }
+        let asks = messages.filter(\.isUser).suffix(refs.count)
+        guard asks.count == refs.count else { return owners }
+        for (ref, message) in zip(refs, asks) where owners[ref.runID] == nil && !owners.values.contains(message.id) {
+            owners[ref.runID] = message.id
+        }
+        return owners
     }
 
     static func carryPrompts(from old: [ChatMessage], into fresh: [ChatMessage]) -> [ChatMessage] {
@@ -181,7 +356,7 @@ final class ConversationStore {
                     let name = url.lastPathComponent.isEmpty ? "image" : url.lastPathComponent
                     attachments.append(ChatAttachment(id: url.absoluteString, name: name, mime: "image/*", url: url))
                 }
-                result.append(ChatMessage(id: row.id, role: "user", content: row.text, attachments: attachments, createdAt: row.createdAt ?? .now))
+                result.append(ChatMessage(id: row.id, role: "user", content: row.text, attachments: attachments, createdAt: row.createdAt ?? .now, runID: row.runID))
             case "assistant":
                 let tools = row.toolCalls.map { ToolActivity(id: $0.id, name: $0.name, preview: $0.preview, done: true, failed: false) }
                 let prompts = row.prompts.map { prompt in
@@ -197,7 +372,35 @@ final class ConversationStore {
                 continue
             }
         }
-        return result.filter { !$0.content.isEmpty || !$0.attachments.isEmpty || !$0.tools.isEmpty || !$0.prompts.isEmpty }
+        return grouped(result.filter { !$0.content.isEmpty || !$0.attachments.isEmpty || !$0.tools.isEmpty || !$0.prompts.isEmpty })
+    }
+
+    static func grouped(_ messages: [ChatMessage]) -> [ChatMessage] {
+        var lastAsk: [String: Int] = [:]
+        for (index, message) in messages.enumerated() where message.isUser {
+            if let runID = message.runID {
+                lastAsk[runID] = index
+            }
+        }
+        guard !lastAsk.isEmpty else { return messages }
+        var answers: [String: [ChatMessage]] = [:]
+        var rest: [ChatMessage] = []
+        for (index, message) in messages.enumerated() {
+            if !message.isUser, let runID = message.runID, let ask = lastAsk[runID], ask < index {
+                answers[runID, default: []].append(message)
+            } else {
+                rest.append(message)
+            }
+        }
+        var result: [ChatMessage] = []
+        for message in rest {
+            result.append(message)
+            if message.isUser, let runID = message.runID, let list = answers[runID], rest.last(where: { $0.isUser && $0.runID == runID })?.id == message.id {
+                result += list
+                answers[runID] = nil
+            }
+        }
+        return result
     }
 
     static func characterOffset(_ text: String, scalars offset: Int) -> Int {
@@ -206,14 +409,22 @@ final class ConversationStore {
         return text.distance(from: text.startIndex, to: at)
     }
 
-    func newConversation() {
-        if isRunning {
-            detachRun()
+    static func answerSlot(in list: [ChatMessage], after userID: String?) -> Int {
+        guard let userID, let user = list.firstIndex(where: { $0.id == userID }) else { return list.count }
+        var index = user + 1
+        while index < list.count, !list[index].isUser {
+            index += 1
         }
+        return index
+    }
+
+    func newConversation() {
+        park()
         withAnimation(.easeOut(duration: 0.3)) {
+            draftKey = Self.newDraftKey()
             selectedConversation = nil
             messages = []
-            conversationState = .completed
+            failure = nil
         }
     }
 
@@ -231,6 +442,11 @@ final class ConversationStore {
     }
 
     func delete(_ conversation: Conversation) async {
+        for run in runs(for: conversation.id) {
+            followers[run.token]?.cancel()
+            finish(run.token)
+        }
+        stash[conversation.id] = nil
         withAnimation {
             conversations.removeAll { $0.id == conversation.id }
         }
@@ -248,7 +464,7 @@ final class ConversationStore {
         }
     }
 
-    private func update(_ id: String, _ change: (inout Conversation) -> Void) {
+    private func update(_ id: String, save: Bool = true, _ change: (inout Conversation) -> Void) {
         if let index = conversations.firstIndex(where: { $0.id == id }) {
             change(&conversations[index])
         }
@@ -256,7 +472,9 @@ final class ConversationStore {
             change(&selected)
             selectedConversation = selected
         }
-        ChatCache.saveConversations(conversations)
+        if save {
+            ChatCache.saveConversations(conversations)
+        }
     }
 
     private func patch(_ id: String, _ fields: [String: Any]) {
@@ -341,7 +559,8 @@ final class ConversationStore {
     func send(text: String, editing: ChatMessage? = nil, voice: Bool = false) -> Bool {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let ready = draft.compactMap(\.file)
-        guard !isRunning, !draftIsUploading else { return false }
+        guard !forking, !draftIsUploading else { return false }
+        guard editing == nil || !isRunning else { return false }
         guard !prompt.isEmpty || !ready.isEmpty || !draftFolders.isEmpty else { return false }
         let attachments = draftFolders + ready.map { ChatAttachment($0) }
         withAnimation {
@@ -373,7 +592,8 @@ final class ConversationStore {
         let previous = selectedConversation
         guard let client else { return }
         messages = before
-        conversationState = .loading
+        failure = nil
+        forking = true
         Task {
             do {
                 var forked: String?
@@ -402,11 +622,12 @@ final class ConversationStore {
                     ChatCache.removeMessages(previous.id)
                     try? await client.updateSession(previous.id, fields: ["hidden": true])
                 }
-                conversationState = .completed
+                forking = false
                 start(text: text, attachments: attachments, history: isFork ? nil : history, sessionID: id)
             } catch {
                 account.handle(error)
-                fail(error.localizedDescription)
+                forking = false
+                failure = error.localizedDescription
             }
         }
     }
@@ -425,19 +646,25 @@ final class ConversationStore {
 
     private func start(text: String, attachments: [ChatAttachment], history: [[String: String]]?, sessionID: String?, voice: Bool = false) {
         guard let client else { return }
+        let key = currentKey
+        let busy = hasLiveRuns(key)
+        let token = UUID().uuidString
         let user = ChatMessage(id: "local-\(UUID().uuidString)", role: "user", content: text, attachments: attachments)
-        let assistant = ChatMessage(id: "local-\(UUID().uuidString)", role: "assistant", content: "", done: false)
+        var assistantID: String?
         withAnimation {
             messages.append(user)
-            messages.append(assistant)
-            conversationState = .loading
+            if !busy {
+                let assistant = ChatMessage(id: "local-\(UUID().uuidString)", role: "assistant", content: "", done: false)
+                messages.append(assistant)
+                assistantID = assistant.id
+            }
+            failure = nil
+            liveRuns[token] = LiveRun(token: token, order: nextOrder(), runID: nil, key: key, userMessageID: user.id, assistantID: assistantID, status: busy ? .queued : .starting)
         }
         Haptics.shared.mediumTap()
-        reasoningStartedAt = nil
-        pendingReasoningSeconds = 0
         let level = account.level
-        runTask?.cancel()
-        runTask = Task {
+        followers[token] = Task { @MainActor [weak self] in
+            guard let self else { return }
             do {
                 let folders = attachments.compactMap(\.runItem)
 #if os(macOS)
@@ -448,60 +675,75 @@ final class ConversationStore {
                 let request = Task {
                     try await client.startRun(input: text, sessionID: sessionID, attachments: attachments.filter { !$0.isMacFolder }.compactMap(\.path), folders: folders, model: level, history: history, voice: voice)
                 }
-                startRequest = request
+                self.starts[token] = request
                 let started = try await request.value
-                if startRequest == request {
-                    startRequest = nil
-                }
+                self.starts[token] = nil
                 if Task.isCancelled { return }
-                let session = started.sessionID ?? sessionID
-                activeRun = ActiveRun(runID: started.runID, assistantID: assistant.id, sessionID: session)
-                if let index = messages.firstIndex(where: { $0.id == assistant.id }) {
-                    messages[index].runID = started.runID
+                guard self.liveRuns[token] != nil else { return }
+                self.liveRuns[token]?.runID = started.runID
+                if let session = started.sessionID ?? sessionID {
+                    self.adopt(token, session: session, firstMessage: text)
                 }
-                if let session {
-                    adopt(session: session, firstMessage: text)
+                if let run = self.liveRuns[token] {
+                    self.edit(run.key) { list in
+                        for index in list.indices where list[index].id == run.userMessageID || list[index].id == run.assistantID {
+                            list[index].runID = started.runID
+                        }
+                    }
                 }
-                await follow()
+                await self.follow(token)
             } catch {
                 if Task.isCancelled { return }
-                account.handle(error)
-                fail(error.localizedDescription)
+                self.account.handle(error)
+                self.fail(token, error.localizedDescription)
             }
         }
     }
 
-    private func adopt(session: String, firstMessage: String) {
+    private func adopt(_ token: String, session: String, firstMessage: String) {
+        guard let run = liveRuns[token] else { return }
+        let old = run.key
+        let wasCurrent = old == currentKey
+        if old != session {
+            for (other, item) in liveRuns where item.key == old {
+                liveRuns[other]?.key = session
+            }
+            if !wasCurrent, let parked = stash.removeValue(forKey: old) {
+                stash[session] = parked
+            }
+        }
+        var conversation: Conversation
         if let index = conversations.firstIndex(where: { $0.id == session }) {
-            var conversation = conversations[index]
+            conversation = conversations[index]
             conversation.updatedAt = .now
             conversation.preview = firstMessage
             withAnimation {
                 conversations.remove(at: index)
                 conversations.insert(conversation, at: 0)
             }
-            selectedConversation = conversation
         } else {
-            let conversation = Conversation(id: session, title: "", preview: firstMessage, updatedAt: .now)
+            conversation = Conversation(id: session, title: "", preview: firstMessage, updatedAt: .now)
             withAnimation {
                 conversations.insert(conversation, at: 0)
             }
+        }
+        if wasCurrent {
             selectedConversation = conversation
         }
     }
 
-    private func follow() async {
+    private func follow(_ token: String) async {
         var failures = 0
-        while let run = activeRun, !run.finished, !Task.isCancelled {
+        while let run = liveRuns[token], let runID = run.runID, !Task.isCancelled {
             guard let client else { return }
             do {
-                for try await event in client.runEvents(run.runID, after: activeRun?.lastSeq) {
+                for try await event in client.runEvents(runID, after: sequences[token]) {
                     if Task.isCancelled { return }
                     failures = 0
                     if let seq = event.seq {
-                        activeRun?.lastSeq = seq
+                        sequences[token] = seq
                     }
-                    if apply(event) {
+                    if apply(event, to: token) {
                         return
                     }
                 }
@@ -509,27 +751,27 @@ final class ConversationStore {
                 if Task.isCancelled { return }
                 if let hubError = error as? HubError, hubError == .unauthorized {
                     account.handle(error)
-                    fail(hubError.localizedDescription)
+                    fail(token, hubError.localizedDescription)
                     return
                 }
                 if case HubError.server(let status, _, _) = error, status == 404 {
-                    await recoverFinished(run)
+                    await recoverFinished(token)
                     return
                 }
             }
-            if Task.isCancelled { return }
-            if let status = try? await client.runStatus(run.runID) {
+            if Task.isCancelled || liveRuns[token] == nil { return }
+            if let status = try? await client.runStatus(runID) {
                 failures = 0
                 if status.isTerminal {
-                    complete(output: status.output, status: status.status)
+                    complete(token, output: status.output, status: status.status)
                     return
                 }
-                restorePrompts(status.pending, runID: run.runID)
+                restorePrompts(status.pending, token: token)
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             } else {
                 failures += 1
                 if failures > 20 {
-                    fail(String(localized: "Lost connection to the server. The answer will appear when you open the chat again."))
+                    fail(token, String(localized: "Lost connection to the server. The answer will appear when you open the chat again."))
                     return
                 }
                 try? await Task.sleep(nanoseconds: UInt64(min(failures * 2, 15)) * 1_000_000_000)
@@ -537,71 +779,205 @@ final class ConversationStore {
         }
     }
 
-    private func recoverFinished(_ run: ActiveRun) async {
-        guard let client else { return }
-        if let status = try? await client.runStatus(run.runID), status.isTerminal {
-            complete(output: status.output, status: status.status)
-        } else if let session = run.sessionID {
-            activeRun = nil
-            conversationState = .completed
-            await reloadMessages(session)
+    private func recoverFinished(_ token: String) async {
+        guard let client, let run = liveRuns[token], let runID = run.runID else { return }
+        if let status = try? await client.runStatus(runID), status.isTerminal {
+            complete(token, output: status.output, status: status.status)
+        } else if !run.key.hasPrefix("draft-") {
+            let key = run.key
+            complete(token, output: nil, status: "completed")
+            if key == currentKey, !hasLiveRuns(key) {
+                await reloadMessages(key)
+            }
         } else {
-            fail(String(localized: "The answer was interrupted."))
+            fail(token, String(localized: "The answer was interrupted."))
         }
     }
 
-    private func assistantIndex() -> Int? {
-        guard let id = activeRun?.assistantID else { return nil }
-        return messages.lastIndex(where: { $0.id == id })
+    private func edit(_ key: String, _ change: (inout [ChatMessage]) -> Void) {
+        if key == currentKey {
+            change(&messages)
+        } else if var list = stash[key] {
+            change(&list)
+            stash[key] = list
+        }
     }
 
-    private func apply(_ event: HubRunEvent) -> Bool {
+    private func setStatus(_ token: String, _ status: LiveRun.Status) {
+        if let current = liveRuns[token]?.status, current != status {
+            liveRuns[token]?.status = status
+        }
+    }
+
+    private func started(_ token: String) {
+        guard let status = liveRuns[token]?.status, status == .starting || status == .queued else { return }
+        withAnimation {
+            setStatus(token, .running)
+        }
+        withAssistant(token) { _ in }
+    }
+
+    private func withAssistant(_ token: String, create: Bool = true, animation: Animation? = nil, _ change: (inout ChatMessage) -> Void) {
+        guard let run = liveRuns[token] else { return }
+        var created: String?
+        if let animation {
+            withAnimation(animation) {
+                created = mutateAssistant(run, create: create, change)
+            }
+        } else {
+            created = mutateAssistant(run, create: create, change)
+        }
+        if let created {
+            liveRuns[token]?.assistantID = created
+        }
+    }
+
+    private func mutateAssistant(_ run: LiveRun, create: Bool, _ change: (inout ChatMessage) -> Void) -> String? {
+        var created: String?
+        edit(run.key) { list in
+            var index = run.assistantID.flatMap { id in list.lastIndex(where: { $0.id == id }) }
+            if index == nil, create {
+                let message = ChatMessage(id: "local-\(UUID().uuidString)", role: "assistant", content: "", done: false, runID: run.runID)
+                let at = Self.answerSlot(in: list, after: run.userMessageID)
+                list.insert(message, at: at)
+                index = at
+                created = message.id
+            }
+            if let index {
+                change(&list[index])
+            }
+        }
+        return created
+    }
+
+    private func settleEarlierTool(_ token: String, id: String, failed: Bool, preview: String?) -> Bool {
+        guard let run = liveRuns[token], !run.segments.isEmpty else { return false }
+        var found = false
+        edit(run.key) { list in
+            for segment in run.segments.reversed() {
+                guard let index = list.lastIndex(where: { $0.id == segment }), let toolIndex = list[index].tools.firstIndex(where: { $0.id == id }) else { continue }
+                list[index].tools[toolIndex].done = true
+                list[index].tools[toolIndex].failed = failed
+                if let preview, !preview.isEmpty {
+                    list[index].tools[toolIndex].preview = preview
+                }
+                found = true
+                return
+            }
+        }
+        return found
+    }
+
+    private func fold(_ token: String, userMessageID: String) {
+        flush(token)
+        guard let run = liveRuns[token], run.userMessageID != userMessageID else { return }
+        if let id = run.assistantID {
+            var kept = false
+            edit(run.key) { list in
+                guard let index = list.lastIndex(where: { $0.id == id }) else { return }
+                let message = list[index]
+                if message.content.isEmpty, message.reasoning.isEmpty, message.tools.isEmpty, message.prompts.isEmpty, message.attachments.isEmpty {
+                    list.remove(at: index)
+                } else {
+                    list[index].done = true
+                    kept = true
+                }
+            }
+            if kept {
+                liveRuns[token]?.segments.append(id)
+            }
+        }
+        liveRuns[token]?.assistantID = nil
+        liveRuns[token]?.userMessageID = userMessageID
+        withAssistant(token, animation: .easeOut(duration: 0.2)) { _ in }
+    }
+
+    private func dropEmptyAssistant(_ token: String) {
+        guard let run = liveRuns[token], let id = run.assistantID else { return }
+        var dropped = false
+        edit(run.key) { list in
+            if let index = list.lastIndex(where: { $0.id == id }) {
+                let message = list[index]
+                if message.content.isEmpty, message.reasoning.isEmpty, message.tools.isEmpty, message.prompts.isEmpty, message.attachments.isEmpty {
+                    list.remove(at: index)
+                    dropped = true
+                }
+            }
+        }
+        if dropped {
+            liveRuns[token]?.assistantID = nil
+        }
+    }
+
+    private func apply(_ event: HubRunEvent, to token: String) -> Bool {
+        guard liveRuns[token] != nil else { return true }
         let name = event.event
-        if !["reasoning.delta", "response.reasoning.delta", "response.reasoning_text.delta"].contains(name) {
-            closeReasoning()
+        if !Self.reasoningEvents.contains(name) {
+            closeReasoning(token)
         }
         switch name {
         case "message.delta", "response.output_text.delta", "assistant.delta":
-            buffer(text: event.delta ?? "")
+            buffer(token, text: event.delta ?? "")
         case "reasoning.delta", "response.reasoning.delta", "response.reasoning_text.delta":
-            buffer(reasoning: event.delta ?? "")
+            buffer(token, reasoning: event.delta ?? "")
+        case "run.queued":
+            guard let status = liveRuns[token]?.status, status == .starting || status == .queued else { break }
+            withAnimation {
+                setStatus(token, .queued)
+                dropEmptyAssistant(token)
+            }
+        case "run.running", "run.started":
+            started(token)
         case "tool.started":
-            flush()
-            guard let index = assistantIndex() else { break }
+            flush(token)
+            started(token)
             let id = event.toolCallID ?? UUID().uuidString
-            if !messages[index].tools.contains(where: { $0.id == id }) {
-                withAnimation(.easeOut(duration: 0.2)) {
-                    messages[index].tools.append(ToolActivity(id: id, name: event.tool ?? "", preview: event.preview ?? "", done: false, failed: false))
+            withAssistant(token, animation: .easeOut(duration: 0.2)) { message in
+                if !message.tools.contains(where: { $0.id == id }) {
+                    message.tools.append(ToolActivity(id: id, name: event.tool ?? "", preview: event.preview ?? "", done: false, failed: false))
                 }
             }
         case "tool.completed", "tool.failed":
-            guard let index = assistantIndex() else { break }
-            if let id = event.toolCallID, let toolIndex = messages[index].tools.firstIndex(where: { $0.id == id }) {
-                messages[index].tools[toolIndex].done = true
-                messages[index].tools[toolIndex].failed = event.failed || name == "tool.failed"
-                if let preview = event.preview, !preview.isEmpty {
-                    messages[index].tools[toolIndex].preview = preview
+            if let id = event.toolCallID, settleEarlierTool(token, id: id, failed: event.failed || name == "tool.failed", preview: event.preview) {
+                break
+            }
+            withAssistant(token, create: false) { message in
+                if let id = event.toolCallID, let toolIndex = message.tools.firstIndex(where: { $0.id == id }) {
+                    message.tools[toolIndex].done = true
+                    message.tools[toolIndex].failed = event.failed || name == "tool.failed"
+                    if let preview = event.preview, !preview.isEmpty {
+                        message.tools[toolIndex].preview = preview
+                    }
+                } else if let toolIndex = message.tools.lastIndex(where: { !$0.done }) {
+                    message.tools[toolIndex].done = true
                 }
-            } else if let toolIndex = messages[index].tools.lastIndex(where: { !$0.done }) {
-                messages[index].tools[toolIndex].done = true
             }
         case "approval.request", "clarify.request":
-            flush()
-            guard let index = assistantIndex(), let promptID = event.promptID, let runID = activeRun?.runID else { break }
-            if !messages[index].prompts.contains(where: { $0.id == promptID }) {
-                let prompt = ChatPrompt(id: promptID, kind: name == "approval.request" ? .approval : .clarify, text: event.text ?? "", choices: event.choices, multiSelect: event.multiSelect, runID: runID, anchor: messages[index].content.count, connection: event.connection)
-                withAnimation {
-                    messages[index].prompts.append(prompt)
+            flush(token)
+            started(token)
+            guard let promptID = event.promptID, let runID = liveRuns[token]?.runID else { break }
+            var added = false
+            withAssistant(token, animation: .default) { message in
+                if !message.prompts.contains(where: { $0.id == promptID }) {
+                    message.prompts.append(ChatPrompt(id: promptID, kind: name == "approval.request" ? .approval : .clarify, text: event.text ?? "", choices: event.choices, multiSelect: event.multiSelect, runID: runID, anchor: message.content.count, connection: event.connection))
+                    added = true
                 }
+            }
+            setStatus(token, .waiting)
+            if added, liveRuns[token]?.key == currentKey {
                 Haptics.shared.mediumTap()
             }
         case "approval.settled", "clarify.settled":
-            guard let index = assistantIndex(), let promptID = event.promptID,
-                  let promptIndex = messages[index].prompts.firstIndex(where: { $0.id == promptID }) else { break }
-            if messages[index].prompts[promptIndex].state == .open {
-                withAnimation {
-                    messages[index].prompts[promptIndex].state = .expired
+            guard let promptID = event.promptID else { break }
+            var waiting = false
+            withAssistant(token, create: false, animation: .default) { message in
+                if let promptIndex = message.prompts.firstIndex(where: { $0.id == promptID }), message.prompts[promptIndex].state == .open {
+                    message.prompts[promptIndex].state = .expired
                 }
+                waiting = message.prompts.contains { $0.state == .open }
+            }
+            if !waiting, liveRuns[token]?.status == .waiting {
+                setStatus(token, .running)
             }
         case "login.required":
             let account = self.account
@@ -613,54 +989,52 @@ final class ConversationStore {
             Task {
                 await account.refresh()
             }
-        case "run.created":
-            if let session = event.sessionID, activeRun?.sessionID == nil {
-                activeRun?.sessionID = session
-            }
         case "file.created":
-            if let file = event.file, let index = assistantIndex() {
-                messages[index].addFiles([file])
+            if let file = event.file {
+                withAssistant(token) { $0.addFiles([file]) }
             }
         case "run.completed":
-            if !event.files.isEmpty, let index = assistantIndex() {
-                messages[index].addFiles(event.files)
+            if !event.files.isEmpty {
+                withAssistant(token) { $0.addFiles(event.files) }
             }
-            complete(output: event.output, status: "completed")
+            complete(token, output: event.output, status: "completed")
             return true
         case "run.cancelled", "run.canceled", "run.stopped":
-            complete(output: nil, status: "cancelled")
+            complete(token, output: nil, status: "cancelled")
             return true
         case "run.failed", "run.interrupted", "error":
-            complete(output: event.output, status: name == "run.interrupted" ? "interrupted" : "failed")
+            complete(token, output: event.output, status: name == "run.interrupted" ? "interrupted" : "failed")
             return true
         default:
             if name.contains("delta"), !name.contains("reasoning") {
-                buffer(text: event.delta ?? "")
+                buffer(token, text: event.delta ?? "")
             }
         }
         return false
     }
 
-    private func buffer(text: String) {
+    private func buffer(_ token: String, text: String) {
         guard !text.isEmpty else { return }
-        pendingText += text
-        closeReasoning()
+        started(token)
+        buffers[token, default: RunBuffer()].text += text
+        closeReasoning(token)
         scheduleFlush()
     }
 
-    private func buffer(reasoning: String) {
+    private func buffer(_ token: String, reasoning: String) {
         guard !reasoning.isEmpty else { return }
-        pendingReasoning += reasoning
-        if reasoningStartedAt == nil {
-            reasoningStartedAt = .now
+        started(token)
+        buffers[token, default: RunBuffer()].reasoning += reasoning
+        if buffers[token]?.reasoningStartedAt == nil {
+            buffers[token]?.reasoningStartedAt = .now
         }
         scheduleFlush()
     }
 
-    private func closeReasoning() {
-        guard let started = reasoningStartedAt else { return }
-        reasoningStartedAt = nil
-        pendingReasoningSeconds += max(0, Int(Date.now.timeIntervalSince(started).rounded()))
+    private func closeReasoning(_ token: String) {
+        guard let started = buffers[token]?.reasoningStartedAt else { return }
+        buffers[token]?.reasoningStartedAt = nil
+        buffers[token]?.reasoningSeconds += max(0, Int(Date.now.timeIntervalSince(started).rounded()))
     }
 
     private func scheduleFlush() {
@@ -672,138 +1046,174 @@ final class ConversationStore {
                 try? await Task.sleep(for: .seconds(wait))
             }
             self?.flushScheduled = false
-            self?.flush()
+            self?.flushAll()
         }
     }
 
-    private func flush() {
-        guard !pendingText.isEmpty || !pendingReasoning.isEmpty || pendingReasoningSeconds > 0 else { return }
+    private func flushAll() {
+        for token in buffers.keys {
+            flush(token)
+        }
+    }
+
+    private func flush(_ token: String) {
+        guard let buffer = buffers[token], !buffer.text.isEmpty || !buffer.reasoning.isEmpty || buffer.reasoningSeconds > 0 else { return }
         lastFlush = .now
-        guard let index = assistantIndex() else {
-            pendingText = ""
-            pendingReasoning = ""
-            pendingReasoningSeconds = 0
-            return
+        buffers[token]?.text = ""
+        buffers[token]?.reasoning = ""
+        buffers[token]?.reasoningSeconds = 0
+        withAssistant(token) { message in
+            message.content += buffer.text
+            message.reasoning += buffer.reasoning
+            if buffer.reasoningSeconds > 0 {
+                message.reasoningSeconds = (message.reasoningSeconds ?? 0) + buffer.reasoningSeconds
+            }
         }
-        messages[index].content += pendingText
-        messages[index].reasoning += pendingReasoning
-        if pendingReasoningSeconds > 0 {
-            messages[index].reasoningSeconds = (messages[index].reasoningSeconds ?? 0) + pendingReasoningSeconds
-        }
-        pendingText = ""
-        pendingReasoning = ""
-        pendingReasoningSeconds = 0
     }
 
-    private func complete(output: String?, status: String) {
-        closeReasoning()
-        flush()
-        let run = activeRun
-        activeRun?.finished = true
-        if let index = assistantIndex() {
+    private func complete(_ token: String, output: String?, status: String) {
+        closeReasoning(token)
+        flush(token)
+        guard let run = liveRuns[token] else { return }
+        let stopped = status == "cancelled" || status == "canceled" || status == "stopped"
+        let hasOutput = !(output ?? "").isEmpty
+        withAssistant(token, create: hasOutput || status == "failed" || status == "interrupted") { message in
             if let output, !output.isEmpty {
-                messages[index].content = output
+                message.content = output
             }
-            messages[index].done = true
-            messages[index].stopped = status == "cancelled" || status == "canceled" || status == "stopped"
-            messages[index].error = status == "failed" && messages[index].content.isEmpty
-            for promptIndex in messages[index].prompts.indices where messages[index].prompts[promptIndex].isOpen {
-                messages[index].prompts[promptIndex].state = .expired
+            message.done = true
+            message.stopped = stopped
+            message.error = status == "failed" && message.content.isEmpty
+            for promptIndex in message.prompts.indices where message.prompts[promptIndex].isOpen {
+                message.prompts[promptIndex].state = .expired
             }
-            for toolIndex in messages[index].tools.indices {
-                messages[index].tools[toolIndex].done = true
+            for toolIndex in message.tools.indices {
+                message.tools[toolIndex].done = true
             }
-            if status == "interrupted", messages[index].content.isEmpty {
-                messages[index].content = String(localized: "The answer was interrupted by a server restart. Send the message again.")
+            if status == "interrupted", message.content.isEmpty {
+                message.content = String(localized: "The answer was interrupted by a server restart. Send the message again.")
             }
         }
-        activeRun = nil
-        withAnimation {
-            conversationState = .completed
-        }
-        Haptics.shared.mediumTap()
-        if let session = run?.sessionID ?? selectedConversation?.id {
-            ChatCache.saveMessages(messages, for: session)
+        let current = run.key == currentKey
+        finish(token)
+        if current {
+            Haptics.shared.mediumTap()
         }
         Task {
             await loadConversations()
         }
     }
 
-    private func fail(_ message: String) {
-        closeReasoning()
-        flush()
-        if let index = assistantIndex() ?? messages.indices.last.flatMap({ messages[$0].isUser ? nil : $0 }) {
-            messages[index].done = true
-            messages[index].error = true
+    private func fail(_ token: String, _ message: String) {
+        closeReasoning(token)
+        flush(token)
+        guard let run = liveRuns[token] else { return }
+        withAssistant(token) { item in
+            item.done = true
+            item.error = true
         }
-        activeRun = nil
+        let current = run.key == currentKey
+        finish(token)
+        if current {
+            withAnimation {
+                failure = message
+            }
+        }
+    }
+
+    private func finish(_ token: String) {
+        guard let run = liveRuns[token] else { return }
+        followers[token] = nil
+        starts[token] = nil
+        sequences[token] = nil
+        buffers[token] = nil
         withAnimation {
-            conversationState = .error(message: message)
+            liveRuns[token] = nil
+        }
+        if let runID = run.runID {
+            for index in conversations.indices where conversations[index].runs.contains(where: { $0.runID == runID }) {
+                conversations[index].runs.removeAll { $0.runID == runID }
+            }
+            if var selected = selectedConversation, selected.runs.contains(where: { $0.runID == runID }) {
+                selected.runs.removeAll { $0.runID == runID }
+                selectedConversation = selected
+            }
+        }
+        let key = run.key
+        guard !key.hasPrefix("draft-") else { return }
+        if key == currentKey {
+            ChatCache.saveMessages(messages, for: key)
+        } else if let list = stash[key] {
+            ChatCache.saveMessages(list, for: key)
+            if !hasLiveRuns(key) {
+                stash[key] = nil
+            }
         }
     }
 
-    private func restorePrompts(_ pending: [HubPrompt], runID: String) {
-        guard let index = assistantIndex() else { return }
-        for prompt in pending where !messages[index].prompts.contains(where: { $0.id == prompt.id }) {
-            messages[index].prompts.append(ChatPrompt(id: prompt.id, kind: prompt.kind == .approval ? .approval : .clarify, text: prompt.text, choices: prompt.choices, multiSelect: prompt.multiSelect, runID: runID, anchor: messages[index].content.count, connection: prompt.connection))
+    private func restorePrompts(_ pending: [HubPrompt], token: String) {
+        guard !pending.isEmpty, let runID = liveRuns[token]?.runID else { return }
+        withAssistant(token) { message in
+            for prompt in pending where !message.prompts.contains(where: { $0.id == prompt.id }) {
+                message.prompts.append(ChatPrompt(id: prompt.id, kind: prompt.kind == .approval ? .approval : .clarify, text: prompt.text, choices: prompt.choices, multiSelect: prompt.multiSelect, runID: runID, anchor: message.content.count, connection: prompt.connection))
+            }
         }
-    }
-
-    private func detachRun() {
-        runTask?.cancel()
-        runTask = nil
-        activeRun = nil
-        pendingText = ""
-        pendingReasoning = ""
-        reasoningStartedAt = nil
-        pendingReasoningSeconds = 0
-        conversationState = .completed
+        setStatus(token, .waiting)
     }
 
     func stopGenerate() {
-        let run = activeRun
-        runTask?.cancel()
-        runTask = nil
-        if let run {
-            activeRun = run
-            complete(output: nil, status: "cancelled")
-        } else {
+        let candidates = runs(for: currentKey)
+        guard let run = candidates.first(where: { $0.status != .queued }) ?? candidates.first else {
             if let index = messages.lastIndex(where: { !$0.isUser && !$0.done }) {
                 messages[index].done = true
                 messages[index].stopped = true
             }
-            if let request = startRequest, let client {
-                startRequest = nil
-                Task {
-                    if let started = try? await request.value {
-                        try? await client.stopRun(started.runID)
-                    }
-                }
-            }
-            withAnimation {
-                conversationState = .completed
-            }
+            return
         }
         Haptics.shared.mediumTap()
-        guard let run, let client else { return }
-        Task {
-            try? await client.stopRun(run.runID)
+        stopRun(run)
+    }
+
+    private func stopRun(_ run: LiveRun) {
+        let token = run.token
+        let request = starts[token]
+        followers[token]?.cancel()
+        complete(token, output: nil, status: "cancelled")
+        guard let client else { return }
+        if let runID = run.runID {
+            Task {
+                try? await client.stopRun(runID)
+            }
+        } else if let request {
+            Task {
+                if let started = try? await request.value {
+                    try? await client.stopRun(started.runID)
+                }
+            }
+        }
+    }
+
+    func stopAll() {
+        while let run = runs(for: currentKey).last {
+            stopRun(run)
         }
     }
 
     func resumeIfNeeded() {
-        guard let run = activeRun, !run.finished else {
-            if let selected = selectedConversation, !isRunning {
-                Task {
-                    await reloadMessages(selected.id)
-                }
+        for (token, run) in liveRuns where run.runID != nil {
+            followers[token]?.cancel()
+            followers[token] = Task { @MainActor [weak self] in
+                await self?.follow(token)
             }
-            return
         }
-        runTask?.cancel()
-        runTask = Task {
-            await follow()
+        if let selected = selectedConversation, !hasLiveRuns(selected.id) {
+            let id = selected.id
+            Task {
+                reloading.insert(id)
+                await reloadMessages(id)
+                reloading.remove(id)
+                await attach(id)
+            }
         }
     }
 
@@ -867,6 +1277,7 @@ final class ConversationStore {
     }
 }
 
+
 #if DEBUG
 extension ConversationStore {
     private static let demoAnswer = """
@@ -900,9 +1311,8 @@ extension ConversationStore {
         withAnimation {
             messages.append(user)
             messages.append(assistant)
-            conversationState = .loading
+            startDemoRun(user: user.id, assistant: assistant.id)
         }
-        activeRun = ActiveRun(runID: "demo", assistantID: assistant.id, sessionID: nil)
         try? await Task.sleep(for: .seconds(1.2))
         let characters = Array(Self.demoAnswer)
         var position = 0
@@ -913,12 +1323,12 @@ extension ConversationStore {
             position += length
             step += 1
             if let event = Self.demoEvent(["event": "message.delta", "delta": piece]) {
-                _ = apply(event)
+                _ = apply(event, to: "demo")
             }
             try? await Task.sleep(for: .milliseconds(50))
         }
         if let event = Self.demoEvent(["event": "run.completed", "output": Self.demoAnswer]) {
-            _ = apply(event)
+            _ = apply(event, to: "demo")
         }
     }
 
@@ -962,16 +1372,15 @@ extension ConversationStore {
         withAnimation {
             messages.append(user)
             messages.append(assistant)
-            conversationState = .loading
+            startDemoRun(user: user.id, assistant: assistant.id)
         }
-        activeRun = ActiveRun(runID: "demo", assistantID: assistant.id, sessionID: nil)
         try? await Task.sleep(for: .seconds(1.2))
         await typeDemo(Self.demoIntro)
         for (index, item) in Self.demoQuestions.enumerated() {
             try? await Task.sleep(for: .seconds(0.6))
             let id = "demo-q.\(index)"
             if let event = Self.demoEvent(["event": "clarify.request", "prompt_id": id, "question": item.question, "choices": item.choices, "multi_select": item.multi]) {
-                _ = apply(event)
+                _ = apply(event, to: "demo")
             }
             if auto {
                 try? await Task.sleep(for: .seconds(2.4))
@@ -989,7 +1398,7 @@ extension ConversationStore {
         try? await Task.sleep(for: .seconds(1))
         await typeDemo("\n\n" + Self.demoPlan)
         if let event = Self.demoEvent(["event": "run.completed", "output": Self.demoIntro + "\n\n" + Self.demoPlan]) {
-            _ = apply(event)
+            _ = apply(event, to: "demo")
         }
     }
 
@@ -1025,7 +1434,7 @@ extension ConversationStore {
             position += length
             step += 1
             if let event = Self.demoEvent(["event": "message.delta", "delta": piece]) {
-                _ = apply(event)
+                _ = apply(event, to: "demo")
             }
             try? await Task.sleep(for: .milliseconds(50))
         }
@@ -1036,11 +1445,21 @@ extension ConversationStore {
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(150))
             if let event = Self.demoEvent(["event": "clarify.settled", "prompt_id": prompt.id]) {
-                _ = self?.apply(event)
+                _ = self?.apply(event, to: "demo")
             }
             try? await Task.sleep(for: .milliseconds(350))
             self?.setPromptState(prompt.id, .answered(answer))
         }
+    }
+
+    private func startDemoRun(user: String, assistant: String) {
+        liveRuns["demo"] = LiveRun(token: "demo", order: nextOrder(), runID: "demo", key: currentKey, userMessageID: user, assistantID: assistant, status: .running)
+    }
+
+    func openRequestedChat() async {
+        guard let id = UserDefaults.standard.string(forKey: "AkaiOpenChat"), !id.isEmpty, selectedConversation?.id != id else { return }
+        let conversation = conversations.first(where: { $0.id == id }) ?? Conversation(id: id, title: "")
+        await selectConversation(conversation)
     }
 
     private static func demoEvent(_ fields: [String: Any]) -> HubRunEvent? {

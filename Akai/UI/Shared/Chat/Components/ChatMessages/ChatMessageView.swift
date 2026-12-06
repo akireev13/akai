@@ -16,6 +16,7 @@ struct ChatMessageView: View {
     @StateObject private var speechSynthesizer = SpeechSynthesizer.shared
     var message: ChatMessage
     var showLoader: Bool = false
+    var queued: Bool = false
     var canRegenerate: Bool = false
     var bubbleWidth: CGFloat = 640
     @Binding var editMessage: ChatMessage?
@@ -80,7 +81,12 @@ struct ChatMessageView: View {
                 }
             }
 
+            if queued {
+                QueuedCaption()
+                    .transition(.opacity)
+            }
         }
+        .animation(.easeOut(duration: 0.2), value: queued)
         .padding(.top, attachments.isEmpty ? 4 : 0)
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
@@ -296,6 +302,22 @@ struct MessageBlock: Identifiable {
             blocks.append(MessageBlock(id: "\(message.id)-text-\(position)", kind: .text(shown, streaming: !message.done)))
         }
         return blocks
+    }
+}
+
+struct QueuedCaption: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "clock")
+                .appFont(size: Metrics.type(12))
+            Text("Queued")
+                .appFont(size: Metrics.type(13))
+        }
+        .foregroundStyle(Palette.secondaryText)
+        .padding(.top, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Queued"))
+        .accessibilityIdentifier("message-queued")
     }
 }
 

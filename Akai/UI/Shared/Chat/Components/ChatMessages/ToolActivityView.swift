@@ -56,6 +56,8 @@ struct ToolActivityView: View {
                         .truncationMode(.middle)
                         .showIf(!tool.preview.isEmpty)
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("tool-step")
                 .transition(.opacity)
             }
         }

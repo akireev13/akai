@@ -16,7 +16,7 @@ struct Chat: View {
 
     private static var startsWithMenu: Bool {
 #if DEBUG
-        return DemoMode.screen == "sidebar"
+        return DemoMode.screen == "sidebar" || UserDefaults.standard.bool(forKey: "AkaiShowSidebar")
 #else
         return false
 #endif

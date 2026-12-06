@@ -597,7 +597,7 @@ final class VoiceSession {
 
     private func send(_ text: String) {
         if conversations.isRunning {
-            conversations.stopGenerate()
+            conversations.stopAll()
         }
         guard conversations.send(text: text, voice: true) else {
             errorMessage = String(localized: "Could not send what you said. Try again.")

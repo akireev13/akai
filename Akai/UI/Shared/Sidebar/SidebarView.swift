@@ -53,7 +53,8 @@ struct SidebarView: View {
                         }
                     },
                     onRename: conversationStore.rename,
-                    onTogglePin: conversationStore.togglePin
+                    onTogglePin: conversationStore.togglePin,
+                    activity: conversationStore.activity(for:)
                 )
                 .padding(.bottom, 16)
             }
