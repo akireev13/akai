@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 import argparse
 import collections
+import hashlib
+import io
 import json
 import re
+import struct
 import sys
 import threading
 import time
 import traceback
 import uuid
+import zipfile
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 HEARTBEAT = 15
 TYPED_AFTER = 60
@@ -39,6 +44,13 @@ SKILLS = {
 }
 COPY = {"ru": "{title} (копия)", "en": "{title} (copy)"}
 UNTITLED = {"ru": "Без названия", "en": "Untitled"}
+WORKDIR = "/home/person/files"
+SKILL_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+MAX_PROJECTS = 100
+MIME = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "pdf": "application/pdf", "csv": "text/csv", "md": "text/markdown",
+        "txt": "text/plain", "json": "application/json", "zip": "application/zip",
+        "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
 
 COND = threading.Condition(threading.RLock())
 
@@ -223,6 +235,106 @@ def short_step(text):
     return ("Grep", "итоги недели")
 
 
+def project_line(project):
+    parts = [f"инструкции «{project['instruction']}»" if project["instruction"] else "инструкций нет"]
+    parts.append("скиллы " + ", ".join(project["skills"]) if project["skills"] else "скиллов нет")
+    parts.append("папки " + ", ".join(project["folders"]) if project["folders"] else "папок с Мака нет")
+    if project["files"]:
+        parts.append("файлы " + ", ".join(project["files"]))
+    return f"Проект «{project['name']}»: {', '.join(parts)}; работаю в {WORKDIR}/.projects/{project['id']}."
+
+
+def project_answer(project, text):
+    return (f"{project_line(project)}\n\n"
+            f"Принял: «{short(text, 40)}». Учту инструкции проекта и его скиллы.")
+
+
+def mime_of(name):
+    return MIME.get(name.rsplit(".", 1)[-1].lower() if "." in name else "", "application/octet-stream")
+
+
+def png(width, height, paint):
+    rows = bytearray()
+    for y in range(height):
+        rows.append(0)
+        for x in range(width):
+            rows.extend(paint(x, y))
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b"")
+
+
+def logo_png():
+    def paint(x, y):
+        dx, dy = x - 128, y - 128
+        if dx * dx + dy * dy < 88 * 88:
+            return (217, 119, 87) if (dx * dx + dy * dy > 60 * 60 or abs(dx) < 14) else (250, 244, 238)
+        return (250, 244, 238)
+    return png(256, 256, paint)
+
+
+def plan_png():
+    def paint(x, y):
+        inside = 20 <= x < 300 and 20 <= y < 200
+        if inside and (x < 24 or x >= 296 or y < 24 or y >= 196 or (160 <= x < 164 and y < 120) or (164 <= x < 296 and 120 <= y < 124 and not 200 <= x < 240)):
+            return (60, 60, 70)
+        if 24 <= x < 160 and 24 <= y < 196:
+            return (236, 230, 218)
+        return (248, 248, 250)
+    return png(320, 220, paint)
+
+
+def frontmatter(text):
+    meta, body = {}, text
+    lines = text.replace("\r\n", "\n").split("\n")
+    if lines and lines[0].strip() == "---":
+        for index in range(1, len(lines)):
+            if lines[index].strip() == "---":
+                for line in lines[1:index]:
+                    key, sep, value = line.partition(":")
+                    if sep:
+                        meta[key.strip()] = value.strip().strip("\"'")
+                body = "\n".join(lines[index + 1:]).lstrip("\n")
+                break
+    return meta, body
+
+
+def slug(text):
+    return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", (text or "").lower())).strip("-")[:64]
+
+
+class SkillError(Exception):
+    pass
+
+
+def skill_from_zip(data):
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(data))
+    except (zipfile.BadZipFile, ValueError):
+        raise SkillError("The file is not a zip archive")
+    names = []
+    for info in archive.infolist():
+        name = info.filename
+        if name.startswith("/") or "\\" in name or ".." in name.split("/"):
+            raise SkillError("The archive has an unsafe path")
+        if info.is_dir() or name.startswith("__MACOSX/") or name.rsplit("/", 1)[-1].startswith("._"):
+            continue
+        names.append(name)
+    found = sorted((name for name in names if name.rsplit("/", 1)[-1] == "SKILL.md" and name.count("/") <= 1), key=lambda name: name.count("/"))
+    if not found:
+        raise SkillError("No SKILL.md at the top of the archive or one level down")
+    top = found[0]
+    prefix = top[: -len("SKILL.md")]
+    meta, body = frontmatter(archive.read(top).decode("utf-8", "replace"))
+    name = slug(meta.get("name") or prefix.strip("/"))
+    if not name:
+        raise SkillError("The skill has no name")
+    description = meta.get("description") or next((line.strip("# ").strip() for line in body.splitlines() if line.strip()), name)
+    files = sorted(item[len(prefix):] for item in names if item.startswith(prefix) and item != top)
+    return {"name": name, "description": description[:1024], "body": body, "files": files}
+
+
 QUESTIONS = {
     "greeting": ("Какой тон выбрать для поздравления?", "Тон", ["Тёплый и неформальный", "Деловой", "С юмором"]),
     "generic": ("В каком формате подготовить результат?", "Формат", ["Таблица", "Короткий текст", "Презентация"]),
@@ -288,6 +400,7 @@ class Run:
         self.wake_row = False
         self.background = None
         self.hold = False
+        self.project = state.project_context(session_id)
 
     @property
     def done(self):
@@ -545,6 +658,13 @@ def play_approval(script):
 
 def play_short(script):
     run = script.run
+    if run.project:
+        project = run.project
+        script.think(f"Это чат проекта «{project['name']}»: следую его инструкциям.")
+        script.tool("Glob", f".projects/{project['id']}", seconds=0.8)
+        script.sleep(0.3)
+        script.say(project_answer(project, run.text), seconds=2.0)
+        return
     script.think("Короткий вопрос, отвечу сразу.")
     name, preview = short_step(run.text)
     script.tool(name, preview, seconds=0.8)
@@ -614,12 +734,17 @@ class State:
         self.events = []
         self.display = "Андрей"
         self.listeners = 0
+        self.projects = {}
+        self.macs = []
+        self.blobs = {}
+        self.requests = []
 
-    def add_session(self, session_id=None, title=None, created=None):
+    def add_session(self, session_id=None, title=None, created=None, project_id=None):
         now = created or time.time()
         session_id = session_id or new_id("ses")
         self.sessions[session_id] = {"id": session_id, "title": title, "created": now, "updated": now, "pinned": False, "archived": False,
-                                     "hidden": False, "unread": False, "deleted": False, "title_by_user": False, "level": None}
+                                     "hidden": False, "unread": False, "deleted": False, "title_by_user": False, "level": None,
+                                     "project_id": project_id}
         self.messages[session_id] = []
         return self.sessions[session_id]
 
@@ -638,6 +763,110 @@ class State:
     def levels_json(self):
         return [{"id": key, "title": title, "efforts": list(EFFORTS), "default_effort": DEFAULT_EFFORTS[key], "effort": self.efforts.get(key)}
                 for key, title in LEVELS.items()]
+
+    def add_mac(self, mac_id, name, folders, online=True):
+        now = time.time()
+        mac = {"id": str(mac_id), "name": name, "online": online, "model": "Mac15,12", "os": "macOS 26.1", "app": "1.6 (230)", "mode": "full",
+               "connected_at": now - 3600, "last_seen": now,
+               "folders": [{"id": folder_id, "name": folder_name, "path": path, "server_path": f"Mac/{name}/{folder_name}"}
+                           for folder_id, folder_name, path in folders]}
+        self.macs.append(mac)
+        return mac
+
+    def mac(self, mac_id):
+        return next((mac for mac in self.macs if mac["id"] == str(mac_id)), None)
+
+    def add_project(self, name, description="", instructions="", project_id=None, created=None):
+        now = created or time.time()
+        project_id = project_id or "prj_" + uuid.uuid4().hex[:24]
+        self.projects[project_id] = {"id": project_id, "name": name, "description": description, "instructions": instructions,
+                                     "skills": {}, "folders": [], "files": {}, "created": now, "updated": now}
+        return self.projects[project_id]
+
+    def project(self, project_id):
+        return self.projects.get(project_id) if isinstance(project_id, str) else None
+
+    def project_chats(self, project_id):
+        return [row for row in self.sessions.values() if not row["deleted"] and row.get("project_id") == project_id]
+
+    def put_skill(self, project, name, description, body, files=None, at=None):
+        old = project["skills"].get(name)
+        kept = files if files is not None else (old["files"] if old else [])
+        project["skills"][name] = {"name": name, "description": description, "body": body, "files": kept, "updated_at": at or time.time()}
+        project["updated"] = time.time()
+        return project["skills"][name]
+
+    def put_file(self, project, name, data, mime=None, at=None):
+        name = name.replace("/", "_").strip() or "file"
+        if name in project["files"]:
+            stem, dot, ext = name.rpartition(".")
+            stem, ext = (stem, "." + ext) if dot and stem else (name, "")
+            number = 2
+            while f"{stem} ({number}){ext}" in project["files"]:
+                number += 1
+            name = f"{stem} ({number}){ext}"
+        token = uuid.uuid4().hex
+        now = at or time.time()
+        project["files"][name] = {"name": name, "data": data, "mime": mime or mime_of(name), "modified": now, "token": token,
+                                  "etag": f"{len(data):x}-{hashlib.sha1(data).hexdigest()[:16]}"}
+        self.blobs[token] = (project["id"], name)
+        project["updated"] = time.time()
+        return project["files"][name]
+
+    def file_json(self, project, item, base):
+        return {"name": item["name"], "path": f".projects/{project['id']}/{item['name']}", "dir": False, "size": len(item["data"]),
+                "mime": item["mime"], "modified": item["modified"], "etag": item["etag"],
+                "url": f"{base}/x/f/{item['token']}/{quote(item['name'])}"}
+
+    def folder_json(self, item):
+        mac = self.mac(item["mac"])
+        shared = next((folder for folder in mac["folders"] if folder["id"] == item["folder"]), None) if mac else None
+        return {"mac": item["mac"], "folder": item["folder"], "name": shared["name"] if shared else item.get("name") or item["folder"],
+                "path": shared["path"] if shared else item.get("path") or "", "mac_name": mac["name"] if mac else "",
+                "online": bool(mac and mac["online"] and shared)}
+
+    def project_json(self, project, base):
+        chats = self.project_chats(project["id"])
+        return {
+            "id": project["id"],
+            "name": project["name"],
+            "description": project["description"],
+            "instructions": project["instructions"],
+            "skills": [{"name": skill["name"], "description": skill["description"], "updated_at": skill["updated_at"]}
+                       for skill in sorted(project["skills"].values(), key=lambda skill: skill["name"])],
+            "folders": [self.folder_json(item) for item in project["folders"]],
+            "files": [self.file_json(project, item, base) for item in sorted(project["files"].values(), key=lambda item: item["name"].lower())],
+            "chats": len(chats),
+            "created_at": project["created"],
+            "updated_at": project["updated"],
+            "last_active": max([project["updated"]] + [row["updated"] for row in chats]),
+        }
+
+    def projects_sorted(self, base):
+        found = [self.project_json(project, base) for project in self.projects.values()]
+        return sorted(found, key=lambda item: item["last_active"], reverse=True)
+
+    def project_context(self, session_id):
+        row = self.sessions.get(session_id)
+        project = self.project(row.get("project_id")) if row else None
+        if not project:
+            return None
+        first = next((line.strip() for line in project["instructions"].splitlines() if line.strip()), "")
+        return {"id": project["id"], "name": project["name"], "instruction": short(first, 80),
+                "skills": sorted(project["skills"]), "folders": [self.folder_json(item)["name"] for item in project["folders"]],
+                "files": sorted(project["files"], key=str.lower)}
+
+    def delete_project(self, project):
+        chats = self.project_chats(project["id"])
+        for row in chats:
+            for run in list(self.runs.values()):
+                if run.session_id == row["id"] and not run.done:
+                    self.stop(run)
+            row["deleted"] = True
+        for item in project["files"].values():
+            self.blobs.pop(item["token"], None)
+        del self.projects[project["id"]]
+        return len(chats)
 
     def session(self, session_id):
         row = self.sessions.get(session_id) if opaque(session_id) else None
@@ -775,6 +1004,7 @@ class State:
             "message_count": len(self.messages[row["id"]]),
             "model": LEVELS.get(row.get("level") or ""),
             "background": list(self.background.get(row["id"], [])),
+            "project_id": row.get("project_id"),
         }
         if runs:
             found["runs"] = self.live_runs(row["id"])
@@ -1057,10 +1287,10 @@ def seed_turn(state, session_id, at, question, answer, tools=(), reasoning=None)
                                                                 "usage": None}, run_id=run_id, created=at + 25)
 
 
-def seed_chat(state, session_id, title, minutes_ago, turns):
+def seed_chat(state, session_id, title, minutes_ago, turns, project_id=None):
     now = time.time()
     created = now - minutes_ago * 60 - 600
-    row = state.add_session(session_id, title, created)
+    row = state.add_session(session_id, title, created, project_id)
     row["level"] = "opus"
     at = created + 60
     for turn in turns:
@@ -1197,7 +1427,162 @@ def scenario_background(state):
     state.events.clear()
 
 
-SCENARIOS = {"probe": scenario_probe, "shots": scenario_shots, "background": scenario_background}
+MAC_FOLDERS = [("f1", "Shop", "/Users/andrei/Projects/Shop"), ("f2", "Договоры", "/Users/andrei/Documents/Договоры"),
+               ("f3", "Ремонт", "/Users/andrei/Documents/Ремонт")]
+
+
+def scenario_projects(state):
+    scenario_probe(state)
+    state.add_mac("2", "MacBook Air", MAC_FOLDERS)
+
+
+PRICE_CSV = """Товар;Закупка, €;Цена, €;Остаток
+Эфиопия Иргачеффе, 1 кг;18,40;25,00;42
+Колумбия Супремо, 1 кг;15,20;20,50;65
+Бразилия Сантос, 1 кг;12,80;17,50;80
+Кофемашина Lelit Anna;310,00;418,50;6
+Кемекс на 6 чашек;32,00;43,00;14
+"""
+
+SUPPLIERS_MD = """# Поставщики
+
+- **Kawa Import, Варшава** — зерно, поставка раз в две недели, оплата 14 дней.
+- **Lelit Italia** — кофемашины, предоплата 50 %, срок 3–4 недели.
+- **Chemex Corp** — посуда, только через дистрибьютора.
+"""
+
+ESTIMATE_CSV = """Помещение;Работы, ₽;Материалы, ₽
+Кухня;180 000;240 000
+Ванная;150 000;210 000
+Комната;120 000;160 000
+Коридор;60 000;70 000
+Итого;510 000;680 000
+"""
+
+WORDS_MD = """# Слова недели
+
+- **to touch base** — коротко созвониться, свериться
+- **a heads-up** — предупреждение заранее
+- **to follow up** — вернуться к вопросу, напомнить
+- **ballpark figure** — примерная цифра
+"""
+
+
+def scenario_projects_shots(state):
+    state.add_mac("2", "MacBook Air", MAC_FOLDERS)
+    now = time.time()
+    shop = state.add_project("Магазин", "Интернет-магазин кофе и склад в Варшаве",
+                             "Отвечай коротко и по делу. Цены всегда в евро.\n"
+                             "Магазин продаёт зерновой кофе и кофемашины, склад в Варшаве.\n"
+                             "Отчёты оформляй таблицей: товар, продажи, остаток.",
+                             project_id="prj_shop0000000000000000000", created=now - 20 * 86400)
+    state.put_skill(shop, "weekly-report", "Еженедельный отчёт по продажам: выручка, топ товаров и остатки на складе",
+                    "Собери продажи за последние 7 дней из выгрузки в папке Shop/exports.\n\n1. Выручка и число заказов.\n2. Топ-5 товаров.\n3. Остатки ниже 10 штук.",
+                    files=["scripts/report.py"], at=now - 6 * 86400)
+    state.put_skill(shop, "price-check", "Сверяет цены конкурентов с нашим прайсом и предлагает правки",
+                    "Найди цены тех же товаров у трёх конкурентов и сравни с прайсом проекта. Предложи новую цену, если разница больше 10 %.",
+                    at=now - 4 * 86400)
+    shop["folders"] = [{"mac": "2", "folder": "f1"}]
+    state.put_file(shop, "Прайс зима 2026.csv", PRICE_CSV.encode(), at=now - 5 * 86400)
+    state.put_file(shop, "Логотип.png", logo_png(), at=now - 19 * 86400)
+    state.put_file(shop, "Поставщики.md", SUPPLIERS_MD.encode(), at=now - 12 * 86400)
+    shop["updated"] = now - 2 * 86400
+
+    flat = state.add_project("Ремонт квартиры", "Двушка на Петроградской, сдача в марте",
+                             "Бюджет — 1,2 млн ₽, всё сверх него согласуй со мной.\n"
+                             "Сроки: черновые работы до конца января, сдача — 15 марта.",
+                             project_id="prj_flat0000000000000000000", created=now - 40 * 86400)
+    state.put_skill(flat, "smeta", "Считает смету по помещениям: работы и материалы с запасом 10 %",
+                    "Для каждого помещения посчитай работы и материалы, добавь 10 % запаса и сравни с бюджетом проекта.", at=now - 30 * 86400)
+    flat["folders"] = [{"mac": "2", "folder": "f3"}]
+    state.put_file(flat, "План кухни.png", plan_png(), at=now - 35 * 86400)
+    state.put_file(flat, "Смета.csv", ESTIMATE_CSV.encode(), at=now - 10 * 86400)
+    flat["updated"] = now - 10 * 86400
+
+    english = state.add_project("Английский", "Разговорная практика перед поездкой в Лондон",
+                                "Говори со мной по-английски и исправляй ошибки.\nНовые слова собирай в карточки.",
+                                project_id="prj_english0000000000000000", created=now - 15 * 86400)
+    state.put_skill(english, "vocabulary-cards", "Делает карточки со словами из разговора: слово, перевод, пример",
+                    "Выбери из разговора 5–10 новых слов и сделай карточки: слово, перевод, пример из нашего диалога.", at=now - 14 * 86400)
+    state.put_file(english, "Слова недели.md", WORDS_MD.encode(), at=now - 3 * 86400)
+    english["updated"] = now - 3 * 86400
+
+    seed_chat(state, "ses_prices", "Цены на зимнюю коллекцию", 25, [
+        ("Посчитай новые цены на зимнюю коллекцию: наценка 35 %, округли до 0,50 €.",
+         "Готово, взял закупочные цены из прайса проекта:\n\n"
+         "| Товар | Закупка | Цена |\n"
+         "|---|---|---|\n"
+         "| Эфиопия Иргачеффе, 1 кг | 18,40 € | 25,00 € |\n"
+         "| Колумбия Супремо, 1 кг | 15,20 € | 20,50 € |\n"
+         "| Бразилия Сантос, 1 кг | 12,80 € | 17,50 € |\n"
+         "| Кемекс на 6 чашек | 32,00 € | 43,00 € |\n\n"
+         "Новые цены дописал в «Прайс зима 2026.csv» в файлах проекта.",
+         [("Read", "Прайс зима 2026.csv"), ("Bash", "Считаю цены с наценкой 35 %")],
+         "Цены в евро, как просит проект. Беру закупку из прайса."),
+        ("А у конкурентов сейчас дороже?",
+         "Сверил по скиллу **price-check** с тремя магазинами:\n\n"
+         "- **Иргачеффе:** у них 26–28 €, мы дешевле на 1–3 €.\n"
+         "- **Колумбия:** 19,90–21 €, мы в середине.\n"
+         "- **Кемекс:** 39 € у всех трёх — наша цена на 4 € выше, предлагаю 39,50 €.\n\n"
+         "Остальное можно оставить как есть.",
+         [("WebSearch", "Ethiopia Yirgacheffe 1kg цена Польша"), ("WebSearch", "Chemex 6 cup цена Польша")]),
+    ], project_id=shop["id"])
+    seed_chat(state, "ses_weekly", "Отчёт за 1–7 декабря", 26 * 60, [
+        ("Сделай еженедельный отчёт.",
+         "Отчёт за 1–7 декабря по скиллу **weekly-report**:\n\n"
+         "| Товар | Продажи | Остаток |\n"
+         "|---|---|---|\n"
+         "| Колумбия Супремо | 1 240 € | 65 |\n"
+         "| Эфиопия Иргачеффе | 980 € | 42 |\n"
+         "| Кофемашина Lelit Anna | 837 € | 6 |\n\n"
+         "Выручка 4 120 €, плюс 9 % к прошлой неделе. Lelit осталось 6 штук — пора заказывать.",
+         [("Read", "Shop/exports/orders_week49.csv"), ("Bash", "python scripts/report.py --week 49")]),
+    ], project_id=shop["id"])
+    seed_chat(state, "ses_supplier", "Ответ поставщику про задержку", 3 * 24 * 60, [
+        ("Kawa Import опять задерживает поставку на неделю. Напиши им вежливо, но твёрдо.",
+         "Вот текст:\n\n"
+         "Добрый день! Поставка по заказу №418 задерживается уже вторую неделю, и это срывает наши продажи к праздникам. "
+         "Прошу подтвердить новую дату до пятницы. Если сроки снова сдвинутся, нам придётся искать второго поставщика."),
+    ], project_id=shop["id"])
+    seed_chat(state, "ses_kitchen", "Смета на кухню", 2 * 60, [
+        ("Посчитай кухню: фартук из плитки, ламинат, потолок и электрика.",
+         "Смета на кухню с запасом 10 %:\n\n"
+         "- **Работы:** 180 000 ₽.\n"
+         "- **Материалы:** 240 000 ₽.\n"
+         "- **Итого:** 420 000 ₽, это 35 % бюджета проекта.\n\n"
+         "Вместе с остальными помещениями выходит 1,19 млн ₽ — укладываемся в 1,2 млн, но запаса почти нет.",
+         [("Read", "Ремонт/план_кухни.pdf"), ("Bash", "Считаю смету по скиллу smeta")]),
+    ], project_id=flat["id"])
+    seed_chat(state, "ses_tiles", "Плитка для ванной", 2 * 24 * 60, [
+        ("Какую плитку взять в ванную, чтобы не скользила?",
+         "Берите плитку с классом противоскольжения **R10** или выше для пола и матовую глазурь. "
+         "Для стен подойдёт любая, но светлая визуально расширит маленькую ванную."),
+    ], project_id=flat["id"])
+    seed_chat(state, "ses_smalltalk", "Small talk at a conference", 5 * 60, [
+        ("How to start a conversation at a conference coffee break?",
+         "Try something simple and open: *“Which talk did you like most so far?”*\n\n"
+         "Small fix: say **“at a coffee break”**, not “on a coffee break”. I added *to touch base* and *a heads-up* to your cards."),
+    ], project_id=english["id"])
+    seed_chat(state, "ses_trip", "Маршрут по Португалии на 10 дней", 50, [
+        ("Хотим в Португалию на 10 дней в мае, вдвоём. С чего начать?",
+         "Май — отличное время: уже тепло, но ещё без летних толп.\n\n"
+         "Предлагаю связку **Лиссабон → Порту → Алгарве**:\n"
+         "- 4 дня в Лиссабоне с поездкой в Синтру;\n"
+         "- 3 дня в Порту и долине Дору;\n"
+         "- 3 дня на побережье Алгарве.",
+         [("WebSearch", "погода в Португалии в мае")]),
+    ])
+    seed_chat(state, "ses_gift", "Подарок маме на Новый год", 20 * 60, [
+        ("Что подарить маме на Новый год, она любит сад и книги?",
+         "Подойдут красивая книга о садовом дизайне, набор семян редких томатов или сертификат в ботанический сад на весну."),
+    ])
+    seed_chat(state, "ses_english", "Письмо партнёру на английском", 2 * 24 * 60, [
+        ("Переведи на английский, деловой стиль: «Спасибо за встречу. Пришлём коммерческое предложение до пятницы».",
+         "Thank you for the meeting today. We will send you our commercial proposal by Friday."),
+    ])
+
+
+SCENARIOS = {"probe": scenario_probe, "shots": scenario_shots, "background": scenario_background, "projects": scenario_projects, "projects-shots": scenario_projects_shots}
 
 
 class Hub:
@@ -1243,6 +1628,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self):
         self.dispatch("DELETE")
 
+    def do_HEAD(self):
+        self.dispatch("HEAD")
+
     def send_json(self, status, payload, headers=None):
         data = json.dumps(payload, ensure_ascii=False).encode()
         self.send_response(status)
@@ -1275,6 +1663,9 @@ class Handler(BaseHTTPRequestHandler):
             self.data = self.read_body()
         except (ValueError, UnicodeDecodeError):
             return self.error(400, "bad_request", "Invalid JSON")
+        self.logged = None
+        if method != "GET" and method != "HEAD" and path.startswith(("/x/projects", "/api/sessions", "/v1/runs")) and not path.endswith(("/approval", "/clarify")):
+            self.log_request_body(method, path, parts.query)
         if not path.startswith(PUBLIC):
             header = self.headers.get("Authorization", "")
             key = header[7:].strip() if header.lower().startswith("bearer ") else ""
@@ -1333,6 +1724,7 @@ class Handler(BaseHTTPRequestHandler):
                 "hub_background": True,
                 "hub_events": True,
                 "hub_display_name": True,
+                "hub_projects": True,
                 "hub_levels": list(LEVELS),
                 "hub_efforts": {key: {"efforts": list(EFFORTS), "default": DEFAULT_EFFORTS[key]} for key in LEVELS},
             },
@@ -1443,8 +1835,299 @@ class Handler(BaseHTTPRequestHandler):
     def ok(self, *args):
         self.send_json(200, {"ok": True})
 
+    def log_request_body(self, method, path, query):
+        kind = (self.headers.get("Content-Type") or "").lower()
+        body = {"files": [item["filename"] for item in self.multipart() if item.get("filename")]} if kind.startswith("multipart/") else self.data
+        self.logged = {"method": method, "path": path, "query": query, "body": body, "status": None, "at": time.time()}
+        with COND:
+            log = HUB.state.requests
+            log.append(self.logged)
+            del log[:-300]
+
+    def send_response(self, code, message=None):
+        if getattr(self, "logged", None) is not None and self.logged["status"] is None:
+            self.logged["status"] = code
+        super().send_response(code, message)
+
+    def base(self):
+        return f"http://{self.headers.get('Host') or '127.0.0.1'}"
+
+    def multipart(self):
+        kind = self.headers.get("Content-Type") or ""
+        found = re.search(r'boundary="?([^";]+)"?', kind)
+        if not found:
+            return []
+        boundary = b"--" + found.group(1).encode()
+        items = []
+        for chunk in (getattr(self, "raw", b"") or b"").split(boundary)[1:]:
+            if chunk.startswith(b"--"):
+                break
+            if chunk.startswith(b"\r\n"):
+                chunk = chunk[2:]
+            head, _, body = chunk.partition(b"\r\n\r\n")
+            if body.endswith(b"\r\n"):
+                body = body[:-2]
+            headers = head.decode("utf-8", "replace")
+            field = re.search(r';\s*name="([^"]*)"', headers)
+            extended = re.search(r"filename\*=(?:UTF-8|utf-8)''([^;\r\n]+)", headers)
+            plain_name = re.search(r'filename="([^"]*)"', headers)
+            mime = re.search(r"content-type:\s*([^\r\n;]+)", headers, re.IGNORECASE)
+            filename = unquote(extended.group(1)) if extended else (plain_name.group(1) if plain_name else None)
+            items.append({"field": field.group(1) if field else "", "filename": filename, "mime": mime.group(1).strip() if mime else None, "data": body})
+        return items
+
+    def project_or_404(self, project_id):
+        project = HUB.state.project(project_id)
+        if not project:
+            self.error(404, "not_found", "Project not found")
+        return project
+
+    def project_path(self, path):
+        found = re.fullmatch(r"\.projects/([^/]+)(?:/(.*))?", (path or "").strip("/"))
+        if not found:
+            return None, None
+        return HUB.state.project(found.group(1)), found.group(2) or ""
+
     def files(self):
-        self.send_json(200, {"items": []})
+        with COND:
+            project, name = self.project_path(self.query.get("path"))
+            items = []
+            if project and not name:
+                items = [HUB.state.file_json(project, item, self.base()) for item in sorted(project["files"].values(), key=lambda item: item["name"].lower())]
+        self.send_json(200, {"items": items})
+
+    def file_raw(self):
+        with COND:
+            project, name = self.project_path(self.query.get("path"))
+            item = project["files"].get(name) if project else None
+        if not item:
+            return self.error(404, "not_found", "No such file")
+        self.serve_bytes(item)
+
+    def file_delete(self):
+        with COND:
+            project, name = self.project_path(self.query.get("path"))
+            if project and name in project["files"]:
+                HUB.state.blobs.pop(project["files"].pop(name)["token"], None)
+                project["updated"] = time.time()
+        self.send_json(200, {"ok": True})
+
+    def signed_file(self, token, name):
+        with COND:
+            found = HUB.state.blobs.get(token)
+            project = HUB.state.project(found[0]) if found else None
+            item = project["files"].get(found[1]) if project else None
+        if not item:
+            return self.error(404, "not_found", "No such file")
+        self.serve_bytes(item)
+
+    def serve_bytes(self, item):
+        data = item["data"]
+        etag = f'"{item["etag"]}"'
+        modified = time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime(item["modified"]))
+        mime = item["mime"] + ("; charset=utf-8" if item["mime"].startswith("text/") else "")
+        headers = {"Accept-Ranges": "bytes", "ETag": etag, "Last-Modified": modified, "Content-Type": mime,
+                   "Content-Disposition": f"inline; filename*=UTF-8''{quote(item['name'])}"}
+        if self.headers.get("If-None-Match") == etag:
+            return self.send_raw(304, b"", headers)
+        status, body = 200, data
+        found = re.fullmatch(r"bytes=(\d*)-(\d*)", (self.headers.get("Range") or "").strip())
+        if found and (found.group(1) or found.group(2)) and self.headers.get("If-Range") in (None, etag, modified):
+            size = len(data)
+            if found.group(1):
+                start = int(found.group(1))
+                end = min(size - 1, int(found.group(2))) if found.group(2) else size - 1
+            else:
+                start, end = max(0, size - int(found.group(2))), size - 1
+            if start >= size or start > end:
+                return self.send_raw(416, b"", dict(headers, **{"Content-Range": f"bytes */{size}"}))
+            status, body = 206, data[start:end + 1]
+            headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+        self.send_raw(status, body, headers)
+
+    def send_raw(self, status, body, headers):
+        self.send_response(status)
+        for key, value in headers.items():
+            self.send_header(key, value)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD" and status != 304:
+            self.wfile.write(body)
+
+    def text_field(self, key, limit, required=False):
+        value = self.data.get(key)
+        if value is None and not required:
+            return None, None
+        if not isinstance(value, str):
+            return None, f"{key} must be a string"
+        value = value.strip() if key == "name" else value
+        if required and not value.strip():
+            return None, f"{key} is required"
+        if len(value) > limit:
+            return None, f"{key} is longer than {limit} characters"
+        return value, None
+
+    def list_projects(self):
+        with COND:
+            payload = HUB.state.projects_sorted(self.base())
+        self.send_json(200, {"projects": payload})
+
+    def create_project(self):
+        name, problem = self.text_field("name", 100, required=True)
+        description, problem2 = self.text_field("description", 500)
+        instructions, problem3 = self.text_field("instructions", 100000)
+        problem = problem or problem2 or problem3
+        if problem:
+            return self.error(400, "invalid_params", problem)
+        with COND:
+            state = HUB.state
+            if len(state.projects) >= MAX_PROJECTS:
+                return self.error(409, "too_many_projects", "A person has at most 100 projects")
+            project = state.add_project(name, description or "", instructions or "")
+            payload = state.project_json(project, self.base())
+        self.send_json(201, {"project": payload})
+
+    def get_project(self, project_id):
+        with COND:
+            project = self.project_or_404(project_id)
+            if not project:
+                return None
+            payload = HUB.state.project_json(project, self.base())
+        self.send_json(200, {"project": payload})
+
+    def patch_project(self, project_id):
+        with COND:
+            state = HUB.state
+            project = self.project_or_404(project_id)
+            if not project:
+                return None
+            changes = {}
+            for key, limit in (("name", 100), ("description", 500), ("instructions", 100000)):
+                if key in self.data:
+                    value, problem = self.text_field(key, limit, required=key == "name")
+                    if problem:
+                        return self.error(400, "invalid_params", problem)
+                    changes[key] = value
+            if "folders" in self.data:
+                folders = self.data["folders"]
+                if not isinstance(folders, list) or len(folders) > 20 or not all(isinstance(item, dict) for item in folders):
+                    return self.error(400, "invalid_params", "folders must be a list of at most 20 objects")
+                kept = []
+                for item in folders:
+                    folder = item.get("folder")
+                    if not isinstance(folder, str) or not folder:
+                        return self.error(400, "invalid_params", "Every folder needs its folder id")
+                    mac_id = str(item.get("mac")) if item.get("mac") not in (None, "") else (state.macs[0]["id"] if state.macs else "")
+                    if not state.mac(mac_id):
+                        continue
+                    if any(other["mac"] == mac_id and other["folder"] == folder for other in kept):
+                        continue
+                    kept.append({"mac": mac_id, "folder": folder, "name": item.get("name") if isinstance(item.get("name"), str) else None,
+                                 "path": item.get("path") if isinstance(item.get("path"), str) else None})
+                changes["folders"] = kept
+            project.update(changes)
+            if changes:
+                project["updated"] = time.time()
+            payload = state.project_json(project, self.base())
+        self.send_json(200, {"project": payload})
+
+    def delete_project(self, project_id):
+        with COND:
+            project = self.project_or_404(project_id)
+            if not project:
+                return None
+            count = HUB.state.delete_project(project)
+        self.send_json(200, {"ok": True, "chats": count})
+
+    def get_skill(self, project_id, name):
+        name = unquote(name)
+        with COND:
+            project = self.project_or_404(project_id)
+            if not project:
+                return None
+            skill = project["skills"].get(name)
+            payload = dict(skill) if skill else None
+        if not payload:
+            return self.error(404, "not_found", "Skill not found")
+        self.send_json(200, {"skill": payload})
+
+    def put_skill(self, project_id, name):
+        name = unquote(name)
+        if len(name) > 64 or not SKILL_NAME.fullmatch(name):
+            return self.error(400, "invalid_params", "name: lowercase Latin letters, digits and single hyphens, up to 64")
+        description, problem = self.text_field("description", 1024, required=True)
+        body, problem2 = self.text_field("body", 100000)
+        if problem or problem2:
+            return self.error(400, "invalid_params", problem or problem2)
+        with COND:
+            state = HUB.state
+            project = self.project_or_404(project_id)
+            if not project:
+                return None
+            skill = dict(state.put_skill(project, name, description, body or ""))
+            payload = state.project_json(project, self.base())
+        self.send_json(200, {"skill": skill, "project": payload})
+
+    def delete_skill(self, project_id, name):
+        name = unquote(name)
+        with COND:
+            state = HUB.state
+            project = self.project_or_404(project_id)
+            if not project:
+                return None
+            if name not in project["skills"]:
+                return self.error(404, "not_found", "Skill not found")
+            del project["skills"][name]
+            project["updated"] = time.time()
+            payload = state.project_json(project, self.base())
+        self.send_json(200, {"project": payload})
+
+    def import_skill(self, project_id):
+        upload = next((item for item in self.multipart() if item["field"] == "file"), None)
+        if not upload:
+            return self.error(400, "invalid_params", "Send the archive in the multipart field file")
+        try:
+            found = skill_from_zip(upload["data"])
+        except SkillError as problem:
+            return self.send_json(400, {"error": {"code": "invalid_skill", "message": str(problem), "type": "invalid_skill"}})
+        with COND:
+            state = HUB.state
+            project = self.project_or_404(project_id)
+            if not project:
+                return None
+            skill = dict(state.put_skill(project, found["name"], found["description"], found["body"], files=found["files"]))
+            payload = state.project_json(project, self.base())
+        self.send_json(201, {"skill": skill, "project": payload})
+
+    def upload_project_files(self, project_id):
+        uploads = [item for item in self.multipart() if item["field"] == "file" and item.get("filename") is not None]
+        if not uploads:
+            return self.error(400, "invalid_params", "Send files in the multipart field file")
+        with COND:
+            state = HUB.state
+            project = self.project_or_404(project_id)
+            if not project:
+                return None
+            saved = [state.put_file(project, item["filename"], item["data"], item["mime"] if item["mime"] not in (None, "application/octet-stream") else None)
+                     for item in uploads]
+            files = [state.file_json(project, item, self.base()) for item in saved]
+            payload = state.project_json(project, self.base())
+        self.send_json(201, {"files": files, "project": payload})
+
+    def delete_project_file(self, project_id):
+        name = self.query.get("name") or ""
+        with COND:
+            state = HUB.state
+            project = self.project_or_404(project_id)
+            if not project:
+                return None
+            item = project["files"].pop(name, None)
+            if not item:
+                return self.error(404, "not_found", "No such file")
+            state.blobs.pop(item["token"], None)
+            project["updated"] = time.time()
+            payload = state.project_json(project, self.base())
+        self.send_json(200, {"project": payload})
 
     def upload(self):
         name = "file"
@@ -1462,7 +2145,9 @@ class Handler(BaseHTTPRequestHandler):
         self.error(404, "not_found", "No such connection")
 
     def macs(self):
-        self.send_json(200, {"macs": []})
+        with COND:
+            payload = json.loads(json.dumps(HUB.state.macs))
+        self.send_json(200, {"macs": payload})
 
     def speech(self):
         self.send_json(200, {"available": False, "formats": [], "voice": None, "voices": []})
@@ -1479,17 +2164,26 @@ class Handler(BaseHTTPRequestHandler):
             offset = max(0, int(self.query.get("offset", "0")))
         except ValueError:
             limit, offset = 200, 0
+        project_id = self.query.get("project_id")
         with COND:
             state = HUB.state
-            rows = state.sessions_sorted()[offset:offset + limit + 1]
+            rows = state.sessions_sorted()
+            if project_id == "none":
+                rows = [row for row in rows if not row.get("project_id")]
+            elif project_id:
+                rows = [row for row in rows if row.get("project_id") == project_id]
+            rows = rows[offset:offset + limit + 1]
             data = [state.session_json(row) for row in rows[:limit]]
         self.send_json(200, {"object": "list", "data": data, "limit": limit, "offset": offset, "has_more": len(rows) > limit})
 
     def create_session(self):
         title = self.data.get("title") if isinstance(self.data.get("title"), str) else None
+        project_id = self.data.get("project_id")
         with COND:
             state = HUB.state
-            row = state.add_session(title=(title or "").strip()[:128] or None)
+            if project_id is not None and not state.project(project_id):
+                return self.error(404, "project_not_found", "Project not found")
+            row = state.add_session(title=(title or "").strip()[:128] or None, project_id=project_id)
             payload = state.session_json(row, runs=False)
         self.send_json(201, {"object": "hermes.session", "id": row["id"], "session": payload})
 
@@ -1506,7 +2200,16 @@ class Handler(BaseHTTPRequestHandler):
         with COND:
             state = HUB.state
             row = state.session(session_id)
+            if row and "project_id" in self.data:
+                target = self.data["project_id"]
+                if target is not None and not state.project(target):
+                    return self.error(404, "project_not_found", "Project not found")
+                if target != row.get("project_id") and state.live_runs(session_id):
+                    return self.error(409, "chat_busy", "The chat has an answer running")
             if row:
+                if "project_id" in self.data and self.data["project_id"] != row.get("project_id"):
+                    row["project_id"] = self.data["project_id"]
+                    row["updated"] = time.time()
                 if isinstance(self.data.get("title"), str):
                     row["title"] = self.data["title"].strip()[:128] or None
                     row["title_by_user"] = True
@@ -1560,7 +2263,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 title = row.get("title")
                 kept = rows[:upto]
-            child = state.add_session(title=(title or "")[:128] or None)
+            child = state.add_session(title=(title or "")[:128] or None, project_id=row.get("project_id"))
             child["title_by_user"] = True
             child["level"] = row.get("level")
             for item in kept:
@@ -1590,12 +2293,16 @@ class Handler(BaseHTTPRequestHandler):
         files = [{"path": item["path"], "name": str(item["path"]).rsplit("/", 1)[-1], "mime": "application/octet-stream", "size": 0} for item in attachments]
         with COND:
             state = HUB.state
+            project_id = None
             if session_id:
                 session = state.session(session_id)
                 if not session:
                     return self.error(404, "not_found", "Session not found")
             else:
                 session = None
+                project_id = self.data.get("project_id")
+                if project_id is not None and not state.project(project_id):
+                    return self.error(404, "project_not_found", "Project not found")
             if not text.strip() and not files:
                 return self.error(400, "bad_request", "Empty input")
             if self.data.get("model") in LEVELS:
@@ -1607,7 +2314,7 @@ class Handler(BaseHTTPRequestHandler):
             reasoning = options.get("reasoning") if isinstance(options, dict) else None
             requested = reasoning.get("effort") if isinstance(reasoning, dict) else None
             if session is None:
-                session = state.add_session()
+                session = state.add_session(project_id=project_id)
             joinable = state.join and self.data.get("join") is True and not re.match(r"^/(sonnet|opus|fable|status|login|logout)\b", text, re.IGNORECASE)
             target = state.join_target(session["id"]) if joinable else None
             if target:
@@ -1893,6 +2600,25 @@ class Handler(BaseHTTPRequestHandler):
             payload = HUB.state.summary()
         self.send_json(200, payload)
 
+    def fake_projects(self):
+        with COND:
+            state = HUB.state
+            projects = []
+            for item in state.projects_sorted(self.base()):
+                project = state.projects[item["id"]]
+                item["skills"] = [dict(skill) for skill in sorted(project["skills"].values(), key=lambda skill: skill["name"])]
+                item["folder_ids"] = [dict(folder) for folder in project["folders"]]
+                projects.append(item)
+            sessions = [{"id": row["id"], "title": row.get("title") or "", "project_id": row.get("project_id"), "updated_at": row["updated"],
+                         "runs": state.live_runs(row["id"]),
+                         "user_texts": [item["data"].get("text") or "" for item in state.messages[row["id"]] if item["role"] == "user"],
+                         "answers": ["".join(part.get("text", "") for part in item["data"].get("parts") or [] if part.get("type") == "text")
+                                     for item in state.messages[row["id"]] if item["role"] == "assistant"]}
+                        for row in state.sessions_sorted()]
+            payload = {"scenario": state.scenario, "projects": projects, "sessions": sessions, "macs": json.loads(json.dumps(state.macs)),
+                       "requests": list(state.requests)}
+        self.send_json(200, payload)
+
 
 def route(method, pattern, handler):
     return method, re.compile(pattern), handler
@@ -1939,7 +2665,22 @@ ROUTES = [
     route("POST", r"/x/logout", Handler.ok),
     route("GET", r"/x/files", Handler.files),
     route("POST", r"/x/files", Handler.upload),
-    route("DELETE", r"/x/files", Handler.ok),
+    route("DELETE", r"/x/files", Handler.file_delete),
+    route("GET", r"/x/files/raw", Handler.file_raw),
+    route("HEAD", r"/x/files/raw", Handler.file_raw),
+    route("GET", rf"/x/f/{SEGMENT}/{SEGMENT}", Handler.signed_file),
+    route("HEAD", rf"/x/f/{SEGMENT}/{SEGMENT}", Handler.signed_file),
+    route("GET", r"/x/projects", Handler.list_projects),
+    route("POST", r"/x/projects", Handler.create_project),
+    route("GET", rf"/x/projects/{SEGMENT}", Handler.get_project),
+    route("PATCH", rf"/x/projects/{SEGMENT}", Handler.patch_project),
+    route("DELETE", rf"/x/projects/{SEGMENT}", Handler.delete_project),
+    route("POST", rf"/x/projects/{SEGMENT}/skills", Handler.import_skill),
+    route("GET", rf"/x/projects/{SEGMENT}/skills/{SEGMENT}", Handler.get_skill),
+    route("PUT", rf"/x/projects/{SEGMENT}/skills/{SEGMENT}", Handler.put_skill),
+    route("DELETE", rf"/x/projects/{SEGMENT}/skills/{SEGMENT}", Handler.delete_skill),
+    route("POST", rf"/x/projects/{SEGMENT}/files", Handler.upload_project_files),
+    route("DELETE", rf"/x/projects/{SEGMENT}/files", Handler.delete_project_file),
     route("GET", r"/x/connections", Handler.connections),
     route("PUT", rf"/x/connections/{SEGMENT}/confirm", Handler.connection_missing),
     route("DELETE", rf"/x/connections/{SEGMENT}", Handler.connection_missing),
@@ -1964,6 +2705,7 @@ ROUTES = [
     route("POST", r"/fake/background/finish", Handler.fake_background_finish),
     route("POST", r"/fake/display", Handler.fake_display),
     route("GET", r"/fake/state", Handler.fake_state),
+    route("GET", r"/fake/projects", Handler.fake_projects),
 ]
 
 
