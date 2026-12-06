@@ -175,6 +175,7 @@ struct QuickLookView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> QLPreviewController {
         let controller = QLPreviewController()
         controller.dataSource = context.coordinator
+        controller.delegate = context.coordinator
         return controller
     }
 
@@ -185,7 +186,7 @@ struct QuickLookView: UIViewControllerRepresentable {
         }
     }
 
-    final class Coordinator: NSObject, QLPreviewControllerDataSource {
+    final class Coordinator: NSObject, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
         var url: URL
 
         init(url: URL) {
@@ -198,6 +199,16 @@ struct QuickLookView: UIViewControllerRepresentable {
 
         func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
             url as NSURL
+        }
+
+        func previewController(_ controller: QLPreviewController, shouldOpen url: URL, for item: QLPreviewItem) -> Bool {
+            guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+                return true
+            }
+            MainActor.assumeIsolated {
+                Browser.open(url)
+            }
+            return false
         }
     }
 }
