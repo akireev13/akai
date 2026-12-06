@@ -19,7 +19,7 @@ fake_stop() {
 
 fake_start() {
   fake_stop
-  python3 "$PWD/.github/e2e/fake_hub.py" --port "$fake_port" --scenario "$1" >> "$out/fake-hub.log" 2>&1 &
+  python3 "$PWD/.github/e2e/fake_hub.py" --port "$fake_port" --scenario "$1" --join >> "$out/fake-hub.log" 2>&1 &
   fake=$!
   for _ in $(seq 1 50); do
     curl -sf "$hub/health" >/dev/null && return 0

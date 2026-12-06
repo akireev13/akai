@@ -139,6 +139,12 @@ HOLD_STEPS = {
         ("Bash", "Строю график выручки по неделям"),
         ("Edit", "reports/report_november.md"),
     ],
+    "contract": [
+        ("Read", "договор_аренды_офиса.pdf"),
+        ("Grep", "пункты об индексации ставки"),
+        ("WebSearch", "индекс потребительских цен 2026"),
+        ("Write", "протокол_разногласий.docx"),
+    ],
     "trip": [
         ("WebSearch", "поезд Лиссабон — Порту расписание май"),
         ("WebFetch", "cp.pt/passageiros/en/train-times"),
@@ -193,6 +199,17 @@ def short_answer(text):
     return (f"Принял: «{short(text, 40)}». Коротко: всё сходится.\n\n"
             "- Проверил исходные данные.\n"
             "- Итог сверил с прошлой неделей, расхождений нет.")
+
+
+def join_ack(text):
+    low = (text or "").lower()
+    if "тут" in low or "здесь" in low:
+        return "Да, я тут! Продолжаю — отчёт почти готов.\n\n"
+    return f"Учту и это: «{short(text, 60)}». Продолжаю.\n\n"
+
+
+def join_reply(text):
+    return f"Про «{short(text, 60)}»: посмотрел, там всё в порядке."
 
 
 def short_step(text):
@@ -259,6 +276,8 @@ class Run:
         self.usage = None
         self.steps = 0
         self.ago = 0.0
+        self.joins = []
+        self.closed = False
 
     @property
     def done(self):
@@ -316,6 +335,11 @@ class Run:
                         files=[])
         if kind == "run.cancelled":
             return dict(base, event="run.cancelled")
+        if kind == "message.joined":
+            return dict(base, event="message.joined", joined_run_id=data["joined_run_id"], user_message_id=data["user_message_id"],
+                        message_id=data.get("message_id"), output=data.get("output") or "", next_message_id=data["next_message_id"])
+        if kind == "message.requeued":
+            return dict(base, event="message.requeued", followup_run_id=data["followup_run_id"], user_message_id=data["user_message_id"])
         return None
 
     def as_json(self):
@@ -381,6 +405,13 @@ class Script:
             self.run.add_reasoning(text)
             self.run.publish("reasoning.delta", {"delta": text})
 
+    def take_joins(self, final=False, early=False):
+        with COND:
+            self.check()
+            texts = self.run.state.read_joins(self.run, early)
+        for text in texts:
+            self.say(join_reply(text) if final else join_ack(text), seconds=1.0)
+
     def tool(self, name, preview, seconds=1.4, ok=True):
         run = self.run
         tool_id = "toolu_" + uuid.uuid4().hex[:24]
@@ -397,6 +428,7 @@ class Script:
                     part["status"] = "completed" if ok else "failed"
             run.publish("tool.completed", {"id": tool_id, "name": name, "ok": ok, "output": "", "label": label, "preview": preview})
             run.steps += 1
+        self.take_joins()
 
     def say(self, text, seconds=2.4):
         words = re.findall(r"\S+\s*", text)
@@ -513,10 +545,12 @@ PLAYS = {"hold": play_hold, "question": play_question, "approval": play_approval
 
 
 class State:
-    def __init__(self, scenario, user_run_ids, person_runs):
+    def __init__(self, scenario, person_runs, join=False):
         self.scenario = scenario
-        self.user_run_ids = user_run_ids
         self.person_runs = person_runs
+        self.join = join
+        self.joined = {}
+        self.hold_joins = False
         self.sessions = {}
         self.messages = {}
         self.runs = {}
@@ -538,9 +572,67 @@ class State:
         row = self.sessions.get(session_id) if opaque(session_id) else None
         return row if row and not row["deleted"] else None
 
-    def add_message(self, message_id, session_id, role, data, run_id=None, created=None):
+    def add_message(self, message_id, session_id, role, data, run_id=None, created=None, joined_run_id=None):
         self.messages[session_id].append({"id": message_id, "session_id": session_id, "role": role, "created": created or time.time(),
-                                          "run_id": run_id, "data": data})
+                                          "run_id": run_id, "joined_run_id": joined_run_id, "data": data})
+
+    def join_target(self, session_id):
+        found = [run for run in self.runs.values() if run.session_id == session_id and not run.done and not run.cancelled and not run.closed]
+        return min(found, key=lambda run: run.created) if found else None
+
+    def join_run(self, target, text, attachments):
+        joined_id = new_id("run")
+        user_message_id = new_id("msg")
+        self.add_message(user_message_id, target.session_id, "user", {"text": text, "attachments": attachments or []}, run_id=joined_id,
+                         joined_run_id=target.id)
+        self.touch(target.session_id)
+        self.joined[joined_id] = {"run_id": joined_id, "target": target.id, "session_id": target.session_id, "created": time.time()}
+        target.joins.append({"run_id": joined_id, "user_message_id": user_message_id, "text": text, "attachments": attachments or [],
+                             "early": target.status == "queued"})
+        for prompt in target.prompts.values():
+            if not prompt.done:
+                prompt.done, prompt.value = True, None
+        COND.notify_all()
+        return joined_id
+
+    def read_joins(self, run, early=False):
+        texts = []
+        if self.hold_joins:
+            return texts
+        while run.joins and (run.joins[0]["early"] or not early):
+            item = run.joins.pop(0)
+            rows = self.messages[run.session_id]
+            at = next((index for index, row in enumerate(rows) if row["id"] == item["user_message_id"]), len(rows))
+            closed = None
+            output = ""
+            if run.parts:
+                closed = run.message_id
+                output = run.text_so_far()
+                data = {"parts": run.parts, "files": [], "model": LEVELS.get(self.level), "status": "completed", "usage": None}
+                rows.insert(at, {"id": closed, "session_id": run.session_id, "role": "assistant", "created": time.time(), "run_id": run.id,
+                                 "joined_run_id": None, "data": data})
+                run.parts = []
+                run.message_id = new_id("msg")
+            run.publish("message.joined", {"joined_run_id": item["run_id"], "user_message_id": item["user_message_id"], "message_id": closed,
+                                           "output": output, "next_message_id": run.message_id})
+            texts.append(item["text"])
+        return texts
+
+    def requeue_joins(self, run):
+        while run.joins:
+            item = run.joins.pop(0)
+            followup = Run(self, run.session_id, item["text"], item["attachments"], behaviour_of(item["text"]), topic_of(item["text"]), run.language)
+            followup.user_message_id = item["user_message_id"]
+            for row in self.messages[run.session_id]:
+                if row["id"] == item["user_message_id"]:
+                    row["run_id"] = followup.id
+                    row["joined_run_id"] = None
+            self.joined.pop(item["run_id"], None)
+            self.runs[followup.id] = followup
+            run.publish("message.requeued", {"followup_run_id": followup.id, "user_message_id": item["user_message_id"]})
+            followup.publish("run.created", {"session_id": run.session_id, "user_message_id": item["user_message_id"]})
+            followup.publish("run.queued", {})
+            self.enqueue(followup)
 
     def touch(self, session_id, at=None):
         self.sessions[session_id]["updated"] = at or time.time()
@@ -588,8 +680,9 @@ class State:
             if row["role"] == "user":
                 item = {"id": row["id"], "session_id": session_id, "role": "user", "content": data.get("text") or "",
                         "attachments": data.get("attachments") or [], "created_at": row["created"], "timestamp": row["created"]}
-                if self.user_run_ids:
-                    item["run_id"] = row["run_id"]
+                item["run_id"] = row["run_id"]
+                if row.get("joined_run_id"):
+                    item["joined_run_id"] = row["joined_run_id"]
                 rows.append(item)
                 continue
             tools = [part for part in data.get("parts") or [] if part.get("type") == "tool"]
@@ -696,6 +789,7 @@ class State:
     def finish(self, run, status):
         if run.done:
             return
+        self.requeue_joins(run)
         if run.started:
             output = run.text_so_far()
             run.usage = {"input_tokens": 1800 + 3 * len(run.text), "output_tokens": max(1, len(output) // 3),
@@ -758,8 +852,10 @@ class State:
         return {
             "scenario": self.scenario,
             "person_runs": self.person_runs,
-            "user_run_ids": self.user_run_ids,
             "running": sum(1 for run in self.runs.values() if run.status in ("running", "waiting")),
+            "join": self.join,
+            "hold_joins": self.hold_joins,
+            "pending_joins": sum(len(run.joins) for run in self.runs.values()),
             "sessions": [dict(self.session_json(row), message_ids=[item["id"] for item in self.messages[row["id"]]]) for row in self.sessions_sorted()],
             "runs": runs,
         }
@@ -788,8 +884,12 @@ def history_prompts(data):
 
 def work(run):
     try:
-        PLAYS[run.behaviour](Script(run))
+        script = Script(run)
+        script.take_joins(early=True)
+        PLAYS[run.behaviour](script)
+        script.take_joins(final=True)
         with COND:
+            run.closed = True
             if not run.abandoned:
                 run.state.finish(run, "cancelled" if run.cancelled else "completed")
     except Cancelled:
@@ -914,30 +1014,35 @@ def scenario_shots(state):
          "Каждый KR измерим и проверяется в CRM без ручных подсчётов."),
     ])
     sessions = state.sessions
-    state.start(sessions["ses_work"], "Выгрузки из CRM за октябрь и ноябрь положил в папку reports. Собери отчёт по этой структуре и сравни месяцы.",
-                behaviour="hold", topic="sales", ago=16)
-    state.start(sessions["ses_work"], "алё, ты тут?", behaviour="short", topic="generic", ago=5)
+    work = state.start(sessions["ses_work"], "Выгрузки из CRM за октябрь и ноябрь положил в папку reports. Собери отчёт по этой структуре и сравни месяцы.",
+                       behaviour="hold", topic="sales", ago=16)
+    if state.join:
+        state.join_run(work, "алё, ты тут?", [])
+    else:
+        state.start(sessions["ses_work"], "алё, ты тут?", behaviour="short", topic="generic", ago=5)
     state.start(sessions["ses_ask"], "Напиши поздравление команде с Новым годом для общего чата, нас человек сорок.",
                 behaviour="question", topic="greeting", ago=40)
     state.start(sessions["ses_trip"], "Да, собери подробный маршрут: поезда, отели до 120 € за ночь и общий бюджет.",
                 behaviour="hold", topic="trip", ago=90)
+    state.start(sessions["ses_contract"], "Да, подготовь протокол разногласий с этими правками.", behaviour="hold", topic="contract", ago=25)
+    state.start(sessions["ses_python"], "Добавь выгрузку расхождений в Excel, по листу на каждый месяц.", behaviour="short", topic="generic")
 
 
 SCENARIOS = {"probe": scenario_probe, "shots": scenario_shots}
 
 
 class Hub:
-    def __init__(self, scenario, user_run_ids, person_runs):
-        self.user_run_ids = user_run_ids
+    def __init__(self, scenario, person_runs, join=False):
         self.person_runs = person_runs
+        self.join = join
         self.state = None
         self.reset(scenario)
 
-    def reset(self, scenario):
+    def reset(self, scenario, join=None):
         with COND:
             if self.state:
                 self.state.abandon()
-            self.state = State(scenario, self.user_run_ids, self.person_runs)
+            self.state = State(scenario, self.person_runs, self.join if join is None else join)
             SCENARIOS[scenario](self.state)
             COND.notify_all()
             return self.state
@@ -1047,7 +1152,7 @@ class Handler(BaseHTTPRequestHandler):
                 "hub_transcribe_stream": False,
                 "hub_connections": True,
                 "hub_mac": True,
-                "hub_join": False,
+                "hub_join": HUB.state.join,
                 "hub_speech": False,
                 "hub_voice_runs": False,
                 "hub_login": True,
@@ -1288,7 +1393,15 @@ class Handler(BaseHTTPRequestHandler):
                 state.level = self.data["model"]
             if session is None:
                 session = state.add_session()
-            run = state.start(session, text, files, language=self.language)
+            joinable = state.join and self.data.get("join") is True and not re.match(r"^/(sonnet|opus|fable|status|login|logout)\b", text, re.IGNORECASE)
+            target = state.join_target(session["id"]) if joinable else None
+            if target:
+                joined_id = state.join_run(target, text, files)
+            else:
+                run = state.start(session, text, files, language=self.language)
+        if target:
+            self.log_message("run %s joined %s session=%s", joined_id, target.id, session["id"])
+            return self.send_json(202, {"run_id": joined_id, "id": joined_id, "session_id": session["id"], "status": "joined", "joined": target.id})
         self.log_message("run %s session=%s behaviour=%s", run.id, session["id"], run.behaviour)
         self.send_json(202, {"run_id": run.id, "id": run.id, "session_id": session["id"], "status": "started", "replayed": False})
 
@@ -1299,6 +1412,11 @@ class Handler(BaseHTTPRequestHandler):
     def get_run(self, run_id):
         run = self.own_run(run_id)
         if not run:
+            with COND:
+                joined = HUB.state.joined.get(run_id)
+            if joined:
+                return self.send_json(200, {"object": "hermes.run", "run_id": run_id, "id": run_id, "status": "joined", "joined": joined["target"],
+                                            "session_id": joined["session_id"], "created_at": joined["created"], "output": None, "pending_controls": []})
             return self.error(404, "run_not_found", "Run not found")
         try:
             wait = min(60.0, max(0.0, float(self.query.get("wait", "0"))))
@@ -1414,7 +1532,7 @@ class Handler(BaseHTTPRequestHandler):
         scenario = self.data.get("scenario") or "probe"
         if scenario not in SCENARIOS:
             return self.error(400, "invalid_params", f"Unknown scenario {scenario}")
-        HUB.reset(scenario)
+        HUB.reset(scenario, self.data["join"] if isinstance(self.data.get("join"), bool) else None)
         self.fake_state()
 
     def fake_send(self):
@@ -1453,6 +1571,24 @@ class Handler(BaseHTTPRequestHandler):
                     released.append(run.id)
             COND.notify_all()
         self.send_json(200, {"released": released})
+
+    def fake_join(self):
+        text = self.data.get("text")
+        if not isinstance(text, str) or not text.strip():
+            return self.error(400, "invalid_params", "text is required")
+        with COND:
+            state = HUB.state
+            target = state.join_target(self.data.get("session_id") or "")
+            if not target:
+                return self.error(409, "nothing_to_join", "No running run in this chat")
+            joined_id = state.join_run(target, text, [])
+        self.send_json(200, {"run_id": joined_id, "status": "joined", "joined": target.id})
+
+    def fake_joins(self):
+        with COND:
+            HUB.state.hold_joins = self.data.get("hold") is True
+            COND.notify_all()
+        self.fake_state()
 
     def fake_state(self):
         with COND:
@@ -1519,6 +1655,8 @@ ROUTES = [
     route("POST", r"/fake/reset", Handler.fake_reset),
     route("POST", r"/fake/send", Handler.fake_send),
     route("POST", r"/fake/release", Handler.fake_release),
+    route("POST", r"/fake/joins", Handler.fake_joins),
+    route("POST", r"/fake/join", Handler.fake_join),
     route("GET", r"/fake/state", Handler.fake_state),
 ]
 
@@ -1529,13 +1667,13 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--scenario", default="probe", choices=sorted(SCENARIOS))
-    parser.add_argument("--user-run-ids", action="store_true")
-    parser.add_argument("--person-runs", type=int, default=2)
+    parser.add_argument("--person-runs", type=int, default=4)
+    parser.add_argument("--join", action="store_true")
     options = parser.parse_args()
-    HUB = Hub(options.scenario, options.user_run_ids, max(1, options.person_runs))
+    HUB = Hub(options.scenario, max(1, options.person_runs), options.join)
     server = ThreadingHTTPServer((options.host, options.port), Handler)
     server.daemon_threads = True
-    sys.stderr.write(f"fake hub on http://{options.host}:{options.port} scenario={options.scenario} user_run_ids={options.user_run_ids}\n")
+    sys.stderr.write(f"fake hub on http://{options.host}:{options.port} scenario={options.scenario} join={options.join}\n")
     sys.stderr.flush()
     try:
         server.serve_forever()

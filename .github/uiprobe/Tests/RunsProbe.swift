@@ -1,4 +1,7 @@
 import XCTest
+#if canImport(UIKit)
+import UIKit
+#endif
 
 final class RunsProbe: ProbeCase {
     private struct Stop: Error, CustomStringConvertible {
@@ -37,8 +40,7 @@ final class RunsProbe: ProbeCase {
         XCTAssertTrue(busy, "Row should say «\(working)», got «\(value(of: rowA))»")
         darkShot("sidebar-working-dark")
 
-        row(chatA).tap()
-        pause(1.5)
+        enterChat(chatA)
         let attached = waitFor(30) { !stepLabels().isEmpty }
         let early = stepLabels()
         let earlyTotal = stepTotal()
@@ -166,8 +168,7 @@ final class RunsProbe: ProbeCase {
         XCTAssertTrue(rowsBusy, "Both rows should say «\(working)»")
         darkShot("sidebar-both-working-dark")
 
-        row(chatA).tap()
-        pause(1.5)
+        enterChat(chatA)
         let moreA = grew(from: leftA, total: leftTotal, timeout: 25)
         note("chat A on return: \(stepTotal()) steps, shown \(stepLabels()) (left with \(leftTotal)); fake steps \(steps(runA))")
         shot("chat-a-again")
@@ -211,8 +212,7 @@ final class RunsProbe: ProbeCase {
         note("row value while a question is open: «\(value(of: rowA))»")
         shot("sidebar-waiting")
         XCTAssertTrue(asking, "Row should say «\(waiting)», got «\(value(of: rowA))»")
-        row(chatA).tap()
-        pause(1.5)
+        enterChat(chatA)
 
         let question = element(card.question)
         let visible = question.waitForExistence(timeout: 30)
@@ -282,6 +282,273 @@ final class RunsProbe: ProbeCase {
         XCTAssertTrue(shown, "The follow-up answer is not shown")
     }
 
+    func testJoinWhileWorking() throws {
+        try resetFake(join: true)
+        let run = send(chatA, "Проверь все логи за месяц, это долго")
+        try require(waitFor(15) { status(run) == "running" }, "Fake hub: the run is not running")
+        holdJoins(true)
+
+        launchHub(arguments: ["-AkaiOpenChat", chatA])
+        try require(waitFor(30) { !stepLabels().isEmpty }, "No tool-step rows in the opened chat")
+        let text = "Also check the 502 errors"
+        let ack = "Учту и это"
+        let runsBefore = allRuns().count
+        try enter(text)
+        try tapSend()
+        let caption = joiningCaption
+        let joining = caption.waitForExistence(timeout: 10)
+        let pending = waitFor(10) { pendingJoins() == 1 }
+        note("after send: joining caption=\(joining) label=«\(caption.exists ? caption.label : "-")» queued caption=\(queuedCaption.exists) pending joins \(pendingJoins()); fake: \(summary())")
+        shot("joining")
+        XCTAssertTrue(joining, "The message sent while Claude works has no «Claude прочтёт после текущего шага» caption")
+        if joining {
+            XCTAssertTrue(caption.label.contains("Claude прочтёт"), "Joining caption label is «\(caption.label)»")
+        }
+        XCTAssertFalse(queuedCaption.exists, "A message that joined the running answer says «В очереди»")
+        XCTAssertTrue(pending, "Fake hub: the message did not join the running answer")
+        XCTAssertEqual(allRuns().count, runsBefore, "Fake hub: the message started a separate run instead of joining: \(summary())")
+        darkShot("joining-dark")
+
+        holdJoins(false)
+        let read = waitGone(caption, timeout: 20)
+        let continued = waitFor(20) { occurrences(ack) >= 1 }
+        pause(1)
+        let order = layout(bubble: text, below: ack)
+        let drawn = painted(ack)
+        note("after Claude read it: caption gone=\(read) continued=\(continued) steps above=\(order.stepsAbove) text below=\(order.textBelow) drawn=\(drawn)")
+        shot("joined")
+        XCTAssertTrue(read, "The joining caption stayed after Claude read the message")
+        XCTAssertTrue(continued, "The answer did not continue after the joined message")
+        XCTAssertTrue(order.stepsAbove, "The answer so far is not above the joined message")
+        XCTAssertTrue(order.textBelow, "The continued answer is not below the joined message")
+        XCTAssertTrue(drawn, "The continued answer is laid out but not drawn on screen")
+
+        release(run: run)
+        let finished = waitFor(40) { status(run) == "completed" }
+        let answer = marker(run)
+        let shown = waitFor(25) { occurrences(answer) >= 1 }
+        pause(3)
+        let final = layout(bubble: text, below: ack)
+        note("finished: answer «\(answer)» x\(occurrences(answer)), bubble x\(bubbles(text)), steps above=\(final.stepsAbove) text below=\(final.textBelow); fake: \(summary())")
+        shot("joined-answer")
+        darkShot("joined-answer-dark")
+        XCTAssertTrue(finished, "Fake hub: the run did not finish")
+        XCTAssertTrue(shown, "The answer is not shown after the run finished")
+        XCTAssertEqual(bubbles(text), 1, "The joined message is shown \(bubbles(text)) times")
+        XCTAssertEqual(occurrences(ack), 1, "The continued answer is shown \(occurrences(ack)) times")
+        XCTAssertTrue(final.stepsAbove && final.textBelow, "The order broke when the run finished")
+        XCTAssertFalse(joiningCaption.exists, "The joining caption is still shown after the run ended")
+
+        app.terminate()
+        pause(3)
+        launchHub(arguments: ["-AkaiOpenChat", chatA])
+        let back = waitFor(30) { occurrences(ack) >= 1 }
+        pause(1)
+        let again = layout(bubble: text, below: ack)
+        note("after relaunch: shown=\(back) bubble x\(bubbles(text)) steps above=\(again.stepsAbove) text below=\(again.textBelow)")
+        shot("joined-after-relaunch")
+        XCTAssertTrue(back, "The continued answer is missing after relaunch")
+        XCTAssertEqual(bubbles(text), 1, "The joined message is shown \(bubbles(text)) times after relaunch")
+        XCTAssertTrue(again.stepsAbove && again.textBelow, "The history order differs after relaunch")
+    }
+
+    private func painted(_ text: String) -> Bool {
+        guard let node = nodes({ $0.label.contains(text) && $0.frame.height > 0 }).first else { return false }
+        let image = XCUIScreen.main.screenshot().image
+        guard let picture = image.cgImage, image.size.width > 0 else { return false }
+        let scale = CGFloat(picture.width) / image.size.width
+        let bounds = CGRect(x: 0, y: 0, width: picture.width, height: picture.height)
+        let area = CGRect(x: node.frame.minX * scale, y: node.frame.minY * scale, width: node.frame.width * scale, height: node.frame.height * scale).integral.intersection(bounds)
+        guard !area.isEmpty, let crop = picture.cropping(to: area) else { return false }
+        let width = crop.width
+        let height = crop.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn: Bool = pixels.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(crop, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return false }
+        var darkest = 255
+        var lightest = 0
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            let level = (Int(pixels[index]) + Int(pixels[index + 1]) + Int(pixels[index + 2])) / 3
+            darkest = min(darkest, level)
+            lightest = max(lightest, level)
+        }
+        return lightest - darkest > 80
+    }
+
+    private func bubbles(_ text: String) -> Int {
+        var frames: [CGRect] = []
+        for node in nodes({ $0.label.contains(text) && !$0.label.contains("«\(text)»") && $0.frame.height > 0 }) where !frames.contains(where: { $0.intersects(node.frame) }) {
+            frames.append(node.frame)
+        }
+        return frames.count
+    }
+
+    func testOpenAfterJoin() throws {
+        try resetFake(join: true)
+        let run = send(chatA, "Проверь все логи за месяц, это долго")
+        try require(waitFor(15) { status(run) == "running" }, "Fake hub: the run is not running")
+        let text = "Also check the 502 errors"
+        let ack = "Учту и это"
+        note("fake join: \(fake("POST", "/fake/join", ["session_id": chatA, "text": text]))")
+        try require(waitFor(15) { pendingJoins() == 0 }, "Fake hub did not read the joined message: \(summary())")
+
+        launchHub(arguments: ["-AkaiOpenChat", chatA])
+        let shown = waitFor(30) { occurrences(ack) >= 1 }
+        let early = layout(bubble: text, below: ack)
+        note("opened: continued=\(shown) bubble x\(bubbles(text)) steps above=\(early.stepsAbove) text below=\(early.textBelow) caption=\(joiningCaption.exists)")
+        shot("opened")
+        tree("opened")
+        pause(6)
+        let later = layout(bubble: text, below: ack)
+        let steps = nodes { $0.identifier == "tool-step" && $0.frame.height > 0 }.map { "\(Int($0.frame.minY)):\($0.label)" }
+        let drawn = painted(ack)
+        note("later: steps above=\(later.stepsAbove) text below=\(later.textBelow) drawn=\(drawn) steps \(steps)")
+        shot("later")
+        darkShot("later-dark")
+        XCTAssertTrue(shown, "The answer after the joined message is not shown when the chat opens")
+        XCTAssertEqual(bubbles(text), 1, "The joined message is shown \(bubbles(text)) times")
+        XCTAssertTrue(later.stepsAbove, "The answer so far is not above the joined message")
+        XCTAssertTrue(later.textBelow, "The continued answer is not below the joined message")
+        XCTAssertTrue(drawn, "The continued answer is laid out but not drawn on screen")
+        XCTAssertFalse(joiningCaption.exists, "A message Claude already read says «Claude прочтёт после текущего шага»")
+
+        release(run: run)
+        let finished = waitFor(40) { status(run) == "completed" }
+        let answer = marker(run)
+        let done = waitFor(25) { occurrences(answer) >= 1 }
+        pause(2)
+        note("finished: \(finished) answer «\(answer)» shown=\(done) x\(occurrences(answer))")
+        shot("finished")
+        XCTAssertTrue(done, "The answer is not shown after the run finished")
+        XCTAssertEqual(occurrences(answer), 1, "The answer is shown \(occurrences(answer)) times")
+    }
+
+    func testJoinQueuedTurn() throws {
+        try resetFake(join: true)
+        let holds = ["ses_two", "ses_three", "", ""].map { send($0, "Проверь все логи за месяц, это долго") }
+        try require(waitFor(15) { holds.allSatisfy { status($0) == "running" } }, "Fake hub: the four slot runs are not running: \(summary())")
+
+        launchHub(arguments: ["-AkaiOpenChat", chatA])
+        try require(composer.waitForExistence(timeout: 30), "The chat did not open")
+        pause(2)
+        try enter("Разбери логи сервера за неделю, это долго")
+        try tapSend()
+        let run = waitForRun(in: chatA)
+        let waiting = waitFor(15) { status(run) == "queued" } && queuedCaption.waitForExistence(timeout: 15)
+        note("fifth chat: run \(run) status \(status(run)) queued caption=\(queuedCaption.exists) joining caption=\(joiningCaption.exists)")
+        shot("fifth-chat-queued")
+        XCTAssertEqual(status(run), "queued", "Fake hub: the fifth chat's run should wait for a free slot: \(summary())")
+        XCTAssertTrue(waiting, "The fifth chat's message has no «В очереди» caption")
+
+        let text = "Also check the 502 errors"
+        let ack = "Учту и это"
+        let runsBefore = allRuns().count
+        try enter(text)
+        try tapSend()
+        let pending = waitFor(10) { pendingJoins() == 1 }
+        let both = waitFor(10) { queuedCaptions.count == 2 }
+        note("after send to a queued turn: queued captions \(queuedCaptions.count) joining caption=\(joiningCaption.exists) pending joins \(pendingJoins()); fake: \(summary())")
+        shot("joined-queued")
+        darkShot("joined-queued-dark")
+        XCTAssertTrue(pending, "Fake hub: the message did not join the queued turn")
+        XCTAssertEqual(allRuns().count, runsBefore, "Fake hub: the message started a separate run instead of joining: \(summary())")
+        XCTAssertTrue(both, "Both messages of the queued turn should say «В очереди», found \(queuedCaptions.count)")
+        XCTAssertFalse(joiningCaption.exists, "A message joined to a queued turn says «Claude прочтёт после текущего шага»")
+
+        app.terminate()
+        pause(2)
+        launchHub(arguments: ["-AkaiShowSidebar", "1"])
+        let rowA = row(chatA)
+        try require(rowA.waitForExistence(timeout: 30), "No sidebar row chat-row-\(chatA)")
+        let queuedRow = waitFor(20) { value(of: row(chatA)) == "В очереди" }
+        note("sidebar row of the queued chat: «\(value(of: rowA))»; busy chat: «\(value(of: row("ses_two")))»")
+        shot("sidebar-queued")
+        darkShot("sidebar-queued-dark")
+        XCTAssertTrue(queuedRow, "The queued chat's row should say «В очереди», got «\(value(of: rowA))»")
+        XCTAssertEqual(value(of: row("ses_two")), working, "A chat with a running answer should say «\(working)»")
+        enterChat(chatA)
+        let again = waitFor(20) { queuedCaptions.count == 2 }
+        note("after relaunch: queued captions \(queuedCaptions.count) bubble x\(bubbles(text))")
+        shot("joined-queued-relaunch")
+        XCTAssertTrue(again, "After relaunch both messages of the queued turn should say «В очереди», found \(queuedCaptions.count)")
+        XCTAssertEqual(bubbles(text), 1, "The joined message is shown \(bubbles(text)) times after relaunch")
+
+        release(run: holds[0])
+        let started = waitFor(20) { status(run) == "running" }
+        let read = waitFor(20) { pendingJoins() == 0 && occurrences(ack) >= 1 }
+        let gone = waitFor(10) { queuedCaptions.count == 0 && !joiningCaption.exists }
+        pause(1)
+        let order = layout(bubble: text, below: ack)
+        note("after the turn started: started=\(started) read=\(read) captions gone=\(gone) text below=\(order.textBelow) drawn=\(painted(ack))")
+        shot("queued-turn-started")
+        XCTAssertTrue(started, "Fake hub: the queued run did not start")
+        XCTAssertTrue(read, "The answer did not take in the joined message when the turn started")
+        XCTAssertTrue(gone, "Captions stayed after the turn started and read the message")
+        XCTAssertTrue(order.textBelow, "The answer is not below the joined message")
+        XCTAssertTrue(painted(ack), "The answer below the joined message is laid out but not drawn")
+
+        release(run: run)
+        let finished = waitFor(40) { status(run) == "completed" }
+        let answer = marker(run)
+        let shown = waitFor(25) { occurrences(answer) >= 1 }
+        pause(2)
+        note("finished: \(finished) answer «\(answer)» x\(occurrences(answer)) bubble x\(bubbles(text))")
+        shot("queued-turn-finished")
+        XCTAssertTrue(shown, "The answer is not shown after the run finished")
+        XCTAssertEqual(bubbles(text), 1, "The joined message is shown \(bubbles(text)) times")
+        for hold in holds.dropFirst() {
+            release(run: hold)
+        }
+    }
+
+    private var queuedCaptions: [XCUIElement] {
+        app.descendants(matching: .any).matching(identifier: "message-queued").allElementsBoundByIndex.filter(\.exists)
+    }
+
+    func testShotsScenario() throws {
+        let state = fake("POST", "/fake/reset", ["scenario": "shots", "join": true])
+        try require(state["scenario"] as? String == "shots", "Fake hub did not reset to shots: \(state)")
+        launchHub(arguments: ["-AkaiOpenChat", "ses_work"])
+        let ack = "Да, я тут"
+        var drawn = false
+        for second in stride(from: 3, through: 18, by: 3) {
+            pause(3)
+            drawn = painted(ack)
+            let below = layout(bubble: "алё, ты тут?", below: ack)
+            note("\(second) s: drawn=\(drawn) shown=\(occurrences(ack)) text below=\(below.textBelow) steps above=\(below.stepsAbove)")
+            shot("at-\(second)s")
+            if second == 9 {
+                tree("at-9s")
+            }
+        }
+        XCTAssertTrue(drawn, "The answer after «алё, ты тут?» is not drawn in the shots scenario")
+    }
+
+    private var joiningCaption: XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "message-joining").firstMatch
+    }
+
+    private func layout(bubble text: String, below ack: String) -> (stepsAbove: Bool, textBelow: Bool) {
+        let bubbles = nodes { $0.label.contains(text) && $0.frame.height > 0 }
+        guard let bubble = bubbles.min(by: { $0.frame.height < $1.frame.height }) else { return (false, false) }
+        let above = nodes { $0.identifier == "tool-step" && $0.frame.height > 0 && !$0.label.contains("slow query") }.contains { $0.frame.maxY <= bubble.frame.minY + 2 }
+        let below = nodes { $0.label.contains(ack) && $0.frame.height > 0 }.contains { $0.frame.minY >= bubble.frame.maxY - 2 }
+        return (above, below)
+    }
+
+    private func holdJoins(_ hold: Bool) {
+        note("fake joins hold=\(hold): \(fake("POST", "/fake/joins", ["hold": hold]))")
+    }
+
+    private func pendingJoins() -> Int {
+        fake("GET", "/fake/state")["pending_joins"] as? Int ?? -1
+    }
+
     private var queuedCaption: XCUIElement {
         app.descendants(matching: .any).matching(identifier: "message-queued").firstMatch
     }
@@ -333,7 +600,17 @@ final class RunsProbe: ProbeCase {
 
     private func openChat(_ session: String) {
         openDrawer(showing: session)
-        tap(row(session))
+        enterChat(session)
+    }
+
+    private func enterChat(_ session: String) {
+        for attempt in 1...3 {
+            tap(row(session))
+            if waitFor(4, { !(row(session).exists && row(session).isHittable) }) {
+                break
+            }
+            note("chat \(session) did not open after tap \(attempt)")
+        }
         pause(1.5)
     }
 
@@ -468,8 +745,8 @@ final class RunsProbe: ProbeCase {
         return reply.object
     }
 
-    private func resetFake() throws {
-        let state = fake("POST", "/fake/reset", ["scenario": "probe"])
+    private func resetFake(join: Bool = false) throws {
+        let state = fake("POST", "/fake/reset", ["scenario": "probe", "join": join])
         try require(state["scenario"] as? String == "probe", "Fake hub did not reset: \(state)")
     }
 
