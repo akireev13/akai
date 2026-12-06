@@ -55,8 +55,27 @@ enum DemoMode {
         for index in chats.conversations.indices where pinned.contains(chats.conversations[index].id) {
             chats.conversations[index].pinned = true
         }
+        ProjectStore.shared.projects = projects(now: now)
+        chats.conversations += [
+            Conversation(id: "p1c1", title: "Отчёт по продажам за ноябрь", preview: "Сделай отчёт за ноябрь по выгрузке склада", updatedAt: now - 0.5 * hour, projectID: shopProject),
+            Conversation(id: "p1c2", title: "Карточка для серёг «Луна»", preview: "Напиши описание для новой карточки", updatedAt: now - 5 * hour, projectID: shopProject),
+            Conversation(id: "p1c3", title: "Ошибка оплаты на сайте", preview: "Покупатели жалуются, что оплата не проходит", updatedAt: now - 2 * 24 * hour, projectID: shopProject),
+            Conversation(id: "p2c1", title: "Экран проектов", preview: "Добавь проекты в сайдбар", updatedAt: now - 3 * hour, projectID: appProject),
+            Conversation(id: "p2c2", title: "Сборка падает на часах", preview: "Watch не собирается после обновления", updatedAt: now - 4 * 24 * hour, projectID: appProject),
+            Conversation(id: "p3c1", title: "Документы для визы D8", preview: "Какие документы нужны для D8?", updatedAt: now - 6 * 24 * hour, projectID: movingProject),
+        ]
+        if UserDefaults.standard.object(forKey: "sidebar.openProjects") == nil || screen.hasPrefix("project") || screen == "sidebar" {
+            UserDefaults.standard.set(shopProject, forKey: "sidebar.openProjects")
+        }
 
-        if screen == "new" || screen == "folder-draft" {
+        if screen == "project" {
+            chats.selectedConversation = nil
+            chats.messages = []
+            chats.draftProjectID = shopProject
+        } else if screen == "project-chat" {
+            chats.selectedConversation = chats.conversations.first { $0.id == "p1c1" }
+            chats.messages = projectMessages
+        } else if screen == "new" || screen == "folder-draft" {
             chats.selectedConversation = nil
             chats.messages = []
             if screen == "folder-draft" {
@@ -115,6 +134,84 @@ enum DemoMode {
     static var hour: Int? {
         isOn ? 19 : nil
     }
+
+    private static let shopProject = "prj_demo_shop"
+    private static let appProject = "prj_demo_akai"
+    private static let movingProject = "prj_demo_lisbon"
+
+    private static func projects(now: Date) -> [HubProject] {
+        let hour: TimeInterval = 3600
+        let mac = "MacBook Air Андрея"
+        let shop = HubProject(
+            id: shopProject,
+            name: "Магазин",
+            description: "Сайт и склад магазина украшений: каталог, заказы, отчёты.",
+            instructions: "Отвечай коротко и по делу. Цены всегда в евро, с НДС.\nПеред изменениями в коде сайта сначала предложи план и дождись моего «да».\nОтчёты делай по выгрузке из папки «Склад», таблицы — в Excel.",
+            skills: [
+                HubProjectSkill(name: "weekly-report", description: "Еженедельный отчёт по продажам из выгрузки склада: выручка, топ товаров, остатки."),
+                HubProjectSkill(name: "price-update", description: "Обновляет цены в каталоге сайта по новому прайсу поставщика."),
+            ],
+            folders: [
+                HubProjectFolder(mac: "12", folder: "demo-shop", name: "Shop", path: "/Users/andrei/Projects/Shop", macName: mac, online: true),
+                HubProjectFolder(mac: "12", folder: "demo-stock", name: "Склад", path: "/Users/andrei/Documents/Склад", macName: mac, online: true),
+            ],
+            files: [
+                HubProjectFile(name: "Прайс поставщика.xlsx", path: ".projects/prj_demo_shop/Прайс поставщика.xlsx", size: 18_233, mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", modified: (now - 30 * hour).timeIntervalSince1970),
+                HubProjectFile(name: "Договор поставки.pdf", path: ".projects/prj_demo_shop/Договор поставки.pdf", size: 412_000, mime: "application/pdf", modified: (now - 80 * hour).timeIntervalSince1970),
+                HubProjectFile(name: "Логотип.png", path: ".projects/prj_demo_shop/Логотип.png", size: 96_400, mime: "image/png", modified: (now - 200 * hour).timeIntervalSince1970),
+            ],
+            chats: 3,
+            lastActive: now - 0.5 * hour
+        )
+        let app = HubProject(
+            id: appProject,
+            name: "AK.AI",
+            description: "Приложение для iPhone, iPad и Mac.",
+            instructions: "Пиши на Swift и SwiftUI, повторяй дизайн Conduit. Без комментариев в коде.",
+            skills: [
+                HubProjectSkill(name: "release-notes", description: "Пишет заметки к сборке TestFlight по коммитам с прошлой сборки."),
+            ],
+            folders: [
+                HubProjectFolder(mac: "12", folder: "demo-akai", name: "akai", path: "/Users/andrei/Projects/akai", macName: mac, online: true),
+            ],
+            files: [
+                HubProjectFile(name: "design-mapping.md", path: ".projects/prj_demo_akai/design-mapping.md", size: 132_000, mime: "text/markdown", modified: (now - 20 * hour).timeIntervalSince1970),
+            ],
+            chats: 2,
+            lastActive: now - 3 * hour
+        )
+        let moving = HubProject(
+            id: movingProject,
+            name: "Переезд в Лиссабон",
+            description: "Документы, жильё и бюджет на первый год.",
+            instructions: "Считай всё в евро. Ссылайся на официальные сайты AIMA и Finanças.",
+            files: [
+                HubProjectFile(name: "Бюджет.xlsx", path: ".projects/prj_demo_lisbon/Бюджет.xlsx", size: 24_100, mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", modified: (now - 140 * hour).timeIntervalSince1970),
+            ],
+            chats: 1,
+            lastActive: now - 6 * 24 * hour
+        )
+        return [shop, app, moving]
+    }
+
+    private static let projectMessages: [ChatMessage] = [
+        ChatMessage(id: "pm1", role: "user", content: "Сделай отчёт за ноябрь по выгрузке склада."),
+        ChatMessage(
+            id: "pm2",
+            role: "assistant",
+            content: """
+            Готово — отчёт по навыку **weekly-report**, по выгрузке из папки «Склад».
+
+            | Показатель | Ноябрь | Октябрь |
+            |---|---|---|
+            | Выручка | 18 420 € | 15 960 € |
+            | Заказов | 312 | 287 |
+            | Средний чек | 59 € | 56 € |
+
+            Лучше всего продавались серьги «Луна» и браслет «Волна». Заканчиваются кольца «Сатурн»: осталось 4 штуки.
+            """
+        ),
+    ]
 
     private static let messages: [ChatMessage] = [
         ChatMessage(

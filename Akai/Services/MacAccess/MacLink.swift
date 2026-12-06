@@ -231,6 +231,9 @@ final class MacLink {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let type = object["type"] as? String else { return }
         switch type {
         case "ready":
+            if let mac = object["mac"] as? String, !mac.isEmpty {
+                owner?.linkReady(mac: mac)
+            }
             if onlineSince == nil {
                 let now = Date()
                 onlineSince = now

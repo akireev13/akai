@@ -13,9 +13,14 @@ struct SidebarView: View {
     var accountStore: AccountStore
     var onConversationTap: (_ conversation: Conversation) -> ()
     var onNewConversationTap: () -> ()
+    var onProjectTap: (_ project: HubProject) -> () = { _ in }
+    var projectStore = ProjectStore.shared
     @State var showSettings = SettingsDemo.opensSettings
     @State private var searchText = ""
     @State private var searching = false
+    @State private var showNewProject = false
+    @State private var moving: Conversation?
+    @State private var projectAction: ProjectAction?
     @FocusState private var searchFocused: Bool
 
     private func onSettingsTap() {
@@ -29,6 +34,20 @@ struct SidebarView: View {
         return conversationStore.conversations.filter {
             $0.name.localizedCaseInsensitiveContains(query) || $0.preview.localizedCaseInsensitiveContains(query)
         }
+    }
+
+    private var sidebarProjects: SidebarProjects {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let all = projectStore.projects
+        return SidebarProjects(
+            enabled: projectStore.enabled,
+            projects: query.isEmpty ? all : all.filter { $0.name.localizedCaseInsensitiveContains(query) || $0.description.localizedCaseInsensitiveContains(query) },
+            openID: conversationStore.showsProject ? conversationStore.draftProjectID : nil,
+            onOpen: onProjectTap,
+            onNew: { showNewProject = true },
+            onAction: { projectAction = $0 },
+            onMove: { moving = $0 }
+        )
     }
 
     private var initial: String {
@@ -46,6 +65,7 @@ struct SidebarView: View {
                     selectedConversation: conversationStore.selectedConversation,
                     conversations: filtered,
                     isSearching: !searchText.isEmpty,
+                    projects: sidebarProjects,
                     onTap: onConversationTap,
                     onDelete: { conversation in
                         Task {
@@ -71,6 +91,15 @@ struct SidebarView: View {
         .sheet(isPresented: $showSettings) {
             Settings()
         }
+        .sheet(isPresented: $showNewProject) {
+            NewProjectView { project in
+                onProjectTap(project)
+            }
+        }
+        .sheet(item: $moving) { conversation in
+            MoveToProjectView(conversation: conversation)
+        }
+        .projectDialogs($projectAction)
     }
 
     @ViewBuilder

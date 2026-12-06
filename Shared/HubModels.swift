@@ -184,8 +184,9 @@ struct HubSession: Decodable, Identifiable, Hashable {
     var hidden: Bool
     var runs: [HubRunRef]
     var background: [HubBackgroundTask]
+    var projectID: String?
 
-    init(id: String, title: String, preview: String = "", updatedAt: Date = .now, pinned: Bool = false, unread: Bool = false, runs: [HubRunRef] = [], background: [HubBackgroundTask] = []) {
+    init(id: String, title: String, preview: String = "", updatedAt: Date = .now, pinned: Bool = false, unread: Bool = false, runs: [HubRunRef] = [], background: [HubBackgroundTask] = [], projectID: String? = nil) {
         self.id = id
         self.title = title
         self.preview = preview
@@ -196,6 +197,7 @@ struct HubSession: Decodable, Identifiable, Hashable {
         self.hidden = false
         self.runs = runs
         self.background = background
+        self.projectID = projectID
     }
 
     init(from decoder: Decoder) throws {
@@ -213,6 +215,8 @@ struct HubSession: Decodable, Identifiable, Hashable {
         hidden = c.bool("hidden") ?? false
         runs = c.decode("runs", as: [Lenient<HubRunRef>].self)?.compactMap(\.value) ?? []
         background = c.decode("background", as: [Lenient<HubBackgroundTask>].self)?.compactMap(\.value) ?? []
+        let project = c.string("project_id") ?? ""
+        projectID = project.isEmpty ? nil : project
     }
 }
 

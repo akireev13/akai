@@ -17,6 +17,7 @@ struct ChatView: View {
     var appStore: AppStore
     var onMenuTap: () -> ()
     var onNewConversationTap: () -> ()
+    var projectStore = ProjectStore.shared
 
     @State private var message = ""
     @State private var isRecording = false
@@ -63,6 +64,13 @@ struct ChatView: View {
             .chromeSurface(Circle())
             .accessibilityLabel(Text("Chats"))
 
+            if !conversationStore.showsProject, let project = projectStore.project(conversationStore.currentProjectID), projectStore.enabled {
+                ProjectBreadcrumb(project: project) {
+                    conversationStore.openProject(project.id)
+                }
+                .transition(.opacity)
+            }
+
             Spacer(minLength: 8)
 
             HStack(spacing: 0) {
@@ -72,12 +80,14 @@ struct ChatView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("New chat"))
 
-                Menu {
-                    ChatMenuItems(conversationStore: conversationStore, action: $chatAction)
-                } label: {
-                    ToolbarGlyph(systemImage: "ellipsis")
+                if !conversationStore.showsProject {
+                    Menu {
+                        ChatMenuItems(conversationStore: conversationStore, action: $chatAction)
+                    } label: {
+                        ToolbarGlyph(systemImage: "ellipsis")
+                    }
+                    .accessibilityLabel(Text("More"))
                 }
-                .accessibilityLabel(Text("More"))
             }
             .padding(.horizontal, 4)
             .chromeSurface(Capsule())
@@ -126,8 +136,9 @@ struct ChatView: View {
             showsMic: !isRecording,
             recording: isRecording,
             field: {
-                TextField("", text: $message, prompt: ComposerPrompt.text, axis: .vertical)
+                TextField("", text: $message, prompt: conversationStore.showsProject ? ComposerPrompt.project : ComposerPrompt.text, axis: .vertical)
                     .focused($isFocusedInput)
+                    .accessibilityIdentifier(conversationStore.showsProject ? "project.newchat.field" : "")
                     .lineLimit(message.isEmpty ? 1...1 : 1...8)
                     .appFont(size: Metrics.composerSize)
                     .foregroundStyle(Palette.text.opacity(isFocusedInput ? 1 : 0.88))
@@ -150,7 +161,9 @@ struct ChatView: View {
 
     var body: some View {
         ZStack {
-            if conversationStore.selectedConversation != nil || !conversationStore.messages.isEmpty {
+            if conversationStore.showsProject {
+                ProjectScreen(conversationStore: conversationStore, accountStore: accountStore)
+            } else if conversationStore.selectedConversation != nil || !conversationStore.messages.isEmpty {
                 MessageListView(
                     messages: conversationStore.messages,
                     conversationState: conversationState,

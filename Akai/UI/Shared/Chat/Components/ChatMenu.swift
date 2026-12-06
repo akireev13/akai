@@ -2,6 +2,7 @@ import SwiftUI
 
 enum ChatMenuAction: Equatable {
     case rename
+    case move
     case delete
 }
 
@@ -20,6 +21,12 @@ struct ChatMenuItems: View {
             }
             Button(action: { action = .rename }) {
                 Label("Rename", systemImage: "pencil")
+            }
+            if ProjectStore.shared.enabled {
+                Button(action: { action = .move }) {
+                    Label("Move to Project", systemImage: "folder")
+                }
+                .accessibilityIdentifier("chat.move")
             }
             Divider()
         }
@@ -57,6 +64,11 @@ struct ChatMenuDialogs: ViewModifier {
                     if let target {
                         conversationStore.rename(target, to: title)
                     }
+                }
+            }
+            .sheet(isPresented: binding(.move)) {
+                if let target {
+                    MoveToProjectView(conversation: target)
                 }
             }
             .confirmationDialog(String(localized: "Delete this chat?"), isPresented: binding(.delete), titleVisibility: .visible) {

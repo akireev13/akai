@@ -156,10 +156,13 @@ final class HubClient: @unchecked Sendable {
         return envelope.session
     }
 
-    func createSession(title: String?) async throws -> String {
+    func createSession(title: String?, projectID: String? = nil) async throws -> String {
         var body: [String: Any] = [:]
         if let title, !title.isEmpty {
             body["title"] = title
+        }
+        if let projectID {
+            body["project_id"] = projectID
         }
         let created: HubSessionCreated = try await send("POST", "/api/sessions", json: body)
         return created.id
@@ -183,7 +186,7 @@ final class HubClient: @unchecked Sendable {
         return list.data
     }
 
-    func startRun(input: String, sessionID: String?, attachments: [String], folders: [[String: String]] = [], model: String?, effort: String? = nil, history: [[String: String]]?, voice: Bool = false, join: Bool = false) async throws -> HubRunStarted {
+    func startRun(input: String, sessionID: String?, attachments: [String], folders: [[String: String]] = [], model: String?, effort: String? = nil, history: [[String: String]]?, voice: Bool = false, join: Bool = false, projectID: String? = nil) async throws -> HubRunStarted {
         var body: [String: Any] = ["input": input]
         if voice {
             body["voice"] = true
@@ -193,6 +196,8 @@ final class HubClient: @unchecked Sendable {
         }
         if let sessionID {
             body["session_id"] = sessionID
+        } else if let projectID {
+            body["project_id"] = projectID
         }
         if !attachments.isEmpty || !folders.isEmpty {
             body["attachments"] = attachments.map { ["path": $0] } + folders

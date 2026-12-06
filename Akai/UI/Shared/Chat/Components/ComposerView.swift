@@ -106,6 +106,7 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
             .keyboardShortcut(.return, modifiers: .command)
             .help(Text("Send"))
             .accessibilityLabel(Text("Send"))
+            .accessibilityIdentifier(conversationStore.showsProject ? "project.newchat.send" : "")
         }
     }
 }
@@ -211,6 +212,10 @@ struct ComposerIcon: View {
 enum ComposerPrompt {
     static var text: Text {
         Text("Ask AK.AI").foregroundStyle(Palette.secondaryText.opacity(0.5))
+    }
+
+    static var project: Text {
+        Text("New chat in this project").foregroundStyle(Palette.secondaryText.opacity(0.5))
     }
 }
 

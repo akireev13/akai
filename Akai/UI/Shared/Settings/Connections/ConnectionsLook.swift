@@ -49,12 +49,14 @@ enum ConnectionsLook {
 struct ConnectionsSection<Accessory: View, Content: View>: View {
     let title: Text?
     let footer: Text?
+    let card: Color
     let accessory: Accessory
     let content: Content
 
-    init(title: Text? = nil, footer: Text? = nil, @ViewBuilder accessory: () -> Accessory, @ViewBuilder content: () -> Content) {
+    init(title: Text? = nil, footer: Text? = nil, card: Color = ConnectionsLook.card, @ViewBuilder accessory: () -> Accessory, @ViewBuilder content: () -> Content) {
         self.title = title
         self.footer = footer
+        self.card = card
         self.accessory = accessory()
         self.content = content()
     }
@@ -79,7 +81,7 @@ struct ConnectionsSection<Accessory: View, Content: View>: View {
                 content
             }
             .frame(maxWidth: .infinity)
-            .background(ConnectionsLook.card, in: ConnectionsLook.shape)
+            .background(card, in: ConnectionsLook.shape)
             .clipShape(ConnectionsLook.shape)
 
             if let footer {
@@ -95,8 +97,8 @@ struct ConnectionsSection<Accessory: View, Content: View>: View {
 }
 
 extension ConnectionsSection where Accessory == EmptyView {
-    init(title: Text? = nil, footer: Text? = nil, @ViewBuilder content: () -> Content) {
-        self.init(title: title, footer: footer, accessory: { EmptyView() }, content: content)
+    init(title: Text? = nil, footer: Text? = nil, card: Color = ConnectionsLook.card, @ViewBuilder content: () -> Content) {
+        self.init(title: title, footer: footer, card: card, accessory: { EmptyView() }, content: content)
     }
 }
 

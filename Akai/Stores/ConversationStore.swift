@@ -56,6 +56,7 @@ final class ConversationStore {
     var messages: [ChatMessage] = []
     var draft: [PendingAttachment] = []
     var draftFolders: [ChatAttachment] = []
+    var draftProjectID: String?
     var isLoadingMessages = false
     private(set) var liveRuns: [String: LiveRun] = [:]
     private var failure: String?
@@ -133,6 +134,17 @@ final class ConversationStore {
 
     var isRunning: Bool {
         conversationState == .loading
+    }
+
+    var showsProject: Bool {
+        draftProjectID != nil && selectedConversation == nil && messages.isEmpty && !forking
+    }
+
+    var currentProjectID: String? {
+        if let selectedConversation {
+            return selectedConversation.projectID
+        }
+        return draftProjectID
     }
 
     var queuedMessageIDs: Set<String> {
@@ -236,16 +248,19 @@ final class ConversationStore {
         selectedConversation = nil
         draft = []
         draftFolders = []
+        draftProjectID = nil
         failure = nil
         forking = false
         draftKey = Self.newDraftKey()
         ChatCache.clear()
+        ProjectStore.shared.reset()
     }
 
     func loadConversations() async {
         guard let client else { return }
         Task {
             await SpeechCapabilities.shared.refresh(client)
+            await ProjectStore.shared.load()
         }
         listen()
         do {
@@ -628,13 +643,54 @@ final class ConversationStore {
         return index
     }
 
-    func newConversation() {
+    func newConversation(project: String? = nil) {
         park()
         withAnimation(.easeOut(duration: 0.3)) {
             draftKey = Self.newDraftKey()
             selectedConversation = nil
             messages = []
             failure = nil
+            draftProjectID = project
+        }
+    }
+
+    func openProject(_ id: String) {
+        guard !showsProject || draftProjectID != id else { return }
+        newConversation(project: id)
+    }
+
+    func move(_ conversation: Conversation, to projectID: String?) async throws {
+        guard let client else { throw HubError.notSignedIn }
+        do {
+            try await client.moveSession(conversation.id, to: projectID)
+        } catch {
+            account.handle(error)
+            throw error
+        }
+        withAnimation {
+            update(conversation.id) { $0.projectID = projectID }
+        }
+        Task {
+            await ProjectStore.shared.load()
+        }
+    }
+
+    func removeProjectChats(_ projectID: String) {
+        let gone = conversations.filter { $0.projectID == projectID }
+        for conversation in gone {
+            for run in runs(for: conversation.id) {
+                followers[run.token]?.cancel()
+                finish(run.token)
+            }
+            stash[conversation.id] = nil
+            ChatCache.removeMessages(conversation.id)
+        }
+        withAnimation {
+            conversations.removeAll { $0.projectID == projectID }
+        }
+        ChatCache.saveConversations(conversations)
+        if selectedConversation?.projectID == projectID || (selectedConversation == nil && draftProjectID == projectID) {
+            newConversation()
         }
     }
 
@@ -818,9 +874,9 @@ final class ConversationStore {
                 if let forked {
                     id = forked
                 } else {
-                    id = try await client.createSession(title: previous?.title)
+                    id = try await client.createSession(title: previous?.title, projectID: previous?.projectID)
                 }
-                let conversation = Conversation(id: id, title: previous?.title ?? "", preview: text, updatedAt: .now)
+                let conversation = Conversation(id: id, title: previous?.title ?? "", preview: text, updatedAt: .now, projectID: previous?.projectID)
                 withAnimation {
                     if let previous {
                         conversations.removeAll { $0.id == previous.id }
@@ -859,6 +915,7 @@ final class ConversationStore {
         let key = currentKey
         let busy = hasLiveRuns(key)
         let join = !voice && joinSupported
+        let project = sessionID == nil ? draftProjectID : nil
         let token = UUID().uuidString
         let user = ChatMessage(id: "local-\(UUID().uuidString)", role: "user", content: text, attachments: attachments)
         var assistantID: String?
@@ -890,7 +947,7 @@ final class ConversationStore {
                     guard !Task.isCancelled, self.liveRuns[token] != nil else { return }
                 }
                 let request = Task { [chat] in
-                    try await client.startRun(input: text, sessionID: chat, attachments: attachments.filter { !$0.isMacFolder }.compactMap(\.path), folders: folders, model: level, effort: effort, history: history, voice: voice, join: join)
+                    try await client.startRun(input: text, sessionID: chat, attachments: attachments.filter { !$0.isMacFolder }.compactMap(\.path), folders: folders, model: level, effort: effort, history: history, voice: voice, join: join, projectID: chat == nil ? project : nil)
                 }
                 self.starts[token] = request
                 let started = try await request.value
@@ -899,7 +956,7 @@ final class ConversationStore {
                 guard self.liveRuns[token] != nil else { return }
                 self.liveRuns[token]?.runID = started.runID
                 if let session = started.sessionID ?? chat {
-                    self.adopt(token, session: session, firstMessage: text)
+                    self.adopt(token, session: session, firstMessage: text, project: chat == nil ? project : nil)
                 }
                 if let run = self.liveRuns[token] {
                     self.edit(run.key) { list in
@@ -942,7 +999,7 @@ final class ConversationStore {
         return nil
     }
 
-    private func adopt(_ token: String, session: String, firstMessage: String) {
+    private func adopt(_ token: String, session: String, firstMessage: String, project: String? = nil) {
         guard let run = liveRuns[token] else { return }
         let old = run.key
         let wasCurrent = old == currentKey
@@ -964,7 +1021,7 @@ final class ConversationStore {
                 conversations.insert(conversation, at: 0)
             }
         } else {
-            conversation = Conversation(id: session, title: "", preview: firstMessage, updatedAt: .now)
+            conversation = Conversation(id: session, title: "", preview: firstMessage, updatedAt: .now, projectID: project)
             withAnimation {
                 conversations.insert(conversation, at: 0)
             }

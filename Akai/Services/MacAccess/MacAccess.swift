@@ -86,6 +86,7 @@ final class MacAccess {
     private(set) var openAtLogin = false
     private(set) var loginNeedsApproval = false
     private(set) var menuBar: Bool
+    private(set) var serverID: String?
     var notice: String?
 
     let tools = MacTools()
@@ -439,6 +440,12 @@ final class MacAccess {
 #if DEBUG
             sendE2E()
 #endif
+        }
+    }
+
+    func linkReady(mac: String) {
+        if serverID != mac {
+            serverID = mac
         }
     }
 

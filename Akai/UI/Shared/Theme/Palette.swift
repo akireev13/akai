@@ -29,6 +29,7 @@ enum Palette {
     static let orange = dynamic(0xFF9800, 0xFF9800)
     static let selection = ink(0.08, 0.13)
     static let pressed = ink(0.13, 0.19)
+    static let treeGuide = ink(0.3, 0.3)
     static let inlineCode = ink(0.07, 0.14)
     static let codeBackground = ink(0.04, 0.09)
     static let monogramTop = dynamic(0x737378, 0x6A6A6F)

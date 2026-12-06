@@ -23,6 +23,16 @@ enum ChatCache {
         try? data.write(to: url, options: .atomic)
     }
 
+    static func loadProjects() -> [HubProject] {
+        guard let url = file("projects"), let data = try? Data(contentsOf: url) else { return [] }
+        return (try? JSONDecoder().decode([HubProject].self, from: data)) ?? []
+    }
+
+    static func saveProjects(_ projects: [HubProject]) {
+        guard let url = file("projects"), let data = try? JSONEncoder().encode(projects) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
     static func loadMessages(_ sessionID: String) -> [ChatMessage] {
         guard let url = file("messages-" + sessionID), let data = try? Data(contentsOf: url) else { return [] }
         return (try? JSONDecoder().decode([ChatMessage].self, from: data)) ?? []

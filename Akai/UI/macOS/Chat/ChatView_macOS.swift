@@ -16,6 +16,8 @@ struct ChatView: View {
     var appStore: AppStore
     var onNewConversationTap: () -> ()
     var onConversationTap: (_ conversation: Conversation) -> ()
+    var onProjectTap: (_ project: HubProject) -> () = { _ in }
+    var projectStore = ProjectStore.shared
 
     @State private var message = ""
     @State private var editMessage: ChatMessage?
@@ -54,7 +56,8 @@ struct ChatView: View {
                 conversationStore: conversationStore,
                 accountStore: accountStore,
                 onConversationTap: onConversationTap,
-                onNewConversationTap: onNewConversationTap
+                onNewConversationTap: onNewConversationTap,
+                onProjectTap: onProjectTap
             )
             .toolbar(removing: .sidebarToggle)
             .toolbar {
@@ -65,7 +68,9 @@ struct ChatView: View {
             .navigationSplitViewColumnWidth(min: 320, ideal: 320, max: 480)
         } detail: {
             ZStack {
-                if hasConversation {
+                if conversationStore.showsProject {
+                    ProjectScreen(conversationStore: conversationStore, accountStore: accountStore)
+                } else if hasConversation {
                     MessageListView(
                         messages: conversationStore.messages,
                         conversationState: conversationStore.conversationState,
@@ -83,6 +88,20 @@ struct ChatView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if !conversationStore.showsProject, let project = projectStore.project(conversationStore.currentProjectID), projectStore.enabled {
+                    ProjectBreadcrumb(project: project) {
+                        conversationStore.openProject(project.id)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background {
+                        ChromeFade(edge: .top)
+                            .padding(.bottom, -20)
+                    }
+                }
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 8) {
                     ConversationStatusView(state: conversationStore.conversationState)

@@ -33,6 +33,14 @@ struct Chat: View {
         showMenu = false
     }
 
+    func openProject(_ project: HubProject) {
+        conversationStore.openProject(project.id)
+        showMenu = false
+#if os(iOS)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+#endif
+    }
+
     func newConversation() {
         conversationStore.newConversation()
         showMenu = false
@@ -49,7 +57,8 @@ struct Chat: View {
                 conversationStore: conversationStore,
                 appStore: appStore,
                 onNewConversationTap: newConversation,
-                onConversationTap: onConversationTap
+                onConversationTap: onConversationTap,
+                onProjectTap: openProject
             )
 #else
             SideBarStack(showSidebar: $showMenu, sidebar: {
@@ -57,7 +66,8 @@ struct Chat: View {
                     conversationStore: conversationStore,
                     accountStore: accountStore,
                     onConversationTap: onConversationTap,
-                    onNewConversationTap: newConversation
+                    onNewConversationTap: newConversation,
+                    onProjectTap: openProject
                 )
             }) {
                 ChatView(

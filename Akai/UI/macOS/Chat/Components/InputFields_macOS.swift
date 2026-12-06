@@ -97,8 +97,9 @@ struct InputFieldsView: View {
             showsMic: !isRecording,
             recording: isRecording,
             field: {
-                TextField("", text: $message.animation(.easeOut(duration: 0.2)), prompt: ComposerPrompt.text, axis: .vertical)
+                TextField("", text: $message.animation(.easeOut(duration: 0.2)), prompt: conversationStore.showsProject ? ComposerPrompt.project : ComposerPrompt.text, axis: .vertical)
                     .focused($isFocusedInput)
+                    .accessibilityIdentifier(conversationStore.showsProject ? "project.newchat.field" : "")
                     .lineLimit(message.isEmpty ? 1...1 : 1...12)
                     .appFont(size: Metrics.composerSize)
                     .foregroundStyle(Palette.text.opacity(isFocusedInput ? 1 : 0.88))

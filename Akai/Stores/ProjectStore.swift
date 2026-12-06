@@ -1,0 +1,302 @@
+import Foundation
+import SwiftUI
+
+@MainActor
+@Observable
+final class ProjectStore {
+    static let shared = ProjectStore()
+
+    private static let enabledKey = "projects.enabled"
+
+    var projects: [HubProject] = []
+    private(set) var macs: [HubMac] = []
+
+    @ObservationIgnored private var loading = false
+
+    init() {
+        projects = ChatCache.loadProjects()
+    }
+
+    private var client: HubClient? {
+        AccountStore.shared.client
+    }
+
+    var enabled: Bool {
+#if DEBUG
+        if DemoMode.isOn {
+            return true
+        }
+#endif
+        if let flag = SpeechCapabilities.shared.flag("hub_projects") {
+            return flag
+        }
+        return UserDefaults.standard.bool(forKey: Self.enabledKey)
+    }
+
+    func project(_ id: String?) -> HubProject? {
+        guard let id else { return nil }
+        return projects.first { $0.id == id }
+    }
+
+    func reset() {
+        projects = []
+        macs = []
+        UserDefaults.standard.removeObject(forKey: Self.enabledKey)
+    }
+
+    func load() async {
+        guard let client, !loading else { return }
+        loading = true
+        defer { loading = false }
+        await SpeechCapabilities.shared.refresh(client)
+        guard let flag = SpeechCapabilities.shared.flag("hub_projects") else { return }
+        UserDefaults.standard.set(flag, forKey: Self.enabledKey)
+        guard flag else {
+            if !projects.isEmpty {
+                projects = []
+                ChatCache.saveProjects([])
+            }
+            return
+        }
+        do {
+            let list = try await client.projects()
+            withAnimation {
+                projects = list
+            }
+            ChatCache.saveProjects(list)
+        } catch {
+            AccountStore.shared.handle(error)
+        }
+    }
+
+    func refresh(_ id: String) async {
+        guard let client else { return }
+        do {
+            store(try await client.project(id))
+        } catch {
+            if case HubError.server(let status, _, _) = error, status == 404 {
+                forget(id)
+                return
+            }
+            AccountStore.shared.handle(error)
+        }
+    }
+
+    private func require() throws -> HubClient {
+        guard let client else { throw HubError.notSignedIn }
+        return client
+    }
+
+    private func store(_ project: HubProject?) {
+        guard let project else { return }
+        if let index = projects.firstIndex(where: { $0.id == project.id }) {
+            projects[index] = project
+        } else {
+            withAnimation {
+                projects.insert(project, at: 0)
+            }
+        }
+        ChatCache.saveProjects(projects)
+    }
+
+    private func forget(_ id: String) {
+        withAnimation {
+            projects.removeAll { $0.id == id }
+        }
+        ChatCache.saveProjects(projects)
+        ConversationStore.shared.removeProjectChats(id)
+    }
+
+    private func run(_ id: String, _ body: (HubClient) async throws -> HubProject?) async throws {
+        do {
+            if let updated = try await body(try require()) {
+                store(updated)
+            } else {
+                await refresh(id)
+            }
+        } catch {
+            AccountStore.shared.handle(error)
+            if case HubError.server(_, let code, _) = error, code == "not_found" || code == "project_not_found" {
+                forget(id)
+            }
+            throw error
+        }
+    }
+
+    func create(name: String, description: String) async throws -> HubProject {
+        do {
+            let project = try await require().createProject(name: name, description: description)
+            store(project)
+            return project
+        } catch {
+            AccountStore.shared.handle(error)
+            throw error
+        }
+    }
+
+    func update(_ project: HubProject, _ fields: [String: Any]) async throws {
+        try await run(project.id) { client in
+            try await client.updateProject(project.id, fields: fields)
+        }
+    }
+
+    func rename(_ project: HubProject, to name: String) async throws {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != project.name else { return }
+        try await update(project, ["name": trimmed])
+    }
+
+    func describe(_ project: HubProject, as description: String) async throws {
+        let trimmed = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed != project.description else { return }
+        try await update(project, ["description": trimmed])
+    }
+
+    func delete(_ project: HubProject) async throws {
+        do {
+            try await require().deleteProject(project.id)
+        } catch {
+            AccountStore.shared.handle(error)
+            if case HubError.server(let status, _, _) = error, status == 404 {
+                forget(project.id)
+                return
+            }
+            throw error
+        }
+        forget(project.id)
+    }
+
+    func skill(_ project: HubProject, name: String) async throws -> HubSkillDetail {
+        do {
+            return try await require().projectSkill(project.id, name: name)
+        } catch {
+            AccountStore.shared.handle(error)
+            throw error
+        }
+    }
+
+    func saveSkill(_ project: HubProject, name: String, description: String, body: String) async throws {
+        try await run(project.id) { client in
+            try await client.saveProjectSkill(project.id, name: name, description: description, body: body)
+        }
+    }
+
+    func deleteSkill(_ project: HubProject, name: String) async throws {
+        try await run(project.id) { client in
+            try await client.deleteProjectSkill(project.id, name: name)
+        }
+    }
+
+    func importSkill(_ project: HubProject, from url: URL) async throws {
+        guard let item = Self.uploadItem(url) else { throw HubError.invalidResponse }
+        try await run(project.id) { client in
+            try await client.importProjectSkill(project.id, item: item)
+        }
+    }
+
+    func addFiles(_ project: HubProject, urls: [URL]) async throws {
+        let items = urls.compactMap(Self.uploadItem)
+        guard !items.isEmpty else { return }
+        try await addFiles(project, items: items)
+    }
+
+    func addFiles(_ project: HubProject, items: [HubUploadItem]) async throws {
+        guard !items.isEmpty else { return }
+        try await run(project.id) { client in
+            try await client.uploadProjectFiles(project.id, items: items)
+        }
+    }
+
+    func deleteFile(_ project: HubProject, _ file: HubProjectFile) async throws {
+        try await run(project.id) { client in
+            try await client.deleteProjectFile(project.id, name: file.name)
+        }
+    }
+
+    func setFolders(_ project: HubProject, _ folders: [HubProjectFolder]) async throws {
+        try await update(project, ["folders": folders.map(\.patchItem)])
+    }
+
+    func removeFolder(_ project: HubProject, _ folder: HubProjectFolder) async throws {
+        let current = self.project(project.id) ?? project
+        try await setFolders(current, current.folders.filter { $0.id != folder.id })
+    }
+
+    func addFolder(_ project: HubProject, mac: HubMac, folder: HubMacFolder) async throws {
+        let current = self.project(project.id) ?? project
+        guard !current.folders.contains(where: { $0.mac == mac.id && $0.folder == folder.id }) else { return }
+        let added = HubProjectFolder(mac: mac.id, folder: folder.id, name: folder.name, path: folder.path, macName: mac.name, online: mac.online)
+        try await setFolders(current, current.folders + [added])
+    }
+
+#if os(macOS)
+    func addMacFolders(_ project: HubProject, _ picked: [ChatAttachment]) async throws {
+        guard !picked.isEmpty else { return }
+        await MacAccess.shared.waitUntilOnline(seconds: 8)
+        let current = self.project(project.id) ?? project
+        let mac = MacAccess.shared.serverID
+        var folders = current.folders
+        for item in picked {
+            guard let id = item.folder else { continue }
+            if folders.contains(where: { $0.folder == id && ($0.mac == nil || $0.mac == mac) }) {
+                continue
+            }
+            folders.append(HubProjectFolder(mac: mac, folder: id, name: item.name, path: item.path ?? "", macName: item.macName, online: MacAccess.shared.isOnline))
+        }
+        guard folders != current.folders else { return }
+        try await setFolders(current, folders)
+    }
+#endif
+
+    func loadMacs() async throws {
+        do {
+            let list = try await require().macs()
+            withAnimation {
+                macs = list
+            }
+        } catch {
+            AccountStore.shared.handle(error)
+            throw error
+        }
+    }
+
+    private static func uploadItem(_ url: URL) -> HubUploadItem? {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer {
+            if scoped {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return HubUploadItem(data: data, filename: url.lastPathComponent, mime: FileTypes.mime(for: url))
+    }
+}
+
+enum ProjectFailure {
+    static func describe(_ error: Error) -> ConnectionsFailure {
+        if error is URLError {
+            return ConnectionsFailure(error, while: .load)
+        }
+        guard let hub = error as? HubError, case .server(_, let code, let message) = hub else {
+            return ConnectionsFailure(message: error.localizedDescription)
+        }
+        let reason = message?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let detail = (reason ?? "").isEmpty ? nil : reason
+        switch code ?? "" {
+        case "too_many_projects":
+            return ConnectionsFailure(message: String(localized: "You already have 100 projects. Delete one to make a new one."))
+        case "chat_busy":
+            return ConnectionsFailure(message: String(localized: "Claude is still working in this chat. Move it when the answer is finished."))
+        case "not_found", "project_not_found":
+            return ConnectionsFailure(message: String(localized: "This project no longer exists."))
+        case "invalid_skill":
+            return ConnectionsFailure(message: String(localized: "This file is not a skill."), detail: detail)
+        case "timeout":
+            return ConnectionsFailure(message: String(localized: "The server took too long to answer. Try again."))
+        case "invalid_params":
+            return ConnectionsFailure(message: detail ?? hub.errorDescription ?? String(localized: "Something went wrong."))
+        default:
+            return ConnectionsFailure(message: hub.errorDescription ?? String(localized: "Something went wrong."))
+        }
+    }
+}

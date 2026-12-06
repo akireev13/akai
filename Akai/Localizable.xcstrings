@@ -71,6 +71,26 @@
         }
       }
     },
+    "%@ · offline": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · не в сети"
+          }
+        }
+      }
+    },
+    "%@ · online": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · в сети"
+          }
+        }
+      }
+    },
     "%lld steps": {
       "localizations": {
         "en": {
@@ -139,6 +159,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "В имени заголовка — латинские буквы, цифры и -, например X-API-Key."
+          }
+        }
+      }
+    },
+    "A project keeps its own instructions, skills, files and Mac folders. Every chat you start in it works with them.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В проекте свои инструкции, скиллы, файлы и папки с Мака. Каждый чат, начатый в нём, работает с ними."
           }
         }
       }
@@ -323,6 +353,46 @@
         }
       }
     },
+    "Add Files": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить файлы"
+          }
+        }
+      }
+    },
+    "Add Files…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить файлы…"
+          }
+        }
+      }
+    },
+    "Add Folder…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить папку…"
+          }
+        }
+      }
+    },
+    "Add Instructions": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить инструкции"
+          }
+        }
+      }
+    },
     "Add a device": {
       "localizations": {
         "ru": {
@@ -353,6 +423,16 @@
         }
       }
     },
+    "Added": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавлена"
+          }
+        }
+      }
+    },
     "Added from another device": {
       "localizations": {
         "ru": {
@@ -379,6 +459,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Дополнительно"
+          }
+        }
+      }
+    },
+    "All chats of the project, its instructions, skills and files will be deleted on all your devices. Folders on your Mac stay as they are.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все чаты проекта, его инструкции, скиллы и файлы удалятся на всех ваших устройствах. Папки на Маке останутся как есть."
           }
         }
       }
@@ -823,6 +913,26 @@
         }
       }
     },
+    "Claude follows them in every chat of this project.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude следует им в каждом чате этого проекта."
+          }
+        }
+      }
+    },
+    "Claude follows these instructions in every chat of this project.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude следует этим инструкциям в каждом чате проекта."
+          }
+        }
+      }
+    },
     "Claude gets access to %@ and everything inside it.": {
       "localizations": {
         "ru": {
@@ -843,12 +953,32 @@
         }
       }
     },
+    "Claude in this project's chats reaches only these folders on the Mac, plus folders attached in a chat.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В чатах проекта Claude видит на Маке только эти папки и папки, приложенные в самом чате."
+          }
+        }
+      }
+    },
     "Claude is not connected": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Claude не подключён"
+          }
+        }
+      }
+    },
+    "Claude is still working in this chat. Move it when the answer is finished.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude ещё работает в этом чате. Перенесите его, когда ответ закончится."
           }
         }
       }
@@ -863,12 +993,52 @@
         }
       }
     },
+    "Claude knows the project's name and description in every chat of it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название и описание проекта Claude знает в каждом его чате."
+          }
+        }
+      }
+    },
+    "Claude knows the skill by a name made from the title.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude узнаёт скилл по имени, которое получается из названия."
+          }
+        }
+      }
+    },
     "Claude on your AK.AI server can work with the folders below and run commands while AK.AI is open on this Mac. Only your own Claude reaches it. Commands and changes to files ask you in the chat first; you can change that in Connections.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Claude на вашем сервере AK.AI может работать с папками ниже и выполнять команды, пока AK.AI открыт на этом Mac. Доступ есть только у вашего Claude. Команды и изменения файлов сначала спрашивают вас в чате; это настраивается в «Подключениях»."
+          }
+        }
+      }
+    },
+    "Claude reads it to decide when to use the skill.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По описанию Claude решает, когда применять скилл."
+          }
+        }
+      }
+    },
+    "Claude sees these files in every chat of this project and can save new ones here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude видит эти файлы в каждом чате проекта и может сохранять сюда новые."
           }
         }
       }
@@ -919,6 +1089,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claude больше не увидит «%@». Папка и её файлы останутся на этом Mac, а файлы, которые Claude перенёс, — на сервере."
+          }
+        }
+      }
+    },
+    "Claude will no longer see this file in the project's chats.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude перестанет видеть этот файл в чатах проекта."
+          }
+        }
+      }
+    },
+    "Claude will no longer use it in this project's chats.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude перестанет применять его в чатах проекта."
           }
         }
       }
@@ -1303,6 +1493,16 @@
         }
       }
     },
+    "Couldn't change the project": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось изменить проект"
+          }
+        }
+      }
+    },
     "Couldn't change the setting.": {
       "localizations": {
         "ru": {
@@ -1373,6 +1573,16 @@
         }
       }
     },
+    "Create": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать"
+          }
+        }
+      }
+    },
     "Created folder %@": {
       "localizations": {
         "ru": {
@@ -1429,12 +1639,72 @@
         }
       }
     },
+    "Delete %@?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить %@?"
+          }
+        }
+      }
+    },
+    "Delete Project": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить проект"
+          }
+        }
+      }
+    },
+    "Delete Skill": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить скилл"
+          }
+        }
+      }
+    },
+    "Delete the project %@?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить проект «%@»?"
+          }
+        }
+      }
+    },
+    "Delete the skill %@?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить скилл %@?"
+          }
+        }
+      }
+    },
     "Delete this chat?": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Удалить этот чат?"
+          }
+        }
+      }
+    },
+    "Delete this skill?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить этот скилл?"
           }
         }
       }
@@ -1455,6 +1725,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Запретить"
+          }
+        }
+      }
+    },
+    "Description": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Описание"
+          }
+        }
+      }
+    },
+    "Description (optional)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Описание (необязательно)"
           }
         }
       }
@@ -1635,6 +1925,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Изменить"
+          }
+        }
+      }
+    },
+    "Edit Description": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить описание"
           }
         }
       }
@@ -1889,6 +2189,16 @@
         }
       }
     },
+    "For example, Weekly report": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Например, Еженедельный отчёт"
+          }
+        }
+      }
+    },
     "Forget": {
       "localizations": {
         "ru": {
@@ -2089,6 +2399,16 @@
         }
       }
     },
+    "Hide chats": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть чаты"
+          }
+        }
+      }
+    },
     "Hide details": {
       "localizations": {
         "ru": {
@@ -2109,12 +2429,32 @@
         }
       }
     },
+    "How Claude should answer in this project: tone, rules, what to keep in mind": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Как Claude отвечать в этом проекте: тон, правила, что держать в голове"
+          }
+        }
+      }
+    },
     "If Claude emails you a sign-in link, copy the link and press “Paste the link from the email”.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Если Claude пришлёт ссылку для входа на почту, скопируйте её и нажмите «Вставить ссылку из письма»."
+          }
+        }
+      }
+    },
+    "Import from File…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импорт из файла…"
           }
         }
       }
@@ -2135,6 +2475,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Установить помощника…"
+          }
+        }
+      }
+    },
+    "Instructions": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Инструкции"
           }
         }
       }
@@ -2265,6 +2615,16 @@
         }
       }
     },
+    "Loading your Macs…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загружаю ваши Маки…"
+          }
+        }
+      }
+    },
     "Local server": {
       "localizations": {
         "ru": {
@@ -2325,12 +2685,32 @@
         }
       }
     },
+    "Mac Folders": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папки с Мака"
+          }
+        }
+      }
+    },
     "Make a weekly workout plan for a beginner": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Составь план тренировок на неделю для новичка"
+          }
+        }
+      }
+    },
+    "Make one with + next to Projects in the sidebar.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создайте его кнопкой + у раздела «Проекты» в боковой панели."
           }
         }
       }
@@ -2401,6 +2781,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Большинство серверов работают по HTTP. Меняйте заголовок, только если инструкция сервера называет другой."
+          }
+        }
+      }
+    },
+    "Move to Project": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить в проект"
           }
         }
       }
@@ -2485,12 +2875,42 @@
         }
       }
     },
+    "New Project": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый проект"
+          }
+        }
+      }
+    },
+    "New Skill": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый скилл"
+          }
+        }
+      }
+    },
     "New chat": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Новый чат"
+          }
+        }
+      }
+    },
+    "New chat in this project": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый чат в проекте"
           }
         }
       }
@@ -2511,6 +2931,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Новые коннекторы добавляются и удаляются на claude.ai → Настройки → Коннекторы."
+          }
+        }
+      }
+    },
+    "New project": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый проект"
           }
         }
       }
@@ -2615,12 +3045,32 @@
         }
       }
     },
+    "No projects yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проектов пока нет"
+          }
+        }
+      }
+    },
     "No servers yet": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Серверов пока нет"
+          }
+        }
+      }
+    },
+    "No shared folders yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Общих папок пока нет"
           }
         }
       }
@@ -2805,6 +3255,16 @@
         }
       }
     },
+    "Open AK.AI on your Mac and add a folder there: in this project, or with the folder button in the message field. Then it shows up here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откройте AK.AI на Маке и добавьте папку там: в этом проекте или кнопкой папки в поле сообщения. Тогда она появится здесь."
+          }
+        }
+      }
+    },
     "Open AK.AI on your Mac and turn on Settings → Access to this Mac.": {
       "localizations": {
         "ru": {
@@ -2865,6 +3325,16 @@
         }
       }
     },
+    "Open the project": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть проект"
+          }
+        }
+      }
+    },
     "Opens claude.ai in the browser": {
       "localizations": {
         "ru": {
@@ -2881,6 +3351,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Откроет страницу входа сервера"
+          }
+        }
+      }
+    },
+    "Other files of the skill stay as they are: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другие файлы скилла не меняются: %@"
           }
         }
       }
@@ -3031,6 +3511,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "премиум"
+          }
+        }
+      }
+    },
+    "Project": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проект"
+          }
+        }
+      }
+    },
+    "Project name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название проекта"
+          }
+        }
+      }
+    },
+    "Projects": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проекты"
           }
         }
       }
@@ -3195,6 +3705,16 @@
         }
       }
     },
+    "Remove from Project": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать из проекта"
+          }
+        }
+      }
+    },
     "Remove this device?": {
       "localizations": {
         "ru": {
@@ -3241,6 +3761,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Переименовать чат"
+          }
+        }
+      }
+    },
+    "Rename project": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переименовать проект"
           }
         }
       }
@@ -3427,6 +3957,16 @@
         }
       }
     },
+    "Selected": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбран"
+          }
+        }
+      }
+    },
     "Send": {
       "localizations": {
         "ru": {
@@ -3523,6 +4063,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Поделиться или сохранить"
+          }
+        }
+      }
+    },
+    "Show chats": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать чаты"
           }
         }
       }
@@ -3667,6 +4217,26 @@
         }
       }
     },
+    "Skill name: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя скилла: %@"
+          }
+        }
+      }
+    },
+    "Skills": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скиллы"
+          }
+        }
+      }
+    },
     "Skip": {
       "localizations": {
         "ru": {
@@ -3693,6 +4263,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Часть системных экранов сменит язык после перезапуска AK.AI."
+          }
+        }
+      }
+    },
+    "Something went wrong.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Что-то пошло не так."
           }
         }
       }
@@ -3927,6 +4507,16 @@
         }
       }
     },
+    "The chat keeps its messages and works without the project's settings from the next message.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщения чата сохранятся, а со следующего сообщения он будет работать без настроек проекта."
+          }
+        }
+      }
+    },
     "The clipboard has no AK.AI pairing link. Copy the link on another device first.": {
       "localizations": {
         "ru": {
@@ -4013,6 +4603,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Месячный лимит озвучки исчерпан. AK.AI читает ответы голосом устройства."
+          }
+        }
+      }
+    },
+    "The project already has a skill with this name.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В проекте уже есть скилл с таким именем."
           }
         }
       }
@@ -4147,6 +4747,16 @@
         }
       }
     },
+    "They work only in this project's chats, next to the skills of your Claude account.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работают только в чатах этого проекта, вместе со скиллами вашего аккаунта Claude."
+          }
+        }
+      }
+    },
     "Thinking…": {
       "localizations": {
         "ru": {
@@ -4183,6 +4793,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Этот Mac не подключён"
+          }
+        }
+      }
+    },
+    "This Mac is offline. Claude reaches its folders when AK.AI runs there with access turned on.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот Мак не в сети. Claude доберётся до его папок, когда на нём будет открыт AK.AI с включённым доступом."
           }
         }
       }
@@ -4297,6 +4917,16 @@
         }
       }
     },
+    "This file is not a skill.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот файл не скилл."
+          }
+        }
+      }
+    },
     "This file was deleted.": {
       "localizations": {
         "ru": {
@@ -4323,6 +4953,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Это устройство, которым вы сейчас пользуетесь. Если удалить его, здесь произойдёт выход."
+          }
+        }
+      }
+    },
+    "This project no longer exists.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этого проекта больше нет."
           }
         }
       }
@@ -4423,6 +5063,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заголовок токена"
+          }
+        }
+      }
+    },
+    "Tone, rules and context for Claude in this project.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тон, правила и контекст для Claude в этом проекте."
           }
         }
       }
@@ -4567,12 +5217,62 @@
         }
       }
     },
+    "Up to 1,024 characters.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не больше 1024 символов."
+          }
+        }
+      }
+    },
+    "Up to 100 characters.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не больше 100 символов."
+          }
+        }
+      }
+    },
+    "Up to 100,000 characters.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не больше 100 000 символов."
+          }
+        }
+      }
+    },
     "Up to 40 Latin letters, digits, - or _, starting with a letter or digit.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "До 40 латинских букв, цифр, - или _; начинается с буквы или цифры."
+          }
+        }
+      }
+    },
+    "Up to 500 characters.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не больше 500 символов."
+          }
+        }
+      }
+    },
+    "Use letters or digits in the title.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте в названии буквы или цифры."
           }
         }
       }
@@ -4627,6 +5327,16 @@
         }
       }
     },
+    "What Claude does when it uses the skill, step by step": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Что Claude делает, когда применяет скилл, по шагам"
+          }
+        }
+      }
+    },
     "What should Claude call you?": {
       "localizations": {
         "ru": {
@@ -4643,6 +5353,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Что приготовить на ужин из того, что есть в холодильнике?"
+          }
+        }
+      }
+    },
+    "What this project is about": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "О чём этот проект"
+          }
+        }
+      }
+    },
+    "When Claude should use this skill": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Когда Claude применять этот скилл"
           }
         }
       }
@@ -4687,6 +5417,16 @@
         }
       }
     },
+    "Without folders, Claude in this project reaches every folder your Mac shares.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без папок Claude в этом проекте видит все папки, которые открыты на Маке."
+          }
+        }
+      }
+    },
     "Without full access, commands run inside the macOS sandbox, so only simple ones work. With it, they run as you, with your rights: Xcode builds, git, scripts. Every command asks you in the chat first unless you turned that off. Turning it on installs a small helper; macOS asks you to confirm its folder once.": {
       "localizations": {
         "ru": {
@@ -4707,6 +5447,16 @@
         }
       }
     },
+    "Write below to start the first one. Every chat here works with the project's instructions, skills, files and folders.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Напишите внизу, чтобы начать первый. Каждый чат здесь работает с инструкциями, скиллами, файлами и папками проекта."
+          }
+        }
+      }
+    },
     "Yesterday": {
       "localizations": {
         "ru": {
@@ -4723,6 +5473,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вы"
+          }
+        }
+      }
+    },
+    "You already have 100 projects. Delete one to make a new one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У вас уже 100 проектов. Удалите один, чтобы создать новый."
           }
         }
       }
