@@ -125,10 +125,11 @@ final class WatchLink: NSObject {
             "apiKey": key,
             "name": credentials.display ?? credentials.name ?? "",
             "language": AppLanguage.stored.rawValue,
+            "languageCode": AppLanguage.code,
             "sentAt": Date().timeIntervalSince1970,
         ]
         let context = session.applicationContext
-        let current = (context["apiKey"] as? String) == key && (context["baseURL"] as? String) == credentials.baseURL.absoluteString && (context["language"] as? String) == AppLanguage.stored.rawValue
+        let current = (context["apiKey"] as? String) == key && (context["baseURL"] as? String) == credentials.baseURL.absoluteString && (context["language"] as? String) == AppLanguage.stored.rawValue && (context["languageCode"] as? String) == AppLanguage.code
         if !current || reply != nil {
             deliver(payload, session: session)
         }
@@ -177,7 +178,7 @@ final class WatchLink: NSObject {
     }
 
     private static func signedOutPayload() -> [String: Any] {
-        ["signedOut": true, "language": AppLanguage.stored.rawValue, "sentAt": Date().timeIntervalSince1970]
+        ["signedOut": true, "language": AppLanguage.stored.rawValue, "languageCode": AppLanguage.code, "sentAt": Date().timeIntervalSince1970]
     }
 }
 

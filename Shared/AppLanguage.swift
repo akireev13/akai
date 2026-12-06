@@ -78,7 +78,9 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     }
 
     static func receive(_ payload: [String: Any]) {
-        guard let raw = payload["language"] as? String, let language = AppLanguage(rawValue: raw) else { return }
+        guard let raw = payload["language"] as? String, let chosen = AppLanguage(rawValue: raw) else { return }
+        let shown = chosen == .system ? (payload["languageCode"] as? String).flatMap { code in allCases.first { $0.code == code } } : nil
+        let language = shown ?? chosen
         Task { @MainActor in
             if language != AppLanguage.stored || AppLanguage.code != AppLanguage.resolve(language) {
                 AppLanguage.select(language)
