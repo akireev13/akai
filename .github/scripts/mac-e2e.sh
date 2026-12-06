@@ -6,6 +6,7 @@ mkdir -p "$out"
 export AKAI_E2E_SERVER=${AKAI_E2E_SERVER:-https://ai.kireyeu.dev}
 export AKAI_E2E_FOLDER="$HOME/AkaiE2E"
 export AKAI_E2E_REPORT="$out/report.json"
+export AKAI_E2E_CHAT="Mac E2E ${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
 if [ -z "${AKAI_E2E_KEY:-}" ]; then
   echo "::error::AKAI_E2E_KEY is not set"
   exit 1
@@ -36,8 +37,10 @@ chmod 755 "$scripts/akai-run.zsh"
 
 pid=""
 launch() {
-  local full=$1 name=$2
-  "$app/Contents/MacOS/Akai" -AkaiE2EServer "$AKAI_E2E_SERVER" -AkaiE2EKey "$AKAI_E2E_KEY" -AkaiE2EFolder "$AKAI_E2E_FOLDER" -AkaiE2EFull "$full" > "$out/app-$name.log" 2>&1 &
+  local full=$1 name=$2 send=${3:-}
+  local extra=()
+  [ -n "$send" ] && extra=(-AkaiE2ESend "$send")
+  "$app/Contents/MacOS/Akai" -AkaiE2EServer "$AKAI_E2E_SERVER" -AkaiE2EKey "$AKAI_E2E_KEY" -AkaiE2EFolder "$AKAI_E2E_FOLDER" -AkaiE2EFull "$full" ${extra[@]+"${extra[@]}"} > "$out/app-$name.log" 2>&1 &
   pid=$!
 }
 quit() {
@@ -52,7 +55,7 @@ cleanup() {
 trap cleanup EXIT
 
 status=0
-launch NO sandbox
+launch NO sandbox "$AKAI_E2E_CHAT"
 python3 .github/e2e/mac_e2e.py sandbox || status=1
 screencapture -x "$out/screen-sandbox.png" || true
 quit

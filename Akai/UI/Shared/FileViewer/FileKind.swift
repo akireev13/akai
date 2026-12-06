@@ -118,10 +118,13 @@ extension ChatAttachment {
     }
 
     var emoji: String {
-        FileKind.emoji(forName: name)
+        isMacFolder ? "📁" : FileKind.emoji(forName: name)
     }
 
     var cardMeta: String {
+        if isMacFolder {
+            return [String(localized: "Folder"), macName].compactMap { $0 }.joined(separator: " • ")
+        }
         var parts: [String] = []
         if !fileExtension.isEmpty {
             parts.append("." + fileExtension.uppercased())

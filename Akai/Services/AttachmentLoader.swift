@@ -58,6 +58,13 @@ enum AttachmentLoader {
         return result
     }
 
+    static func folderURL(from provider: NSItemProvider) async -> URL? {
+        guard provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier), let url = await fileURL(from: provider) else { return nil }
+        let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+        guard values?.isDirectory == true, values?.isPackage != true else { return nil }
+        return url
+    }
+
     static func load(provider: NSItemProvider) async -> LoadedAttachment? {
         if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
             if let url = await fileURL(from: provider), let data = try? Data(contentsOf: url) {
@@ -75,7 +82,7 @@ enum AttachmentLoader {
         return prepared(data: data, name: name, mime: mime)
     }
 
-    private static func fileURL(from provider: NSItemProvider) async -> URL? {
+    static func fileURL(from provider: NSItemProvider) async -> URL? {
         await withCheckedContinuation { continuation in
             _ = provider.loadObject(ofClass: URL.self) { url, _ in
                 continuation.resume(returning: url)

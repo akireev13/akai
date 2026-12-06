@@ -262,8 +262,12 @@ struct FileChip: View {
     let detail: String?
     let systemImage: String
     var isLoading: Bool = false
+    var label: String?
 
     private var badge: String {
+        if let label {
+            return label
+        }
         let ext = (name as NSString).pathExtension.uppercased()
         return ext.isEmpty ? String(localized: "FILE") : String(ext.prefix(4))
     }
@@ -312,6 +316,15 @@ struct FileChip: View {
         }
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityElement(children: .combine)
+    }
+
+    static func displayPath(_ path: String) -> String {
+        let home = NSHomeDirectory()
+        let user = "/Users/" + NSUserName()
+        for base in [user, home] where path == base || path.hasPrefix(base + "/") {
+            return "~" + path.dropFirst(base.count)
+        }
+        return path
     }
 
     static func icon(forName name: String, mime: String?) -> String {

@@ -96,6 +96,7 @@ final class MacAccess {
     @ObservationIgnored private var awake: NSObjectProtocol?
     @ObservationIgnored private var started = false
     @ObservationIgnored private var demo = false
+    @ObservationIgnored private var e2eSend: String?
 
     init() {
         let defaults = UserDefaults.standard
@@ -281,41 +282,66 @@ final class MacAccess {
         SMAppService.openSystemSettingsLoginItems()
     }
 
-    func chooseFolders() {
+    func pickFolders() -> [ChatAttachment] {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
         panel.canCreateDirectories = true
-        panel.prompt = String(localized: "Allow Access")
-        panel.message = String(localized: "Choose the folders Claude may use on this Mac.")
-        guard panel.runModal() == .OK else { return }
-        for url in panel.urls {
-            addFolder(url)
+        panel.prompt = String(localized: "Give Access")
+        panel.message = String(localized: "Claude gets access to the folder you choose and everything inside it.")
+        guard panel.runModal() == .OK else { return [] }
+        return grant(panel.urls)
+    }
+
+    func grant(_ urls: [URL]) -> [ChatAttachment] {
+        let granted = urls.compactMap { addFolder($0) }
+        guard !granted.isEmpty else { return [] }
+        if !enabled {
+            setEnabled(true)
+        } else {
+            refresh()
+        }
+        return granted.map(attachment)
+    }
+
+    func attachment(_ folder: MacFolder) -> ChatAttachment {
+        .macFolder(id: folder.id, name: name(folder), path: folder.path, macName: Self.computerName)
+    }
+
+    func waitUntilOnline(seconds: Double) async {
+        let deadline = Date().addingTimeInterval(seconds)
+        while !isOnline && enabled && Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        if isOnline {
+            try? await Task.sleep(for: .milliseconds(300))
         }
     }
 
-    @discardableResult
-    func addFolder(_ url: URL) -> Bool {
+    private func addFolder(_ url: URL) -> MacFolder? {
         let path = url.standardizedFileURL.path
-        if folders.contains(where: { $0.path == path }) {
-            return true
+        if let existing = folders.first(where: { $0.path == path }) {
+            return existing
         }
+        let scoped = url.startAccessingSecurityScopedResource()
         let bookmark: Data
         do {
             bookmark = try url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
         } catch {
+            if scoped {
+                url.stopAccessingSecurityScopedResource()
+            }
             notice = String(localized: "AK.AI could not keep access to \(url.lastPathComponent): \(error.localizedDescription)")
-            return false
+            return nil
         }
         let folder = MacFolder(id: UUID().uuidString, path: path, bookmark: bookmark)
-        if url.startAccessingSecurityScopedResource() {
+        if scoped {
             accessing[folder.id] = url
         }
         folders.append(folder)
         saveFolders()
-        refresh()
-        return true
+        return folder
     }
 
     func removeFolder(_ folder: MacFolder) {
@@ -410,6 +436,9 @@ final class MacAccess {
         if case .online = state {
             refusal = nil
             notice = nil
+#if DEBUG
+            sendE2E()
+#endif
         }
     }
 
@@ -510,12 +539,21 @@ final class MacAccess {
 
 #if DEBUG
 extension MacAccess {
+    private func sendE2E() {
+        guard let text = e2eSend, let folder = folders.first(where: { $0.id == "e2e" }) else { return }
+        e2eSend = nil
+        let chats = ConversationStore.shared
+        chats.addFolder(attachment(folder))
+        chats.send(text: text)
+    }
+
     func applyE2E() {
         let defaults = UserDefaults.standard
         guard let server = defaults.string(forKey: "AkaiE2EServer").flatMap(URL.init(string:)), let key = defaults.string(forKey: "AkaiE2EKey"), !key.isEmpty else { return }
         AccountStore.shared.credentials = HubCredentials(baseURL: server, apiKey: key, name: "e2e", display: "E2E", email: nil)
         enabled = true
         full = defaults.bool(forKey: "AkaiE2EFull")
+        e2eSend = defaults.string(forKey: "AkaiE2ESend")
         folders = []
         if let path = defaults.string(forKey: "AkaiE2EFolder") {
             let url = URL(fileURLWithPath: path, isDirectory: true)

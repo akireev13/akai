@@ -169,7 +169,7 @@ final class HubClient: @unchecked Sendable {
         return list.data
     }
 
-    func startRun(input: String, sessionID: String?, attachments: [String], model: String?, history: [[String: String]]?, voice: Bool = false) async throws -> HubRunStarted {
+    func startRun(input: String, sessionID: String?, attachments: [String], folders: [[String: String]] = [], model: String?, history: [[String: String]]?, voice: Bool = false) async throws -> HubRunStarted {
         var body: [String: Any] = ["input": input]
         if voice {
             body["voice"] = true
@@ -177,8 +177,8 @@ final class HubClient: @unchecked Sendable {
         if let sessionID {
             body["session_id"] = sessionID
         }
-        if !attachments.isEmpty {
-            body["attachments"] = attachments.map { ["path": $0] }
+        if !attachments.isEmpty || !folders.isEmpty {
+            body["attachments"] = attachments.map { ["path": $0] } + folders
         }
         if let model {
             body["model"] = model
