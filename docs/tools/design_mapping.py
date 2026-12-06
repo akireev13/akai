@@ -1483,7 +1483,7 @@ def connections():
                               C(TB, ": theme.buttonPrimary,", n=1, after=toolbar_button), C(RU, '"addDirectConnection": "Добавить подключение",')],
         "a glass text button (iOS 26), 44 tall, label in buttonPrimary: «Добавить подключение»",
         [S(CVW, 'Text("Add")'), S(CVW, ".appFont(size: Metrics.type(17))", n=1, after='Text("Add")'), S(CVW, ".foregroundStyle(Palette.primary)", n=1, after='Text("Add")'),
-         S(CVW, ".scaledFrame(height: Metrics.control)", n=1, after='Text("Add")'), S(CVW, ".modifier(GlassCapsule())"), xc("Add", "Добавить")],
+         S(CVW, ".scaledFrame(height: Metrics.control)", n=1, after='Text("Add")'), S(CVW, ".modifier(GlassCapsule())", n=1, after='Text("Add")'), xc("Add", "Добавить")],
         "“Add” / «Добавить», type(17) `primary`, 44 tall, 14 side padding, interactive glass capsule on iOS 26",
         DEVIATION + "Shorter label: the screen is already about connections.")
     row("Error card", [C(DC, "return InsetGroupedSection(", n=1, after="class _OpenWebUiDirectConnectionsError extends StatelessWidget {"),
