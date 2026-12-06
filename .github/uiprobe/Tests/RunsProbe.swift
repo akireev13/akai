@@ -41,13 +41,14 @@ final class RunsProbe: ProbeCase {
         pause(1.5)
         let attached = waitFor(30) { !stepLabels().isEmpty }
         let early = stepLabels()
-        note("steps after opening: \(early.count) last: \(early.suffix(3))")
+        let earlyTotal = stepTotal()
+        note("steps after opening: \(earlyTotal) total, shown \(early); fake steps \(steps(first))")
         shot("attached")
         try require(attached, "No tool-step rows after opening a chat with a running run")
         XCTAssertEqual(Set(early).count, early.count, "Tool steps are shown twice: \(early)")
-        let growing = grew(from: early, timeout: 25)
+        let growing = grew(from: early, total: earlyTotal, timeout: 25)
         let later = stepLabels()
-        note("steps later: \(later.count) last: \(later.suffix(3))")
+        note("steps later: \(stepTotal()) total, shown \(later)")
         shot("steps-grew")
         XCTAssertTrue(growing, "tool-step rows did not grow while the run kept going")
 
@@ -97,7 +98,8 @@ final class RunsProbe: ProbeCase {
         launchHub(arguments: ["-AkaiOpenChat", chatA])
         let attached = waitFor(30) { !stepLabels().isEmpty }
         let before = stepLabels()
-        note("steps before relaunch: \(before.count) last: \(before.suffix(3))")
+        let beforeTotal = stepTotal()
+        note("steps before relaunch: \(beforeTotal) total, shown \(before); fake steps \(steps(run))")
         shot("before-relaunch")
         try require(attached, "No tool-step rows in the chat opened with -AkaiOpenChat")
 
@@ -106,13 +108,14 @@ final class RunsProbe: ProbeCase {
         launchHub(arguments: ["-AkaiOpenChat", chatA])
         let back = waitFor(30) { !stepLabels().isEmpty }
         let early = stepLabels()
-        note("steps after relaunch: \(early.count) last: \(early.suffix(3)); fake steps: \(steps(run))")
+        let earlyTotal = stepTotal()
+        note("steps after relaunch: \(earlyTotal) total, shown \(early); fake steps \(steps(run))")
         shot("after-relaunch")
         try require(back, "No tool-step rows after relaunch")
         XCTAssertEqual(Set(early).count, early.count, "Tool steps are shown twice after relaunch: \(early)")
-        XCTAssertGreaterThanOrEqual(early.count, min(before.count, 3), "Fewer steps after relaunch than before it")
-        let growing = grew(from: early, timeout: 25)
-        note("steps later: \(stepLabels().count)")
+        XCTAssertGreaterThanOrEqual(earlyTotal, beforeTotal, "Fewer steps after relaunch than before it: the run was not replayed from the start")
+        let growing = grew(from: early, total: earlyTotal, timeout: 25)
+        note("steps later: \(stepTotal()) total, shown \(stepLabels())")
         shot("growing")
         XCTAssertTrue(growing, "tool-step rows did not grow after relaunch")
         darkShot("after-relaunch-dark")
@@ -138,7 +141,8 @@ final class RunsProbe: ProbeCase {
         let runA = waitForRun(in: chatA)
         let startedA = waitFor(30) { !stepLabels().isEmpty }
         let leftA = stepLabels()
-        note("chat A: run \(runA) steps \(leftA.count); fake: \(summary())")
+        let leftTotal = stepTotal()
+        note("chat A: run \(runA) steps \(leftTotal), shown \(leftA); fake: \(summary())")
         shot("chat-a-working")
         try require(startedA, "No tool-step rows in chat A after sending a hold message")
 
@@ -164,9 +168,8 @@ final class RunsProbe: ProbeCase {
 
         row(chatA).tap()
         pause(1.5)
-        let moreA = grew(from: leftA, timeout: 25)
-        let backA = stepLabels()
-        note("chat A on return: \(backA.count) steps (left with \(leftA.count)); fake steps \(steps(runA))")
+        let moreA = grew(from: leftA, total: leftTotal, timeout: 25)
+        note("chat A on return: \(stepTotal()) steps, shown \(stepLabels()) (left with \(leftTotal)); fake steps \(steps(runA))")
         shot("chat-a-again")
         XCTAssertTrue(moreA, "Chat A shows no new steps after coming back to it")
 
@@ -387,10 +390,22 @@ final class RunsProbe: ProbeCase {
         return rows.sorted { $0.y < $1.y }.map { $0.label }
     }
 
-    private func grew(from before: [String], timeout: TimeInterval) -> Bool {
+    private func stepTotal() -> Int {
+        let counter = try? NSRegularExpression(pattern: "(\\d+)\\s+(шаг|step)", options: [.caseInsensitive])
+        var counted = 0
+        for node in nodes({ !$0.label.isEmpty && $0.identifier != "tool-step" }) {
+            let label = node.label
+            let range = NSRange(label.startIndex..., in: label)
+            guard let match = counter?.firstMatch(in: label, range: range), let digits = Range(match.range(at: 1), in: label) else { continue }
+            counted = max(counted, Int(label[digits]) ?? 0)
+        }
+        return max(counted, stepLabels().count)
+    }
+
+    private func grew(from before: [String], total: Int, timeout: TimeInterval) -> Bool {
         waitFor(timeout) {
             let now = stepLabels()
-            return now.count > before.count || now.contains { !before.contains($0) }
+            return stepTotal() > total || now.count > before.count || now.contains { !before.contains($0) }
         }
     }
 
