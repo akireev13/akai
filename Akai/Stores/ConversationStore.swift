@@ -19,6 +19,7 @@ final class ConversationStore {
     var messages: [ChatMessage] = []
     var conversationState: ConversationState = .completed
     var draft: [PendingAttachment] = []
+    var draftFolders: [ChatAttachment] = []
     var isLoadingMessages = false
 
     private var runTask: Task<Void, Never>?
@@ -84,6 +85,7 @@ final class ConversationStore {
         messages = []
         selectedConversation = nil
         draft = []
+        draftFolders = []
         conversationState = .completed
         ChatCache.clear()
     }
@@ -310,6 +312,19 @@ final class ConversationStore {
         addAttachment(data: data, name: fileURL.lastPathComponent, mime: FileTypes.mime(for: fileURL))
     }
 
+    func addFolder(_ folder: ChatAttachment) {
+        guard !draftFolders.contains(where: { $0.folder == folder.folder }) else { return }
+        withAnimation {
+            draftFolders.append(folder)
+        }
+    }
+
+    func removeFolder(_ id: String) {
+        withAnimation {
+            draftFolders.removeAll { $0.id == id }
+        }
+    }
+
     func removeAttachment(_ id: UUID) {
         uploads[id]?.cancel()
         uploads[id] = nil
@@ -327,10 +342,11 @@ final class ConversationStore {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let ready = draft.compactMap(\.file)
         guard !isRunning, !draftIsUploading else { return false }
-        guard !prompt.isEmpty || !ready.isEmpty else { return false }
-        let attachments = ready.map { ChatAttachment($0) }
+        guard !prompt.isEmpty || !ready.isEmpty || !draftFolders.isEmpty else { return false }
+        let attachments = draftFolders + ready.map { ChatAttachment($0) }
         withAnimation {
             draft = []
+            draftFolders = []
         }
         if let editing, let index = messages.firstIndex(where: { $0.id == editing.id }) {
             branch(at: index, text: prompt, attachments: attachments)
@@ -423,8 +439,14 @@ final class ConversationStore {
         runTask?.cancel()
         runTask = Task {
             do {
+                let folders = attachments.compactMap(\.runItem)
+#if os(macOS)
+                if !folders.isEmpty {
+                    await MacAccess.shared.waitUntilOnline(seconds: 8)
+                }
+#endif
                 let request = Task {
-                    try await client.startRun(input: text, sessionID: sessionID, attachments: attachments.compactMap(\.path), model: level, history: history, voice: voice)
+                    try await client.startRun(input: text, sessionID: sessionID, attachments: attachments.filter { !$0.isMacFolder }.compactMap(\.path), folders: folders, model: level, history: history, voice: voice)
                 }
                 startRequest = request
                 let started = try await request.value

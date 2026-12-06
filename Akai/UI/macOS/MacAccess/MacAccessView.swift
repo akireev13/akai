@@ -140,7 +140,7 @@ struct MacAccessView: View {
             if access.folders.isEmpty {
                 HStack(spacing: 12) {
                     MacAccessGlyph(systemImage: "folder", tint: Palette.secondaryText)
-                    Text("No folders yet. Claude sees only the folders you add here.")
+                    Text("No folders yet. To give Claude a folder, click the folder button in the message field or drag the folder there.")
                         .appFont(size: 13)
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -158,9 +158,6 @@ struct MacAccessView: View {
                 )
             }
 
-            Button(action: { access.chooseFolders() }) {
-                Label("Add Folder…", systemImage: "plus")
-            }
         } header: {
             Text("Folders").appFont(.headline)
         } footer: {

@@ -12,6 +12,7 @@ FOLDER = os.path.realpath(os.environ["AKAI_E2E_FOLDER"])
 NAME = os.path.basename(FOLDER)
 REPORT = os.environ.get("AKAI_E2E_REPORT", "e2e/report.json")
 HELLO = "hello from the CI Mac\n"
+CHAT = os.environ.get("AKAI_E2E_CHAT", "")
 
 results = []
 
@@ -176,6 +177,45 @@ def run_checks(mac, mode):
         record("sandbox: run cannot read outside the shared folders", ok and result.get("exit") != 0, result)
 
 
+def rows(body):
+    if isinstance(body, list):
+        return body
+    for key in ("data", "sessions", "messages", "items"):
+        if isinstance(body.get(key), list):
+            return body[key]
+    return []
+
+
+def chat_check():
+    if not CHAT:
+        return
+    found, last = None, None
+    deadline = time.time() + 90
+    while time.time() < deadline and not found:
+        status, body = request("GET", "/api/sessions", timeout=30)
+        last = {"sessions": status}
+        for session in rows(body)[:8] if status == 200 else []:
+            status, messages = request("GET", f"/api/sessions/{session['id']}/messages", timeout=30)
+            for row in rows(messages) if status == 200 else []:
+                text = row.get("content") if isinstance(row.get("content"), str) else json.dumps(row.get("content"), ensure_ascii=False)
+                if row.get("role") == "user" and CHAT in (text or ""):
+                    found = (session["id"], row)
+                    break
+            if found:
+                break
+        if not found:
+            time.sleep(3)
+    if not found:
+        record("a message sent from the composer with an attached folder reaches the server", False, last)
+        return
+    session_id, row = found
+    folders = [item for item in row.get("attachments") or [] if item.get("kind") == "mac_folder"]
+    record("a message sent from the composer with an attached folder reaches the server", bool(folders) and folders[0].get("folder") == "e2e"
+           and folders[0].get("name") == NAME and folders[0].get("path") == FOLDER, {"attachments": row.get("attachments")})
+    status, body = request("DELETE", f"/api/sessions/{session_id}", timeout=30)
+    record("the test chat is deleted", status in (200, 204), {"status": status})
+
+
 def forget():
     status, body = request("GET", "/x/macs", timeout=30)
     macs = body.get("macs", []) if status == 200 else []
@@ -195,6 +235,7 @@ def main():
                 mac = Mac(mac)
                 if stage == "sandbox":
                     files_checks(mac)
+                    chat_check()
                 run_checks(mac, stage)
         elif stage == "forget":
             forget()

@@ -323,16 +323,6 @@
         }
       }
     },
-    "Add Folder…": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавить папку…"
-          }
-        }
-      }
-    },
     "Add a device": {
       "localizations": {
         "ru": {
@@ -429,16 +419,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Разрешите AK.AI доступ к микрофону в Системных настройках."
-          }
-        }
-      }
-    },
-    "Allow Access": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Открыть доступ"
           }
         }
       }
@@ -753,16 +733,6 @@
         }
       }
     },
-    "Choose the folders Claude may use on this Mac.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выберите папки, с которыми Claude может работать на этом Mac."
-          }
-        }
-      }
-    },
     "Claude": {
       "localizations": {
         "ru": {
@@ -829,6 +799,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claude не принял код. Начните вход заново."
+          }
+        }
+      }
+    },
+    "Claude gets access to %@ and everything inside it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude получит доступ к «%@» и всему, что в ней."
+          }
+        }
+      }
+    },
+    "Claude gets access to the folder you choose and everything inside it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude получит доступ к выбранной папке и всему, что в ней."
           }
         }
       }
@@ -1553,12 +1543,12 @@
         }
       }
     },
-    "Drop files here": {
+    "Drop files or folders here": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перетащите файлы сюда"
+            "value": "Перетащите сюда файлы или папки"
           }
         }
       }
@@ -1693,6 +1683,16 @@
         }
       }
     },
+    "FOLDER": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ПАПКА"
+          }
+        }
+      }
+    },
     "Fable is unavailable until %@ — answers come from Opus": {
       "localizations": {
         "ru": {
@@ -1763,6 +1763,16 @@
         }
       }
     },
+    "Folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка"
+          }
+        }
+      }
+    },
     "Folders": {
       "localizations": {
         "ru": {
@@ -1829,6 +1839,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Полный доступ для команд"
+          }
+        }
+      }
+    },
+    "Give Access": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дать доступ"
+          }
+        }
+      }
+    },
+    "Give Claude Access to a Folder…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дать Claude доступ к папке…"
           }
         }
       }
@@ -2399,12 +2429,12 @@
         }
       }
     },
-    "No folders yet. Claude sees only the folders you add here.": {
+    "No folders yet. To give Claude a folder, click the folder button in the message field or drag the folder there.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Папок пока нет. Claude видит только папки, добавленные здесь."
+            "value": "Папок пока нет. Чтобы дать Claude папку, нажмите кнопку с папкой в поле сообщения или перетащите папку туда."
           }
         }
       }

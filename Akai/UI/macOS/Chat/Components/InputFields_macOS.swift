@@ -24,8 +24,42 @@ struct InputFieldsView: View {
 
     private var canSend: Bool {
         !conversationStore.draftIsUploading &&
-        (!message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || conversationStore.draft.contains(where: { $0.file != nil }))
+        (!message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || conversationStore.draft.contains(where: { $0.file != nil }) || !conversationStore.draftFolders.isEmpty)
     }
+
+#if os(macOS)
+    private var grantsFolders: Bool {
+#if DEBUG
+        if DemoMode.isOn {
+            return true
+        }
+#endif
+        return SpeechCapabilities.shared.flag("hub_mac") == true
+    }
+
+    @MainActor private func pickFolders() {
+        for folder in MacAccess.shared.pickFolders() {
+            conversationStore.addFolder(folder)
+        }
+        isFocusedInput = true
+    }
+
+    @MainActor private func drop(_ providers: [NSItemProvider]) async {
+        var rest: [NSItemProvider] = []
+        var folders: [URL] = []
+        for provider in providers {
+            if grantsFolders, let url = await AttachmentLoader.folderURL(from: provider) {
+                folders.append(url)
+            } else {
+                rest.append(provider)
+            }
+        }
+        for folder in MacAccess.shared.grant(folders) {
+            conversationStore.addFolder(folder)
+        }
+        conversationStore.addAttachments(await AttachmentLoader.load(providers: rest))
+    }
+#endif
 
     @MainActor private func sendMessage() {
         guard canSend, conversationStore.send(text: message, editing: editMessage) else { return }
@@ -85,21 +119,33 @@ struct InputFieldsView: View {
             },
             attach: {
                 DictationLeading(speechRecognizer: speechRecognizer, isRecording: $isRecording.animation()) {
-                    Button(action: { fileSelectingActive.toggle() }) {
-                        ComposerIcon(systemImage: "plus", color: Palette.text.opacity(0.7))
-                    }
-                    .buttonStyle(.plain)
-                    .help(Text("Attach Files"))
-                    .fileImporter(isPresented: $fileSelectingActive,
-                                  allowedContentTypes: [.item],
-                                  allowsMultipleSelection: true,
-                                  onCompletion: { result in
-                        if case .success(let urls) = result {
-                            for url in urls {
-                                conversationStore.addAttachment(fileURL: url)
-                            }
+                    HStack(spacing: 0) {
+                        Button(action: { fileSelectingActive.toggle() }) {
+                            ComposerIcon(systemImage: "plus", color: Palette.text.opacity(0.7))
                         }
-                    })
+                        .buttonStyle(.plain)
+                        .help(Text("Attach Files"))
+                        .fileImporter(isPresented: $fileSelectingActive,
+                                      allowedContentTypes: [.item],
+                                      allowsMultipleSelection: true,
+                                      onCompletion: { result in
+                            if case .success(let urls) = result {
+                                for url in urls {
+                                    conversationStore.addAttachment(fileURL: url)
+                                }
+                            }
+                        })
+#if os(macOS)
+                        if grantsFolders {
+                            Button(action: { pickFolders() }) {
+                                ComposerIcon(systemImage: "folder.badge.plus", color: Palette.text.opacity(0.7))
+                            }
+                            .buttonStyle(.plain)
+                            .help(Text("Give Claude Access to a Folder…"))
+                            .accessibilityLabel(Text("Give Claude Access to a Folder…"))
+                        }
+#endif
+                    }
                 }
             },
             mic: {
@@ -114,8 +160,12 @@ struct InputFieldsView: View {
         .animation(.default, value: fileDropActive)
         .onDrop(of: [.fileURL, .image], isTargeted: $fileDropActive.animation(), perform: { providers in
             Task {
+#if os(macOS)
+                await drop(providers)
+#else
                 let items = await AttachmentLoader.load(providers: providers)
                 conversationStore.addAttachments(items)
+#endif
             }
             return true
         })

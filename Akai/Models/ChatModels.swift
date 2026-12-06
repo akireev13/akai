@@ -39,6 +39,12 @@ struct ChatAttachment: Identifiable, Hashable, Codable {
     var path: String?
     var modified: Double?
     var etag: String?
+    var itemKind: String?
+    var folder: String?
+    var mac: String?
+    var macName: String?
+
+    static let macFolderKind = "mac_folder"
 
     static let rasterExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff"]
     static let rasterTypes: Set<String> = ["image/*", "image/png", "image/jpeg", "image/jpg", "image/gif", "image/webp", "image/heic", "image/heif", "image/bmp", "image/x-ms-bmp", "image/tiff"]
@@ -47,7 +53,14 @@ struct ChatAttachment: Identifiable, Hashable, Codable {
         (name as NSString).pathExtension.lowercased()
     }
 
+    var isMacFolder: Bool {
+        itemKind == Self.macFolderKind
+    }
+
     var isImage: Bool {
+        if isMacFolder {
+            return false
+        }
         if ChatAttachment.rasterExtensions.contains(fileExtension) {
             return true
         }
@@ -60,7 +73,7 @@ struct ChatAttachment: Identifiable, Hashable, Codable {
     }
 
     var isDeleted: Bool {
-        url == nil && path != nil
+        !isMacFolder && url == nil && path != nil
     }
 
     var serverPath: String? {
@@ -119,6 +132,34 @@ struct ChatAttachment: Identifiable, Hashable, Codable {
 
     init(_ file: HubFile) {
         self.init(id: file.path ?? file.url?.absoluteString ?? UUID().uuidString, name: file.name, mime: file.mime, size: file.size, url: file.url, path: file.path, modified: file.modified, etag: file.etag)
+        if file.kind == Self.macFolderKind {
+            itemKind = file.kind
+            folder = file.folder
+            mac = file.mac
+            macName = file.macName
+            id = "mac:\(file.mac ?? ""):\(file.folder ?? file.name)"
+        }
+    }
+
+    static func macFolder(id: String, name: String, path: String, mac: String? = nil, macName: String?) -> ChatAttachment {
+        var item = ChatAttachment(id: "mac::\(id)", name: name, path: path)
+        item.itemKind = macFolderKind
+        item.folder = id
+        item.mac = mac
+        item.macName = macName
+        return item
+    }
+
+    var runItem: [String: String]? {
+        guard isMacFolder, let folder else { return nil }
+        var item = ["mac_folder": folder, "name": name]
+        if let path {
+            item["path"] = path
+        }
+        if let mac {
+            item["mac"] = mac
+        }
+        return item
     }
 }
 

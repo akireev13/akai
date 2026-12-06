@@ -93,6 +93,7 @@ final class MacLink {
     private var onlineSince: Date?
     private var refused: String?
     private var stopped = true
+    private var sentHello: Data?
 
     init(owner: MacAccess, credentials: HubCredentials) {
         self.owner = owner
@@ -137,9 +138,14 @@ final class MacLink {
 
     func sendUpdate() {
         guard let task, onlineSince != nil, let owner else { return }
+        sentHello = Self.fingerprint(owner.helloFields())
         var message = owner.helloFields()
         message["type"] = "update"
         post(message, on: task, generation)
+    }
+
+    private static func fingerprint(_ fields: [String: Any]) -> Data? {
+        try? JSONSerialization.data(withJSONObject: fields, options: .sortedKeys)
     }
 
     private func post(_ message: [String: Any], on task: URLSessionWebSocketTask, _ gen: Int) {
@@ -192,6 +198,7 @@ final class MacLink {
         guard let owner else { return }
         var hello = owner.helloFields()
         hello["type"] = "hello"
+        sentHello = Self.fingerprint(owner.helloFields())
         do {
             try await send(hello, on: task)
         } catch {
@@ -229,6 +236,9 @@ final class MacLink {
                 onlineSince = now
                 owner?.linkChanged(.online(since: now))
                 startPinging(task, gen)
+                if let owner, Self.fingerprint(owner.helloFields()) != sentHello {
+                    sendUpdate()
+                }
             }
         case "error":
             refused = object["code"] as? String

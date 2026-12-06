@@ -42,7 +42,7 @@ struct MessageAttachmentsView: View {
                             FileCard(file: file, isLoading: loadingID == file.id)
                         }
                         .buttonStyle(.plain)
-                        .disabled(!file.isAvailable)
+                        .disabled(!file.isAvailable && !file.isMacFolder)
                         .contextMenu {
                             if file.isAvailable {
                                 menu(for: file)
@@ -209,6 +209,12 @@ struct MessageAttachmentsView: View {
     }
 
     private func open(_ file: ChatAttachment) {
+#if os(macOS)
+        if file.isMacFolder, let path = file.path, FileManager.default.fileExists(atPath: path) {
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+            return
+        }
+#endif
         guard file.isAvailable else { return }
         if let fileViewer {
             fileViewer.open(file)

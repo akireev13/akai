@@ -45,9 +45,12 @@ enum DemoMode {
             chats.conversations[index].pinned = true
         }
 
-        if screen == "new" {
+        if screen == "new" || screen == "folder-draft" {
             chats.selectedConversation = nil
             chats.messages = []
+            if screen == "folder-draft" {
+                chats.draftFolders = [ChatAttachment.macFolder(id: "demo-shop", name: "Shop", path: "/Users/andrei/Projects/Shop", macName: "MacBook Air Андрея")]
+            }
         } else {
             chats.selectedConversation = chats.conversations[0]
             if screen.hasPrefix("markdown") {
@@ -194,7 +197,7 @@ enum DemoMode {
             connection: "mac"
         )
         return [
-            ChatMessage(id: "m5", role: "user", content: "Собери Shop на моём маке и скажи, если будут ошибки."),
+            ChatMessage(id: "m5", role: "user", content: "Собери Shop на моём маке и скажи, если будут ошибки.", attachments: [ChatAttachment.macFolder(id: "demo-shop", name: "Shop", path: "/Users/andrei/Projects/Shop", macName: "MacBook Air Андрея")]),
             ChatMessage(id: "m6", role: "assistant", content: "Запущу сборку в папке Shop на вашем Mac.", prompts: [card]),
         ]
     }

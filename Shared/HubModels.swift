@@ -172,6 +172,10 @@ struct HubFile: Decodable, Hashable {
     var url: URL?
     var modified: Double?
     var etag: String?
+    var kind: String?
+    var folder: String?
+    var mac: String?
+    var macName: String?
 
     init(name: String, path: String? = nil, size: Int64? = nil, mime: String? = nil, url: URL? = nil, modified: Double? = nil, etag: String? = nil) {
         self.name = name
@@ -192,6 +196,10 @@ struct HubFile: Decodable, Hashable {
         url = c.string("url").flatMap(URL.init(string:))
         modified = c.double("modified")
         etag = c.string("etag")
+        kind = c.string("kind")
+        folder = c.string("folder")
+        mac = c.string("mac")
+        macName = c.string("mac_name")
     }
 }
 

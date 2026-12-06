@@ -38,8 +38,8 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if !conversationStore.draft.isEmpty {
-                AttachmentTrayView(items: conversationStore.draft, onRemove: conversationStore.removeAttachment)
+            if !conversationStore.draft.isEmpty || !conversationStore.draftFolders.isEmpty {
+                AttachmentTrayView(folders: conversationStore.draftFolders, items: conversationStore.draft, onRemoveFolder: conversationStore.removeFolder, onRemove: conversationStore.removeAttachment)
             }
 
             VStack(alignment: .leading, spacing: 6) {

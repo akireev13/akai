@@ -134,6 +134,8 @@ macshot mac-connections connections fit Light on
 macshot mac-connections-dark connections fit Dark on
 macshot mac-approval approval fit Light on
 macshot mac-approval-dark approval fit Dark on
+macshot mac-folder-draft folder-draft fit Light on
+macshot mac-folder-draft-dark folder-draft fit Dark on
 macshot mac-approval-mac approval-mac fit Light on
 macshot mac-approval-mac-dark approval-mac fit Dark on
 macshot mac-access mac-access fit Light on
