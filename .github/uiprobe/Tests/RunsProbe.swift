@@ -108,14 +108,15 @@ final class RunsProbe: ProbeCase {
         app.terminate()
         pause(4)
         launchHub(arguments: ["-AkaiOpenChat", chatA])
-        let back = waitFor(30) { !stepLabels().isEmpty }
+        let back = waitFor(30) { stepLabels().contains { !$0.contains("slow query") } }
+        let replayed = waitFor(3) { stepTotal() >= beforeTotal }
         let early = stepLabels()
         let earlyTotal = stepTotal()
         note("steps after relaunch: \(earlyTotal) total, shown \(early); fake steps \(steps(run))")
         shot("after-relaunch")
-        try require(back, "No tool-step rows after relaunch")
+        try require(back, "No steps of the running answer after relaunch")
         XCTAssertEqual(Set(early).count, early.count, "Tool steps are shown twice after relaunch: \(early)")
-        XCTAssertGreaterThanOrEqual(earlyTotal, beforeTotal, "Fewer steps after relaunch than before it: the run was not replayed from the start")
+        XCTAssertTrue(replayed, "Fewer steps after relaunch (\(earlyTotal)) than before it (\(beforeTotal)): the run was not replayed from the start")
         let growing = grew(from: early, total: earlyTotal, timeout: 25)
         note("steps later: \(stepTotal()) total, shown \(stepLabels())")
         shot("growing")
@@ -508,6 +509,45 @@ final class RunsProbe: ProbeCase {
 
     private var queuedCaptions: [XCUIElement] {
         app.descendants(matching: .any).matching(identifier: "message-queued").allElementsBoundByIndex.filter(\.exists)
+    }
+
+    func testSecondMessageInNewChat() throws {
+        try resetFake(join: true)
+        let before = Set(sessions().map(\.id))
+        note("fake delay: \(fake("POST", "/fake/delay", ["new_chat_seconds": 4])["start_delay"] ?? "?")")
+        launchHub()
+        try require(composer.waitForExistence(timeout: 30), "No composer in a new chat")
+        shot("new-chat")
+        let first = "Разбери логи сервера за неделю, это долго"
+        let second = "И добавь итог одной строкой"
+        try enter(first)
+        try tapSend()
+        try enter(second)
+        try tapSend()
+        note("fake delay off: \(fake("POST", "/fake/delay", ["new_chat_seconds": 0])["start_delay"] ?? "?")")
+        let settled = waitFor(25) {
+            let fresh = sessions().filter { !before.contains($0.id) }
+            return fresh.count == 1 && fresh[0].texts.count == 2
+        }
+        let fresh = sessions().filter { !before.contains($0.id) }
+        note("new chats: \(fresh.map { "\($0.id): \($0.texts)" }); fake: \(summary())")
+        shot("both-sent")
+        XCTAssertEqual(fresh.count, 1, "The two messages of a new chat went to \(fresh.count) chats: \(fresh.map(\.texts))")
+        XCTAssertTrue(settled, "The new chat does not hold both messages: \(fresh.map(\.texts))")
+        XCTAssertEqual(fresh.first?.texts, [first, second], "The new chat has the messages \(fresh.first?.texts ?? []) in the wrong order")
+        XCTAssertEqual(bubbles(first), 1, "The first message is shown \(bubbles(first)) times")
+        XCTAssertEqual(bubbles(second), 1, "The second message is shown \(bubbles(second)) times")
+        if let chat = fresh.first?.id {
+            release(session: chat)
+        }
+    }
+
+    private func sessions() -> [(id: String, texts: [String])] {
+        let list = fake("GET", "/fake/state")["sessions"] as? [[String: Any]] ?? []
+        return list.compactMap { item in
+            guard let id = item["id"] as? String else { return nil }
+            return (id, item["user_texts"] as? [String] ?? [])
+        }
     }
 
     func testShotsScenario() throws {

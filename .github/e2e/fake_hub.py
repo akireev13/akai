@@ -551,6 +551,7 @@ class State:
         self.join = join
         self.joined = {}
         self.hold_joins = False
+        self.start_delay = 0.0
         self.sessions = {}
         self.messages = {}
         self.runs = {}
@@ -856,7 +857,10 @@ class State:
             "join": self.join,
             "hold_joins": self.hold_joins,
             "pending_joins": sum(len(run.joins) for run in self.runs.values()),
-            "sessions": [dict(self.session_json(row), message_ids=[item["id"] for item in self.messages[row["id"]]]) for row in self.sessions_sorted()],
+            "start_delay": self.start_delay,
+            "sessions": [dict(self.session_json(row), message_ids=[item["id"] for item in self.messages[row["id"]]],
+                              user_texts=[item["data"].get("text") or "" for item in self.messages[row["id"]] if item["role"] == "user"])
+                         for row in self.sessions_sorted()],
             "runs": runs,
         }
 
@@ -1403,6 +1407,8 @@ class Handler(BaseHTTPRequestHandler):
             self.log_message("run %s joined %s session=%s", joined_id, target.id, session["id"])
             return self.send_json(202, {"run_id": joined_id, "id": joined_id, "session_id": session["id"], "status": "joined", "joined": target.id})
         self.log_message("run %s session=%s behaviour=%s", run.id, session["id"], run.behaviour)
+        if not session_id and HUB.state.start_delay:
+            time.sleep(HUB.state.start_delay)
         self.send_json(202, {"run_id": run.id, "id": run.id, "session_id": session["id"], "status": "started", "replayed": False})
 
     def own_run(self, run_id):
@@ -1590,6 +1596,12 @@ class Handler(BaseHTTPRequestHandler):
             COND.notify_all()
         self.fake_state()
 
+    def fake_delay(self):
+        with COND:
+            value = self.data.get("new_chat_seconds")
+            HUB.state.start_delay = max(0.0, min(float(value), 10.0)) if isinstance(value, (int, float)) else 0.0
+        self.fake_state()
+
     def fake_state(self):
         with COND:
             payload = HUB.state.summary()
@@ -1656,6 +1668,7 @@ ROUTES = [
     route("POST", r"/fake/send", Handler.fake_send),
     route("POST", r"/fake/release", Handler.fake_release),
     route("POST", r"/fake/joins", Handler.fake_joins),
+    route("POST", r"/fake/delay", Handler.fake_delay),
     route("POST", r"/fake/join", Handler.fake_join),
     route("GET", r"/fake/state", Handler.fake_state),
 ]
