@@ -82,6 +82,9 @@ SUP = "lib/features/navigation/widgets/sidebar_user_pill.dart"
 SMA = "lib/features/navigation/widgets/sidebar_monogram_avatar.dart"
 SIS = "lib/shared/widgets/sidebar_ios26_scaffold.dart"
 CD = "lib/features/navigation/widgets/chats_drawer.dart"
+FTG = "lib/features/navigation/widgets/folder_tree_guides.dart"
+FTC = "packages/conduit_core/lib/utils/folder_tree_guides.dart"
+FIC = "lib/features/navigation/widgets/folder_icon.dart"
 RST = "lib/features/navigation/utils/recency_stamp_label.dart"
 RS = "packages/conduit_core/lib/utils/recency_sections.dart"
 SL = "packages/conduit_core/lib/features/navigation/sidebar_layout.dart"
@@ -402,7 +405,7 @@ def composer():
         "messageHintText “Ask Conduit” / «Спросите Conduit»", [S(COMP, 'Text("Ask AK.AI")'), xc("Ask AK.AI", "Спросите AK.AI")], "“Ask AK.AI” / «Спросите AK.AI»",
         "Same wording with the product name.")
     row("Placeholder colour", [C(MCI, "final Color placeholderColor = context.conduitTheme.textSecondary"), C(MCI, ".withValues(alpha: 0.5);")],
-        "textSecondary 50%", S(COMP, ".foregroundStyle(Palette.secondaryText.opacity(0.5))"), "`secondaryText` 50%")
+        "textSecondary 50%", S(COMP, ".foregroundStyle(Palette.secondaryText.opacity(0.5))", n=1), "`secondaryText` 50%")
     row("Layout", [C(MCI, "final isMultiline = lineCount > 1;"), C(MCI, "!_isMultiline &&")], "one compact row (plus, field, mic, send) until the text needs a second line, then the field above the controls",
         [S(COMP, "VStack(alignment: .leading, spacing: 6) {"), S(COMP, "HStack(spacing: 0) {")],
         "always two rows: the field on top, the controls row under it (plus; model picker, mic, send), also while empty",
@@ -851,9 +854,9 @@ def sidebar():
     native_search = "if (nativeOnIOS26 && PlatformUiCapabilities.usesNativeIOS26) {"
     glass = "if #available(iOS 26, macOS 26, *) {"
     clear = 'Image(systemName: "xmark.circle.fill")'
-    section_header = "struct SidebarSectionHeader: View {"
-    pinned_header = 'SidebarSectionHeader(title: String(localized: "Pinned"), first: true, expanded: $showPinned)'
-    recent_header = 'SidebarSectionHeader(title: String(localized: "Recent"), first: pinned.isEmpty, expanded: $showRecent)'
+    section_header = "struct SidebarSectionHeader<Trailing: View>: View {"
+    pinned_header = 'SidebarSectionHeader(title: String(localized: "Pinned"), first: !showsProjects, expanded: $showPinned)'
+    recent_header = 'SidebarSectionHeader(title: String(localized: "Recent"), first: pinned.isEmpty && !showsProjects, expanded: $showRecent)'
     row("Background", [C(SP, "final surface = theme.surfaceBackground;"), C(SP, "final backgroundColor = context.conduitTheme.surfaceBackground;")],
         "surfaceBackground", S(SBV, ".background(Palette.sidebar.ignoresSafeArea())"), "`sidebar` = `background`")
     row("Header side insets", C(TB, "left: safePadding.left + Spacing.inputPadding,"), "16", S(SBV, ".padding(.horizontal, 16)", n=1, after=header), "16")
@@ -890,13 +893,13 @@ def sidebar():
     row("Search clear button", C(CC, "itemColor: hintColor,"), "xmark_circle_fill in iconSecondary",
         S(SBV, ".foregroundStyle(Palette.secondaryText)", n=1, after=clear), "xmark.circle.fill in `secondaryText`")
     row("Row margin", [C(CT, "const double kConversationTileHorizontalGutter = Spacing.sm;"), C(CT, "top: 1,")], "8 × 1",
-        [S(CHL, ".padding(.horizontal, 8)"), S(CHL, ".padding(.vertical, 1)")], "8 × 1")
+        [S(CHL, ".padding(.horizontal, 8)", n=1, after=row_fn), S(CHL, ".padding(.vertical, 1)", n=1, after=row_fn)], "8 × 1")
     row("Row padding", [C(CT, "const double kSidebarRowHorizontalPadding = Spacing.md;"), C(CT, "vertical: Spacing.sm,", n=1, after="minHeight: kConversationTileMinHeight,")],
         "16 × 8 (content at 24)", [S(CHL, ".padding(.horizontal, 16)", n=1, after=row_fn), S(CHL, ".padding(.vertical, 8)", n=1, after=row_fn)], "16 × 8")
-    row("Row min height", C(CT, "const double kConversationTileMinHeight = TouchTarget.minimum;"), "44", S(CHL, ".scaledFrame(minHeight: Metrics.control)"), "type(44)")
+    row("Row min height", C(CT, "const double kConversationTileMinHeight = TouchTarget.minimum;"), "44", S(CHL, ".scaledFrame(minHeight: Metrics.control)", n=1, after=row_fn), "type(44)")
     row("Row radius", [C(CT, "borderRadius: BorderRadius.circular(AppBorderRadius.md),"), C(EXT, "static const double md = 12.0;")], "12",
-        [S(CHL, "RoundedRectangle(cornerRadius: 12, style: .continuous)", n=1), S(CHL, "RoundedRectangle(cornerRadius: 12, style: .continuous)", n=2)], "12 continuous")
-    row("Row selected", C(CT, ": (theme.isDark ? 0.13 : 0.08);"), "8% / 13%", S(CHL, ".fill(Palette.selection)"), "`selection` 8% / 13%")
+        [S(CHL, "RoundedRectangle(cornerRadius: 12, style: .continuous)", n=1, after=row_fn), S(CHL, "RoundedRectangle(cornerRadius: 12, style: .continuous)", n=2, after=row_fn)], "12 continuous")
+    row("Row selected", C(CT, ": (theme.isDark ? 0.13 : 0.08);"), "8% / 13%", S(CHL, ".fill(Palette.selection)", n=1, after=row_fn), "`selection` 8% / 13%")
     row("Row pressed", C(CT, "? (theme.isDark ? 0.19 : 0.13)"), "13% / 19%", S(CHL, ".fill(Palette.pressed)"), "`pressed` 13% / 19%")
     row("Row title", [C(CT, "AppTypography.sidebarTitleStyle.copyWith(height: 1.4);"), C(EXT, "static TextStyle get sidebarTitleStyle => bodyLargeStyle;"),
                       C(CT, "fontWeight: unread ? FontWeight.w600 : FontWeight.w400,"), C(CT, "color: theme.textPrimary,", n=1, after="final textStyle = sidebarRowTitleLineStyle().copyWith(")],
@@ -935,7 +938,7 @@ def sidebar():
     row("Pin", [C(CT, "Platform.isIOS ? CupertinoIcons.pin_fill : Icons.push_pin_rounded,"), C(CT, "size: IconSize.sm - 2,"), C(CT, "color: theme.textSecondary,", n=1, after="if (pinned) {"),
                 C(CD, "showPinnedIndicator: false,")],
         "pin_fill 14, textSecondary; left out on the rows of Pinned, whose header says it",
-        [S(CHL, 'SidebarSectionHeader(title: String(localized: "Pinned"), first: true, expanded: $showPinned)')], "no pin on rows: every pinned chat sits under Pinned")
+        [S(CHL, pinned_header)], "no pin on rows: every pinned chat sits under Pinned")
     row("Title to trailing items", C(CT, "const SizedBox(width: Spacing.sm),", n=1, after="if (pinned) {"), "8",
         [S(CHL, ".frame(maxWidth: .infinity, alignment: .leading)", n=1, after=row_fn), S(CHL, "HStack(spacing: 8) {", n=1, after=row_fn)], "8: the title fills the row, HStack spacing 8")
     row("Section header", [C(SSH, "AppTypography.titleMediumStyle.copyWith("), apple("titleMediumStyle", 15), C(SSH, "fontWeight: FontWeight.w600,")],
@@ -944,7 +947,7 @@ def sidebar():
         "0xFF6E6E73 / 0xFF818187, title and chevron", S(CHL, ".foregroundStyle(Palette.sectionHeader)"), "`sectionHeader` 0x6E6E73 / 0x818187, title and chevron")
     row("Section header spacing", [C(SSH, "const double kSidebarFirstSectionTopSpacing = Spacing.md;"), C(SSH, "const double kSidebarSectionTopSpacing = 20;"),
                                    C(SSH, "const double kSidebarSectionHeaderBottomSpacing = Spacing.xs;")],
-        "top 16 first, 20 others; bottom 4", [S(CHL, ".padding(.top, first ? 16 : 20)"), S(CHL, ".padding(.bottom, 4)", n=1, after=section_header)], "top 16 first, 20 others; bottom 4")
+        "top 16 first, 20 others; bottom 4", [S(CHL, "first ? 16 : 20"), S(CHL, ".padding(.top, top)", n=1, after=section_header), S(CHL, ".padding(.bottom, 4)", n=1, after=section_header)], "top 16 first, 20 others; bottom 4")
     row("Section header inset", [C(SSH, "const double kSidebarSectionHeaderInset = Spacing.md;"), C(SSH, "MediaQuery.textScalerOf(context).scale(IconSize.listItem),"),
                                  C(SSH, "const SizedBox(width: Spacing.xxs),")],
         "16 on both sides, then a 20 chevron column (empty when the section can't collapse) and 2: title at 38",
@@ -952,8 +955,10 @@ def sidebar():
         "16 on both sides, then a type(20) chevron column and 2: title at 38")
     row("Chat list grouping", [C(CD, "title: AppLocalizations.of(context)!.pinned,"), C(CD, "title: AppLocalizations.of(context)!.recent,"), C(CD, "if (pinned.isEmpty) return const <Widget>[];")],
         "Pinned, Folders, Recent; each only when it has chats",
-        [S(CHL, pinned_header), S(CHL, recent_header), S(CHL, "if !pinned.isEmpty {"), S(CHL, "if !recent.isEmpty {")], "Pinned, then Recent; each only when it has chats",
-        "AK.AI has no folders.")
+        [S(CHL, "if showsProjects {"), S(CHL, pinned_header), S(CHL, recent_header), S(CHL, "if !pinned.isEmpty {"), S(CHL, "if !recent.isEmpty {"),
+         S(CHL, "conversations.filter { $0.pinned && !inProject($0) }"), S(CHL, "conversations.filter { !$0.pinned && !inProject($0) }")],
+        "Projects (when the server has them), then Pinned and Recent, each only when it has chats; a chat in a project sits under its project only, and search lists it again",
+        DEVIATION + "Andrei: projects come first, above the chat sections; Conduit puts Folders between Pinned and Recent. AK.AI's projects stand in for Conduit's folders.")
     row("Section: Pinned", [C(EN, '"pinned": "Pinned",'), C(RU, '"pinned": "Закреплено",')], "“Pinned” / «Закреплено»",
         [S(CHL, pinned_header), xc("Pinned", "Закреплено")], "“Pinned” / «Закреплено»")
     row("Section: Recent", [C(EN, '"recent": "Recent",'), C(RU, '"recent": "Недавние",')], "“Recent” / «Недавние»",
@@ -976,6 +981,76 @@ def sidebar():
         "down when open, −90° when closed, 200 ms easeOut")
     row("Toggle haptic", C(SSH, "ConduitHaptics.selectionClick();"), "selection click",
         [S(CHL, "Haptics.shared.selection()", n=1, after=section_header), S(HAP, "UISelectionFeedbackGenerator().selectionChanged()")], "selection click")
+
+
+def sidebar_projects():
+    section("Projects in the sidebar")
+    project_fn = "private func projectRow(_ project: HubProject) -> some View {"
+    folder_fn = "Widget _buildFolderHeader({"
+    plus = 'Image(systemName: "plus")'
+    disclosure = "icon: sidebarSectionDisclosureIcon(isExpanded),"
+    guide = "ProjectTreeGuide(last: index == items.count - 1)"
+    section_header = "struct SidebarSectionHeader<Trailing: View>: View {"
+    row("Section", [C(CD, "title: l10n.folders,"), C(CD, "isExpanded: collapsible ? ref.watch(showFoldersProvider) : null,"), C(EN, '"folders": "Folders",')],
+        "Folders, with New Folder at the trailing end; no chevron while there are no folders",
+        [S(CHL, 'SidebarSectionHeader(title: String(localized: "Projects"), first: true, expanded: $showProjects, collapsible: !list.isEmpty && !isSearching) {'),
+         S(CHL, '@AppStorage("sidebar.showProjects") private var showProjects = true'), xc("Projects", "Проекты")],
+        "“Projects” / «Проекты», with + at the trailing end; no chevron while there are no projects or while searching; open state remembered",
+        "Shown only when the server says `hub_projects`.")
+    row("New button", [C(CD, "? CupertinoIcons.folder_badge_plus"), C(CD, "iconColor: theme.iconSecondary,", n=1, after="tooltip: l10n.newFolder,"),
+                       C(CD, "isCompact: true,", n=1, after="tooltip: l10n.newFolder,")],
+        "folder_badge_plus in iconSecondary, a compact icon button",
+        [S(CHL, plus), S(CHL, ".foregroundStyle(Palette.secondaryText)", n=1, after=plus), S(CHL, ".scaledFrame(width: Metrics.control, height: Metrics.control)", n=1, after=plus),
+         xc("New project", "Новый проект")],
+        "plus type(17) medium in `secondaryText`, a type(44) square; tooltip and label “New project” / «Новый проект»",
+        DEVIATION + "Andrei asked for a «+».")
+    row("Header trailing control", [C(SSH, "end: kSidebarRowContentInset,"), C(SSH, "width: TouchTarget.minimum,", n=1, after="end: kSidebarRowContentInset,"),
+                                    C(SSH, "(topSpacing - kSidebarSectionHeaderBottomSpacing) / 2,"), C(SSH, "TouchTarget.minimum +")],
+        "44 wide at the rows' content inset (24), the header's full height, drawn down onto the title's line; the title leaves room for it",
+        [S(CHL, ".padding(.trailing, 24)", n=1, after=section_header), S(CHL, ".padding(.top, top - 4)"), S(CHL, ".frame(maxHeight: .infinity)", n=1, after=section_header),
+         S(CHL, ".padding(.trailing, hasTrailing ? 8 + Metrics.control + 24 - 16 : 0)")],
+        "type(44) wide at 24 from the edge, the header's full height, moved down by half of top − 4; the title leaves 8 + 44 + 24 − 16")
+    row("Project row", [C(CD, "constraints: const BoxConstraints(minHeight: TouchTarget.listItem),", n=1, after=folder_fn), C(EXT, "static const double listItem = 48.0;"),
+                        C(CD, "horizontal: kSidebarRowHorizontalPadding,", n=1, after=folder_fn), C(CD, "vertical: Spacing.xxs,", n=1, after=folder_fn)],
+        "min height 48, padding 16 × 2, on the chat row's tile",
+        [S(CHL, ".scaledFrame(minHeight: Metrics.type(48))"), S(CHL, ".padding(.horizontal, 16)", n=1, after=project_fn), S(CHL, ".padding(.vertical, 2)", n=1, after=project_fn),
+         S(CHL, ".padding(.horizontal, 8)", n=1, after=project_fn), S(CHL, ".padding(.vertical, 1)", n=1, after=project_fn), S(CHL, ".buttonStyle(SidebarRowStyle())", n=1, after=project_fn)],
+        "min height type(48), padding 16 × 2, in the chat row's 8 × 1 margin, with its selected and pressed fills")
+    row("Project icon", [C(FIC, "? (Platform.isIOS ? CupertinoIcons.folder_open : Icons.folder_open)"), C(CD, "size: IconSize.listItem,", n=1, after=folder_fn),
+                         C(CD, "? theme.iconPrimary", n=1, after=folder_fn), C(CD, ": theme.iconSecondary,", n=1, after=folder_fn), C(CD, "const SizedBox(width: Spacing.sm),", n=1, after=folder_fn)],
+        "folder 20 (open folder while expanded), iconPrimary while its page is open, iconSecondary otherwise; 8 to the name",
+        [S(CHL, 'Image(systemName: "folder")', n=1, after=project_fn), S(CHL, ".appFont(size: Metrics.type(20))", n=1, after=project_fn),
+         S(CHL, ".foregroundStyle(selected ? Palette.text : Palette.secondaryText)", n=1, after=project_fn), S(CHL, "HStack(spacing: 8) {", n=1, after=project_fn)],
+        "folder type(20) in a type(22) column, `text` while its screen is open, `secondaryText` otherwise; 8 to the name",
+        DEVIATION + "SF Symbols has no open folder, so the icon stays closed; the chevron shows the state.")
+    row("Project name", [C(CD, "style: AppTypography.sidebarTitleStyle.copyWith(", n=1, after=folder_fn), C(CD, ": theme.textSecondary,", n=1, after=folder_fn),
+                         C(CD, "? FontWeight.w600", n=1, after=folder_fn)],
+        "17, textPrimary w600 while its page is open, textSecondary w400 otherwise",
+        [S(CHL, ".appFont(size: Metrics.type(17), weight: selected ? .semibold : .regular)"), S(CHL, ".foregroundStyle(selected ? Palette.text : Palette.secondaryText)", n=2, after=project_fn)],
+        "type(17), `text` semibold while its screen is open, `secondaryText` regular otherwise")
+    row("Disclosure", [C(CD, disclosure), C(CD, "? CupertinoIcons.chevron_down", n=1), C(CD, "iconColor: theme.iconSecondary,", n=1, after=disclosure),
+                       C(CD, "ConduitHaptics.selectionClick();", n=1, after=disclosure)],
+        "chevron_right, chevron_down when open, in iconSecondary, its own compact button at the row's end; selection click",
+        [S(CHL, 'Image(systemName: "chevron.right")'), S(CHL, ".rotationEffect(.degrees(open ? 90 : 0))"), S(CHL, ".foregroundStyle(Palette.secondaryText)", n=1, after='Image(systemName: "chevron.right")'),
+         S(CHL, ".scaledFrame(width: Metrics.control, height: Metrics.control)", n=1, after='Image(systemName: "chevron.right")'), S(CHL, "Haptics.shared.selection()", n=1, after=project_fn),
+         xc("Show chats", "Показать чаты"), xc("Hide chats", "Скрыть чаты")],
+        "chevron.right type(15) semibold in `secondaryText`, turned 90° when open, a type(44) button at the row's end; selection click; hint “Show chats” / «Показать чаты», “Hide chats” / «Скрыть чаты»",
+        DEVIATION + "Shown only while the project has chats: its instructions, skills, folders and files live on its screen, not in the tree.")
+    row("Tree guides", [C(FTC, "const double folderTreeSegmentWidth = 15;"), C(FTC, "const double folderTreeGuideStrokeWidth = 1.25;"), C(FTG, "sidebarTheme.foreground.withValues(alpha: 0.30),", n=1),
+                        C(FTG, "..strokeCap = StrokeCap.square", n=1), C(FTC, "final branchX = (ancestorHasMoreSiblings.length * seg) + (seg / 2);"),
+                        C(CD, "guideInset: kConversationTileHorizontalGutter,", n=1, after=folder_fn)],
+        "segments of 15, stroke 1.25 with a square cap in foreground 30%, 8 in from the edge; each chat: down from the top to its middle, across to the row, on down while more chats follow",
+        [S(CHL, "static let segment: CGFloat = 15"), S(CHL, "static let lineWidth: CGFloat = 1.25"), S(PAL, "static let treeGuide = ink(0.3, 0.3)"),
+         S(CHL, "lineCap: .square"), S(CHL, "let x = rect.minX + Self.segment + Self.segment / 2"), S(CHL, ".padding(.leading, 8)", n=1, after=guide), S(CHL, "if !last {")],
+        "a 30 column (two segments of 15), stroke 1.25 with a square cap in `treeGuide` (`text` 30%), 8 in from the edge; the same branch at 22.5")
+    row("Tree spacing", [C(CD, "slivers.add(const SliverToBoxAdapter(child: SizedBox(height: Spacing.xs)));"),
+                         C(CD, "const SliverToBoxAdapter(child: SizedBox(height: Spacing.sm)),", n=1, after="} else if (conversations.isNotEmpty) {")],
+        "4 under the folder row, 8 after its chats",
+        [S(CHL, ".padding(.bottom, 4)", n=1, after=project_fn), S(CHL, ".frame(height: 8)", n=1, after=guide)],
+        "4 under the project row, 8 after its chats")
+    row("Open folders", C(CD, "final expandedMap = ref.watch(expandedFoldersProvider);"), "each folder's open state kept",
+        [S(CHL, '@AppStorage("sidebar.openProjects") private var openProjects = ""'), S(CHL, "setOpen(id, true)")],
+        "each project's open state remembered across launches; a chat opened in a project opens its project")
 
 
 def recency():
@@ -1631,6 +1706,7 @@ def build():
     empty_state()
     message_list()
     sidebar()
+    sidebar_projects()
     recency()
     phone_drawer()
     prompt_cards()

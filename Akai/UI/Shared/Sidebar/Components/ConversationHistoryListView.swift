@@ -235,7 +235,7 @@ struct ConversationHistoryList: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 2)
-            .scaledFrame(minHeight: Metrics.control)
+            .scaledFrame(minHeight: Metrics.type(48))
             .background {
                 if selected {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
