@@ -666,13 +666,21 @@ def reasoning():
     row("Thinking row height", C(STF, "const double kStreamingTurnFooterRowHeight = 44;"), "44",
         S(CMV, ".scaledFrame(height: Metrics.control)"), "type(44)")
     row("Thinking mark", C(STF, "size: 28,"), "streaming orbit 28, textSecondary 75%",
-        [S(CMV, 'Image("akai-mark")'), S(CMV, ".scaledFrame(width: Metrics.type(28), height: Metrics.type(28))")], "AK.AI mark type(28), pulsing 30–75%",
-        DEVIATION + "Conduit's streaming orbit is replaced by the AK.AI mark.")
+        [S(CMV, "ActivityIndicatorView(isVisible: .constant(true), type: .rotatingDots(count: 5))"), S(CMV, ".scaledFrame(width: Metrics.type(24), height: Metrics.type(24))", n=1, after="struct ThinkingRow: View {"),
+         S(CMV, ".foregroundStyle(Palette.text)", n=1, after="struct ThinkingRow: View {")],
+        "five dots running round a circle (`rotatingDots`), type(24), `text`",
+        DEVIATION + "Andrei: the dots running round a circle from the first AK.AI version replace Conduit's streaming orbit.")
     row("Thinking label", [C(TSL, "widget.style ?? textTheme.bodyLarge ?? AppTypography.chatMessageStyle;"), C(TSL, "final restColor = theme.textSecondary;")],
         "bodyLarge 17, textSecondary",
         [S(CMV, ".appFont(size: Metrics.type(17))", n=1, after="struct ThinkingRow: View {"), S(CMV, ".foregroundStyle(Palette.secondaryText)", n=1, after="struct ThinkingRow: View {")],
         "type(17), `secondaryText`")
     row("Mark–label gap", C(STF, "start: Spacing.xs,"), "Spacing.xs 4", S(CMV, "HStack(spacing: 4) {", n=1, after="struct ThinkingRow: View {"), "4")
+    row("Thinking label shown", [C(STF, "bool shouldShowThinkingLabel({"), C(STF, "if (hasStreamedContent || message.content.trim().isNotEmpty) return false;"),
+                                 C(STF, "if (message.statusHistory.any((update) => update.hidden != true)) {")],
+        "the orbit stays while the reply runs; “Thinking…” beside it only while the reply shows nothing else (no text, status rows, files or code runs; a reasoning block brings its own “Thinking…”)",
+        [S(CMV, "ThinkingRow(label: content.isEmpty && message.reasoning.isEmpty && message.tools.isEmpty && message.prompts.isEmpty && attachments.isEmpty)"),
+         S(CMV, "if label {", n=1, after="struct ThinkingRow: View {")],
+        "the dots stay while the answer runs; «Думаю…» beside them only while the answer shows nothing else (no text, reasoning, steps, cards or files)")
 
 
 def markdown():

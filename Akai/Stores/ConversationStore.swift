@@ -703,8 +703,13 @@ final class ConversationStore {
                     await MacAccess.shared.waitUntilOnline(seconds: 8)
                 }
 #endif
-                let request = Task {
-                    try await client.startRun(input: text, sessionID: sessionID, attachments: attachments.filter { !$0.isMacFolder }.compactMap(\.path), folders: folders, model: level, history: history, voice: voice, join: join)
+                var chat = sessionID
+                if chat == nil, busy {
+                    chat = await self.adoptedSession(token)
+                    guard !Task.isCancelled, self.liveRuns[token] != nil else { return }
+                }
+                let request = Task { [chat] in
+                    try await client.startRun(input: text, sessionID: chat, attachments: attachments.filter { !$0.isMacFolder }.compactMap(\.path), folders: folders, model: level, history: history, voice: voice, join: join)
                 }
                 self.starts[token] = request
                 let started = try await request.value
@@ -712,7 +717,7 @@ final class ConversationStore {
                 if Task.isCancelled { return }
                 guard self.liveRuns[token] != nil else { return }
                 self.liveRuns[token]?.runID = started.runID
-                if let session = started.sessionID ?? sessionID {
+                if let session = started.sessionID ?? chat {
                     self.adopt(token, session: session, firstMessage: text)
                 }
                 if let run = self.liveRuns[token] {
@@ -743,6 +748,17 @@ final class ConversationStore {
                 self.fail(token, error.localizedDescription)
             }
         }
+    }
+
+    private func adoptedSession(_ token: String) async -> String? {
+        while let run = liveRuns[token], !Task.isCancelled {
+            if !run.key.hasPrefix("draft-") {
+                return run.key
+            }
+            guard liveRuns.values.contains(where: { $0.key == run.key && $0.order < run.order }) else { return nil }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return nil
     }
 
     private func adopt(_ token: String, session: String, firstMessage: String) {

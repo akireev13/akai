@@ -8,6 +8,7 @@
 
 import SwiftUI
 import MarkdownUI
+import ActivityIndicatorView
 import Splash
 
 struct ChatMessageView: View {
@@ -144,7 +145,7 @@ struct ChatMessageView: View {
 
             if showLoader {
                 if !message.prompts.contains(where: \.isOpen) && (waitingForText || message.tools.contains(where: { !$0.done })) {
-                    ThinkingRow()
+                    ThinkingRow(label: content.isEmpty && message.reasoning.isEmpty && message.tools.isEmpty && message.prompts.isEmpty && attachments.isEmpty)
                         .transition(.opacity)
                 }
             } else if !content.isEmpty {
@@ -330,26 +331,25 @@ struct QueuedCaption: View {
 }
 
 struct ThinkingRow: View {
-    @State private var pulse = false
+    var label = true
 
     var body: some View {
         HStack(spacing: 4) {
-            Image("akai-mark")
-                .resizable()
-                .scaledToFit()
-                .scaledFrame(width: Metrics.type(28), height: Metrics.type(28))
-                .opacity(pulse ? 0.75 : 0.3)
-                .scaleEffect(pulse ? 1 : 0.88)
-                .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulse)
-            Text("Thinking…")
-                .appFont(size: Metrics.type(17))
-                .foregroundStyle(Palette.secondaryText)
+            ActivityIndicatorView(isVisible: .constant(true), type: .rotatingDots(count: 5))
+                .foregroundStyle(Palette.text)
+                .scaledFrame(width: Metrics.type(24), height: Metrics.type(24))
+                .rotationEffect(.degrees(90))
+            if label {
+                Text("Thinking…")
+                    .appFont(size: Metrics.type(17))
+                    .foregroundStyle(Palette.secondaryText)
+                    .transition(.opacity)
+            }
         }
+        .animation(.easeOut(duration: 0.16), value: label)
         .scaledFrame(height: Metrics.control)
-        .onAppear {
-            pulse = true
-        }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Thinking…"))
     }
 }
 
