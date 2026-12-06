@@ -316,6 +316,10 @@ struct ProjectView: View {
                     case .queued:
                         Image(systemName: "clock")
                             .foregroundStyle(Palette.secondaryText)
+                    case .background:
+                        Image(systemName: "terminal")
+                            .foregroundStyle(Palette.secondaryText)
+                            .help(Text("Running in the background"))
                     case .idle:
                         Text(verbatim: RecencyStamp.text(chat.updatedAt))
                             .monospacedDigit()
