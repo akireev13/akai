@@ -101,13 +101,18 @@ final class BrowserProbe: ProbeCase {
         try require(addressButton.waitForExistence(timeout: 15), "The chat link did not open the in-app browser")
         try require(waitFor(30) { (self.addressButton.value as? String ?? "").contains("example.com") }, "The browser is not on the link: \(addressButton.value as? String ?? "?")")
         try require(app.state == .runningForeground, "The link left the app")
-        _ = try? pageText(timeout: 30) { $0.contains("Example") }
+        _ = try? pageText(timeout: 30) { $0.contains("domain") }
         shot("chat-link-browser")
         tap(app.buttons["browser.close"])
         try require(waitGone(addressButton, timeout: 10), "Done did not close the browser")
 
         openSettings()
-        tap(button("Подключения", exact: true))
+        let connections = button("Подключения", exact: true)
+        for _ in 0..<5 where !(connections.exists && connections.isHittable) {
+            app.swipeUp()
+            pause(0.5)
+        }
+        tap(connections)
         let notion = element("Notion")
         try require(notion.waitForExistence(timeout: 30), "No Notion row in Connections")
         shot("connections")
