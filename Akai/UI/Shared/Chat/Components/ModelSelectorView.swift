@@ -77,7 +77,9 @@ struct ModelMenuContent: View {
                 EffortMenuContent(accountStore: accountStore)
             } label: {
                 Text("Effort")
+#if !os(macOS)
                 Text(Effort.title(effort))
+#endif
             }
         }
     }
