@@ -1664,7 +1664,8 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeDecodeError):
             return self.error(400, "bad_request", "Invalid JSON")
         self.logged = None
-        if method != "GET" and method != "HEAD" and path.startswith(("/x/projects", "/api/sessions", "/v1/runs")) and not path.endswith(("/approval", "/clarify")):
+        if path.startswith("/x/f/") or (method not in ("GET", "HEAD") and path.startswith(("/x/projects", "/api/sessions", "/v1/runs"))
+                                         and not path.endswith(("/approval", "/clarify"))):
             self.log_request_body(method, path, parts.query)
         if not path.startswith(PUBLIC):
             header = self.headers.get("Authorization", "")

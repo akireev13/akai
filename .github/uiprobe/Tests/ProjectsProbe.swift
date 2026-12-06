@@ -1,4 +1,7 @@
 import XCTest
+#if canImport(UIKit)
+import UIKit
+#endif
 
 final class ProjectsProbe: ProbeCase {
     private struct Stop: Error, CustomStringConvertible {
@@ -17,6 +20,7 @@ final class ProjectsProbe: ProbeCase {
     private let folderName = "Shop"
     private let question = "Сколько стоит зерно?"
     private let outside = "ses_one"
+    private let answerEnd = "Учту инструкции проекта и его скиллы."
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -115,7 +119,13 @@ final class ProjectsProbe: ProbeCase {
         let folderRow = byID("project.folder", label: folderName)
         XCTAssertTrue(folderRow.waitForExistence(timeout: 10), "No folder row «\(folderName)» on the project screen (project.folder)")
         shot("project-filled")
-        darkShot("project-filled-dark")
+        swipe(.up, on: byID("project.screen"), speed: 600)
+        pause(1.5)
+        XCTAssertTrue(visible(folderRow), "The folder row «\(folderName)» cannot be scrolled into view")
+        shot("project-filled-bottom")
+        darkShot("project-filled-bottom-dark")
+        swipe(.down, on: byID("project.screen"), speed: 600)
+        pause(1)
 
         let field = byID("project.newchat.field")
         try require(field.waitForExistence(timeout: 10), "No new chat field on the project screen (project.newchat.field)")
@@ -135,7 +145,8 @@ final class ProjectsProbe: ProbeCase {
         XCTAssertTrue(viaRun || viaSession, "The app made the chat without project_id")
 
         let answer = waitFor(45) { shown("Проект «\(projectName)»") }
-        pause(2)
+        _ = waitFor(20) { shown(answerEnd) }
+        pause(1.5)
         note("answer on the server: \(answers(chatID))")
         shot("chat-answer")
         try require(answer, "The answer in the project chat does not show the project «\(projectName)»")
@@ -171,6 +182,48 @@ final class ProjectsProbe: ProbeCase {
         XCTAssertEqual(all("project.chat").count, 1, "The project screen should list one chat")
     }
 
+    func testShotsProjectAndFile() throws {
+        let state = fake("POST", "/fake/reset", ["scenario": "projects-shots"])
+        try require(state["scenario"] as? String == "projects-shots", "Fake hub did not reset to projects-shots: \(state)")
+        launchHub(arguments: ["-AkaiShowSidebar", "1"])
+        try require(reveal("Магазин"), "No project «Магазин» in the sidebar")
+        XCTAssertTrue(visible(byID("sidebar.project", label: "Ремонт квартиры")), "No project «Ремонт квартиры» in the sidebar")
+        XCTAssertTrue(visible(byID("sidebar.project", label: "Английский")), "No project «Английский» in the sidebar")
+        for chat in ["ses_prices", "ses_weekly", "ses_kitchen", "ses_smalltalk"] {
+            XCTAssertFalse(visible(chatRow(chat)), "The project chat \(chat) is listed with its project folded")
+        }
+        for chat in ["ses_trip", "ses_gift", "ses_english"] {
+            XCTAssertTrue(chatRow(chat).exists, "The chat outside projects \(chat) is not in the sidebar")
+        }
+        shot("shots-sidebar")
+        _ = expandIfNeeded("Магазин", chat: "ses_prices")
+        shot("shots-sidebar-open")
+        try tapID("sidebar.project", label: "Магазин")
+        try require(byID("project.screen").waitForExistence(timeout: 15), "The project screen of «Магазин» did not open")
+        _ = waitFor(10) { all("project.chat").count == 3 }
+        note("chats \(all("project.chat").map(\.label)); skills \(all("project.skill").map(\.label)); folders \(all("project.folder").map(\.label)); files \(all("project.file").map(\.label))")
+        XCTAssertEqual(all("project.chat").count, 3, "«Магазин» should list three chats")
+        XCTAssertEqual(all("project.skill").count, 2, "«Магазин» should list two skills")
+        XCTAssertEqual(all("project.file").count, 3, "«Магазин» should list three files")
+        XCTAssertTrue(byID("project.folder", label: "Shop").exists, "«Магазин» should list the folder Shop")
+        shot("shots-project")
+        let file = byID("project.file", label: "Логотип.png")
+        try require(file.waitForExistence(timeout: 10), "No file row «Логотип.png»")
+        for _ in 0..<4 where !visible(file) {
+            swipe(.up, on: byID("project.screen"), speed: 600)
+            pause(1)
+        }
+        shot("shots-project-files")
+        file.tap()
+        let fetched = waitFor(20) { !requests("GET", "/x/f/").isEmpty }
+        pause(3)
+        note("file requests: \(requests("GET", "/x/f/").map { "\($0["path"] ?? "?") \($0["status"] ?? "?")" })")
+        shot("shots-file-viewer")
+        tree("file-viewer")
+        XCTAssertTrue(fetched, "Opening «Логотип.png» did not fetch its signed link from the hub")
+        XCTAssertTrue(requests("GET", "/x/f/").contains { [200, 206, 304].contains($0["status"] as? Int ?? 0) }, "The signed link of the file did not answer 200")
+    }
+
     func testMoveChatInAndOut() throws {
         try resetFake()
         let projectID = makeProject("Ремонт квартиры", instructions: "Бюджет — 1,2 млн ₽, всё сверх него согласуй со мной.")
@@ -201,6 +254,8 @@ final class ProjectsProbe: ProbeCase {
         try enter("Что по бюджету?")
         try tapSend()
         let answered = waitFor(45) { shown("Проект «Ремонт квартиры»") }
+        _ = waitFor(20) { shown(answerEnd) }
+        pause(1.5)
         note("answers in \(outside): \(answers(outside))")
         shot("moved-in-answer")
         XCTAssertTrue(answered, "The next answer in the moved chat does not work with the project")
@@ -215,7 +270,18 @@ final class ProjectsProbe: ProbeCase {
         if nested {
             checkNested(outside, under: "Ремонт квартиры")
         }
+
+        app.terminate()
+        pause(2)
+        launchHub(arguments: ["-AkaiOpenChat", outside, "-AkaiShowSidebar", "1"])
+        let nestedAgain = expandIfNeeded("Ремонт квартиры", chat: outside)
+        shot("sidebar-moved-in-relaunch")
+        XCTAssertTrue(nestedAgain, "After a relaunch the moved chat is not under «Ремонт квартиры» in the sidebar")
+        if nestedAgain {
+            checkNested(outside, under: "Ремонт квартиры")
+        }
         closeDrawer()
+        try require(composer.waitForExistence(timeout: 15), "The chat \(outside) is not open after the relaunch")
 
         try openMoveList(for: outside)
         let none = byID("move.none")
@@ -396,6 +462,7 @@ final class ProjectsProbe: ProbeCase {
         XCTAssertEqual(Set(rows.map { Int($0.frame.minY) }).count, 1, "The chat \(chat) is listed \(rows.count) times in the sidebar")
         guard let row = rows.first else { return }
         XCTAssertGreaterThan(row.frame.minY, projectRow.frame.minY, "The chat row is not below its project row")
+        XCTAssertGreaterThan(row.frame.minX, projectRow.frame.minX + 10, "The chat row under «\(project)» is not indented like a project chat: row \(row.frame), project \(projectRow.frame)")
         if recent.exists, recent.frame.minY > projectRow.frame.minY {
             XCTAssertLessThan(row.frame.minY, recent.frame.minY, "The project chat is listed in Недавние, not under its project")
         }
@@ -485,8 +552,42 @@ final class ProjectsProbe: ProbeCase {
         setAppearance(.dark)
         pause(1.5)
         shot(label)
+        checkDarkComposer(label)
         setAppearance(.light)
         pause(1)
+    }
+
+    private func checkDarkComposer(_ label: String) {
+        let project = byID("project.newchat.field")
+        let field = project.exists ? project : composer
+        guard field.exists else { return }
+        let frame = field.frame
+        let point = CGPoint(x: frame.maxX - 8, y: frame.midY)
+        guard frame.height > 0, screen.contains(point), let value = brightness(at: point) else { return }
+        note("\(label): composer brightness \(String(format: "%.2f", value)) at \(point)")
+        XCTAssertLessThan(value, 0.4, "\(label): the message field stays light in the dark appearance (brightness \(String(format: "%.2f", value)))")
+    }
+
+    private func brightness(at point: CGPoint) -> CGFloat? {
+        #if canImport(UIKit)
+        let image = XCUIScreen.main.screenshot().image
+        guard let cg = image.cgImage, image.size.width > 0 else { return nil }
+        let scale = CGFloat(cg.width) / image.size.width
+        let x = Int(point.x * scale)
+        let y = Int(point.y * scale)
+        guard x >= 0, y >= 0, x < cg.width, y < cg.height else { return nil }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let drawn: Bool = pixel.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(cg, in: CGRect(x: -CGFloat(x), y: -CGFloat(cg.height - 1 - y), width: CGFloat(cg.width), height: CGFloat(cg.height)))
+            return true
+        }
+        guard drawn else { return nil }
+        return (0.299 * CGFloat(pixel[0]) + 0.587 * CGFloat(pixel[1]) + 0.114 * CGFloat(pixel[2])) / 255
+        #else
+        return nil
+        #endif
     }
 
     private func nodes(_ match: (XCUIElementSnapshot) -> Bool) -> [XCUIElementSnapshot] {
