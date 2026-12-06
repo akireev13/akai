@@ -182,7 +182,7 @@ final class ProjectsProbe: ProbeCase {
         XCTAssertFalse(byID("chat.project").exists, "A chat outside projects shows a project in its header")
         shot("outside-chat")
 
-        try openMoveList()
+        try openMoveList(for: outside)
         let target = byID("move.project", label: "Ремонт квартиры")
         try require(target.waitForExistence(timeout: 10), "The move list has no project «Ремонт квартиры» (move.project)")
         shot("move-list")
@@ -217,7 +217,7 @@ final class ProjectsProbe: ProbeCase {
         }
         closeDrawer()
 
-        try openMoveList()
+        try openMoveList(for: outside)
         let none = byID("move.none")
         try require(none.waitForExistence(timeout: 10), "The move list has no «Убрать из проекта» (move.none)")
         shot("move-list-in-project")
@@ -248,12 +248,7 @@ final class ProjectsProbe: ProbeCase {
         launchHub(arguments: ["-AkaiOpenChat", "ses_two"])
         try require(composer.waitForExistence(timeout: 30), "The chat ses_two did not open")
         pause(2)
-        let more = button("Ещё", exact: true)
-        try require(more.waitForExistence(timeout: 10), "No «Ещё» menu in the chat header")
-        more.tap()
-        pause(1)
-        let move = byID("chat.move")
-        try require(move.waitForExistence(timeout: 5), "No chat.move in the «Ещё» menu")
+        let move = try moveItem(for: "ses_two")
         shot("busy-menu")
         if !move.isEnabled {
             note("chat.move is disabled while Claude works")
@@ -416,26 +411,47 @@ final class ProjectsProbe: ProbeCase {
         }
     }
 
-    private func openMoveList() throws {
-        for attempt in 1...2 {
-            let more = button("Ещё", exact: true)
-            if more.waitForExistence(timeout: 5), more.isHittable {
-                more.tap()
-                pause(1)
-                let move = byID("chat.move")
-                if move.waitForExistence(timeout: 3) {
-                    shot("chat-menu")
-                    move.tap()
-                    pause(1)
-                    return
+    private func openMoveList(for chat: String) throws {
+        let move = try moveItem(for: chat)
+        move.tap()
+        pause(1)
+    }
+
+    private func moveItem(for chat: String) throws -> XCUIElement {
+        let more = button("Ещё", exact: true)
+        if more.waitForExistence(timeout: 5), more.isHittable {
+            more.tap()
+            pause(1)
+            let move = byID("chat.move")
+            if move.waitForExistence(timeout: 3) {
+                shot("chat-menu")
+                return move
+            }
+            note("no chat.move in the «Ещё» menu")
+            tree("more-menu")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+            pause(0.8)
+        }
+        openDrawer()
+        let row = chatRow(chat)
+        if !visible(row) {
+            for project in (world()["projects"] as? [[String: Any]] ?? []).compactMap({ $0["name"] as? String }) {
+                if expandIfNeeded(project, chat: chat) {
+                    break
                 }
-                note("no chat.move in the «Ещё» menu (attempt \(attempt))")
-                tree("more-menu")
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
-                pause(0.8)
             }
         }
-        throw Stop(description: "No «Переместить» item (chat.move) in the chat menu")
+        if visible(row) {
+            longPress(row)
+            pause(1)
+            let move = byID("chat.move")
+            if move.waitForExistence(timeout: 3) {
+                shot("row-menu")
+                return move
+            }
+            tree("row-menu")
+        }
+        throw Stop(description: "No «Переместить» item (chat.move) in the chat menu or the sidebar row menu")
     }
 
     private var composer: XCUIElement {

@@ -148,8 +148,8 @@ print(fallback)
     done
   }
 
-  projectshot iphone-projects-sidebar light -AkaiOpenChat ses_prices -AkaiShowSidebar 1
-  projectshot iphone-projects-sidebar-dark dark -AkaiOpenChat ses_prices -AkaiShowSidebar 1
+  projectshot iphone-projects-sidebar light -AkaiOpenChat ses_prices -AkaiShowSidebar 1 -sidebar.openProjects prj_shop0000000000000000000
+  projectshot iphone-projects-sidebar-dark dark -AkaiOpenChat ses_prices -AkaiShowSidebar 1 -sidebar.openProjects prj_shop0000000000000000000
   projectshot iphone-project light -AkaiOpenProject prj_shop0000000000000000000
   projectshot iphone-project-dark dark -AkaiOpenProject prj_shop0000000000000000000
   projectshot iphone-project-chat light -AkaiOpenChat ses_prices
@@ -288,8 +288,8 @@ scenario=background macshot_hub mac-background-wake ses_export Light
 scenario=background macshot_hub mac-background-wake-dark ses_export Dark
 macshot_project mac-project Light -AkaiOpenProject prj_shop0000000000000000000
 macshot_project mac-project-dark Dark -AkaiOpenProject prj_shop0000000000000000000
-macshot_project mac-project-chat Light -AkaiOpenChat ses_prices
-macshot_project mac-project-chat-dark Dark -AkaiOpenChat ses_prices
+macshot_project mac-project-chat Light -AkaiOpenChat ses_prices -sidebar.openProjects prj_shop0000000000000000000
+macshot_project mac-project-chat-dark Dark -AkaiOpenChat ses_prices -sidebar.openProjects prj_shop0000000000000000000
 fake_stop
 
 ls -la "$out"
