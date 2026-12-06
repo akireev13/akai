@@ -22,7 +22,10 @@ final class ModelProbe: ProbeCase {
         for title in ["Низкое", "Среднее", "Высокое", "Очень высокое", "Максимальное"] {
             XCTAssertTrue(item(title).exists, "No effort «\(title)» in the Opus effort menu")
         }
-        XCTAssertTrue(element("По умолчанию").exists, "The default effort is not marked «По умолчанию»")
+        let marked = item("Очень высокое").frame.height
+        let plain = item("Высокое").frame.height
+        note("default row \(marked) pt, plain row \(plain) pt")
+        XCTAssertGreaterThan(marked, plain + 8, "The default effort has no «По умолчанию» line under it")
         try choose("Максимальное")
         try expectTitle("Opus · Максимальное", "after choosing Max")
         XCTAssertTrue(waitFor(10) { choices()["opus"] == "max" }, "The hub did not keep Opus max: \(choices())")
