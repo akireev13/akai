@@ -5,6 +5,30 @@ platforms=${1:-both}
 out="$PWD/screens"
 mkdir -p "$out"
 flags=(-project Akai.xcodeproj -scheme Akai -configuration Debug -clonedSourcePackagesDirPath .spm -derivedDataPath .build COMPILER_INDEX_STORE_ENABLE=NO)
+fake_port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+hub="http://127.0.0.1:$fake_port"
+fake=""
+
+fake_stop() {
+  if [ -n "$fake" ] && kill -0 "$fake" 2>/dev/null; then
+    kill "$fake" 2>/dev/null || true
+    wait "$fake" 2>/dev/null || true
+  fi
+  fake=""
+}
+
+fake_start() {
+  fake_stop
+  python3 "$PWD/.github/e2e/fake_hub.py" --port "$fake_port" --scenario "$1" >> "$out/fake-hub.log" 2>&1 &
+  fake=$!
+  for _ in $(seq 1 50); do
+    curl -sf "$hub/health" >/dev/null && return 0
+    sleep 0.2
+  done
+  echo "::warning::Fake hub did not start on $hub"
+}
+
+trap fake_stop EXIT
 
 if [ "$platforms" != macos ]; then
   xcodebuild build "${flags[@]}" -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
@@ -77,6 +101,30 @@ print(fallback)
     sleep 8
     cp "$(xcrun simctl get_app_container "$device" dev.kireyeu.akai data)/Documents/speech-voice-report.txt" "$out/ios-speech-voice-report-$language.txt" || echo "::warning::No iOS speech voice report for $language"
   done
+
+  runshot() {
+    local name=$1 appearance=$2 chat=$3
+    shift 3
+    fake_start shots
+    xcrun simctl ui "$device" appearance "$appearance"
+    xcrun simctl terminate "$device" dev.kireyeu.akai >/dev/null 2>&1 || true
+    xcrun simctl launch "$device" dev.kireyeu.akai -AkaiHubURL "$hub" -AkaiHubKey screens -AkaiOpenChat "$chat" -AppleLanguages "(ru)" -AppleLocale ru_RU "$@"
+    sleep 10
+    xcrun simctl io "$device" screenshot "$out/$name.png"
+    for _ in 1 2 3 4; do
+      [ "$(stat -f%z "$out/$name.png")" -gt 80000 ] && break
+      sleep 6
+      xcrun simctl io "$device" screenshot "$out/$name.png"
+    done
+  }
+
+  runshot iphone-runs light ses_work
+  runshot iphone-runs-dark dark ses_work
+  runshot iphone-runs-sidebar light ses_work -AkaiShowSidebar 1
+  runshot iphone-runs-sidebar-dark dark ses_work -AkaiShowSidebar 1
+  runshot iphone-runs-ask light ses_ask
+  fake_stop
+  xcrun simctl terminate "$device" dev.kireyeu.akai >/dev/null 2>&1 || true
   xcrun simctl shutdown "$device" || true
 fi
 
@@ -98,7 +146,19 @@ macshot() {
   local name=$1 screen=$2 size=$3 style=${4:-Light} claude=${5:-off}
   rm -f "$containers/$name.window" "$HOME/Documents/$name.window" "$containers/$name.info" "$HOME/Documents/$name.info"
   "$app/Contents/MacOS/Akai" -AkaiDemo "$screen" -AkaiSnapshot "$name" -AkaiClaude "$claude" -AkaiWindow "$size" -AppleInterfaceStyle "$style" -AppleLanguages "(ru)" -AppleLocale ru_RU &
-  local pid=$!
+  capture "$name" $!
+}
+
+macshot_hub() {
+  local name=$1 chat=$2 style=${3:-Light}
+  fake_start shots
+  rm -f "$containers/$name.window" "$HOME/Documents/$name.window" "$containers/$name.info" "$HOME/Documents/$name.info"
+  "$app/Contents/MacOS/Akai" -AkaiHubURL "$hub" -AkaiHubKey screens -AkaiOpenChat "$chat" -AkaiSnapshot "$name" -AkaiWindow fit -AppleInterfaceStyle "$style" -AppleLanguages "(ru)" -AppleLocale ru_RU &
+  capture "$name" $!
+}
+
+capture() {
+  local name=$1 pid=$2
   local wid=""
   for _ in $(seq 1 30); do
     sleep 1
@@ -152,5 +212,9 @@ for language in english russian; do
   kill "$pid" 2>/dev/null || true
   sleep 1
 done
+
+macshot_hub mac-runs ses_work Light
+macshot_hub mac-runs-dark ses_work Dark
+fake_stop
 
 ls -la "$out"
