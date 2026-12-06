@@ -32,19 +32,13 @@ struct EffortMenuContent: View {
                 }
                 Haptics.shared.mediumTap()
             }) {
-                if effort == accountStore.defaultEffort {
-                    Label {
-                        Text(Effort.title(effort))
-                        Text("Default effort")
-                    } icon: {
-                        if accountStore.effort == effort {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                } else if accountStore.effort == effort {
+                if accountStore.effort == effort {
                     Label(Effort.title(effort), systemImage: "checkmark")
                 } else {
                     Text(Effort.title(effort))
+                }
+                if effort == accountStore.defaultEffort {
+                    Text("Default effort")
                 }
             }
         }
@@ -68,12 +62,8 @@ struct ModelMenuContent: View {
                 Haptics.shared.mediumTap()
             }) {
                 if let note = blockedText(level) {
-                    Label {
-                        Text(level.title)
-                        Text(note)
-                    } icon: {
-                        Image(systemName: accountStore.level == level.id ? "checkmark" : "clock")
-                    }
+                    Label(level.title, systemImage: accountStore.level == level.id ? "checkmark" : "clock")
+                    Text(note)
                 } else if accountStore.level == level.id {
                     Label(level.title, systemImage: "checkmark")
                 } else {
@@ -116,6 +106,7 @@ struct ModelMenu: View {
             .contentShape(Rectangle())
         }
         .menuStyle(.button)
+        .menuOrder(.fixed)
         .buttonStyle(.plain)
 #if os(macOS)
         .menuIndicator(.hidden)
