@@ -37,11 +37,22 @@ final class BrowserPage {
         url = start
     }
 
+    var shownURL: URL? {
+        url.map(BrowserBox.shown)
+    }
+
     var host: String {
-        guard let host = url?.host(percentEncoded: false), !host.isEmpty else {
-            return url?.absoluteString ?? ""
+        guard let shown = shownURL, let host = shown.host(percentEncoded: false), !host.isEmpty else {
+            return shownURL?.absoluteString ?? ""
+        }
+        if BrowserBox.isBox(url) {
+            return shown.port.map { "\(host):\($0)" } ?? host
         }
         return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
+    func request(for target: URL) -> URLRequest {
+        URLRequest(url: route == .hub ? BrowserBox.inside(target) ?? target : target)
     }
 
     var isSecure: Bool {
@@ -126,7 +137,7 @@ final class BrowserPage {
     func load(_ target: URL) {
         failure = nil
         url = target
-        webView?.load(URLRequest(url: target))
+        webView?.load(request(for: target))
     }
 
     func go(to text: String) {
@@ -213,6 +224,9 @@ final class BrowserPage {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return nil }
         if let url = URL(string: value), let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme), url.host != nil {
+            return url
+        }
+        if !value.contains(" "), let url = BrowserBox.typed(value) {
             return url
         }
         if !value.contains(" "), value.contains("."), let url = URL(string: "https://" + value), let host = url.host, host.contains("."), !host.hasPrefix("."), !host.hasSuffix(".") {

@@ -87,7 +87,7 @@ final class BrowserCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.allowsBackForwardNavigationGestures = true
         main = webView
         page.attach(webView)
-        webView.load(URLRequest(url: page.url ?? page.start))
+        webView.load(page.request(for: page.url ?? page.start))
         return webView
     }
 
@@ -126,6 +126,10 @@ final class BrowserCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
             if navigationAction.targetFrame?.isMainFrame ?? true {
                 Browser.openExternally(url)
             }
+            return .cancel
+        }
+        if page.route == .hub, navigationAction.targetFrame?.isMainFrame ?? false, let inside = BrowserBox.inside(url) {
+            webView.load(URLRequest(url: inside))
             return .cancel
         }
 #if os(iOS)

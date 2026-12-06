@@ -198,7 +198,7 @@ enum BrowserHook {
     static func failed(_ webView: WKWebView, route: BrowserSession.Route?, error: Error) {
         guard let name = UserDefaults.standard.string(forKey: "AkaiBrowseDump") else { return }
         let nsError = error as NSError
-        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
+        if (nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled) || (nsError.domain == "WebKitErrorDomain" && nsError.code == 102) {
             return
         }
         let failing = (nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString ?? webView.url?.absoluteString ?? ""

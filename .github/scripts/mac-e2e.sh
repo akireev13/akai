@@ -69,11 +69,11 @@ docs="$HOME/Library/Containers/dev.kireyeu.akai/Data/Documents"
 rm -f "$docs"/mac-browser-*.txt "$docs/mac-browser.window" "$docs/mac-browser.info"
 AKAI_HUB_KEY="$AKAI_E2E_KEY" "$app/Contents/MacOS/Akai" -AkaiHubURL "$AKAI_E2E_SERVER" \
   -AkaiBrowse "https://claude.ai/cdn-cgi/trace" \
-  -AkaiBrowseNext "https://api.ipify.org http://ip-api.com/line/?fields=query,countryCode https://claude.ai/login" \
+  -AkaiBrowseNext "https://api.ipify.org http://ip-api.com/line/?fields=query,countryCode https://claude.ai/login http://files.localhost/" \
   -AkaiBrowseDump mac-browser -AkaiSnapshot mac-browser -AkaiWindow fit > "$out/app-browser.log" 2>&1 &
 pid=$!
 for _ in $(seq 1 120); do
-  [ -e "$docs/mac-browser-4.txt" ] && break
+  [ -e "$docs/mac-browser-5.txt" ] && break
   sleep 1
 done
 sleep 4

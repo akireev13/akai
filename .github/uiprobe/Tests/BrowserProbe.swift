@@ -44,6 +44,13 @@ final class BrowserProbe: ProbeCase {
         try require(plain.contains(cherry), "A plain http page saw \(plain)")
         shot("plain-http")
 
+        go("files.localhost")
+        let files = try pageText(timeout: 45) { $0.contains("Directory listing") }
+        note("files.localhost: \(files.prefix(300))")
+        try require(files.contains("outbox"), "files.localhost did not list the person's files: \(files.prefix(300))")
+        try require((addressButton.value as? String ?? "").contains("files.localhost"), "The address bar shows \(addressButton.value as? String ?? "?") for the person's files")
+        shot("files")
+
         go("https://claude.ai/login")
         let login = try pageText(timeout: 60) { text in
             ["Google", "email", "Email", "Claude", "Verify", "human"].contains { text.contains($0) }

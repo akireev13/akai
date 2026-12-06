@@ -155,7 +155,7 @@ struct BrowserView: View {
     private func popupView(_ webView: WKWebView) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Text(verbatim: webView.url?.host(percentEncoded: false) ?? "")
+                Text(verbatim: webView.url.map(BrowserBox.shown)?.host(percentEncoded: false) ?? "")
                     .appFont(size: 14)
                     .foregroundStyle(Palette.secondaryText)
                     .lineLimit(1)
@@ -274,7 +274,7 @@ struct BrowserView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("Address"))
-                .accessibilityValue(Text(verbatim: page.url?.absoluteString ?? ""))
+                .accessibilityValue(Text(verbatim: page.shownURL?.absoluteString ?? ""))
                 .accessibilityIdentifier("browser.address")
 
                 HStack {
@@ -319,7 +319,7 @@ struct BrowserView: View {
 
     @ViewBuilder
     private var shareButton: some View {
-        if let url = page.url {
+        if let url = page.shownURL {
             ShareLink(item: url) {
                 toolGlyph("square.and.arrow.up", enabled: true)
             }
@@ -332,8 +332,8 @@ struct BrowserView: View {
     }
 
     private var externalButton: some View {
-        toolButton(externalIcon, label: externalLabel, id: "browser.external", enabled: page.url != nil) {
-            if let url = page.url {
+        toolButton(externalIcon, label: externalLabel, id: "browser.external", enabled: page.url != nil && !BrowserBox.isBox(page.url)) {
+            if let url = page.shownURL {
                 Browser.openExternally(url)
             }
         }
@@ -358,7 +358,7 @@ struct BrowserView: View {
     }
 
     private func focusAddress() {
-        address = page.url?.absoluteString ?? ""
+        address = page.shownURL?.absoluteString ?? ""
         editing = true
     }
 
