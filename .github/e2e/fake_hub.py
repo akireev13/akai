@@ -1,0 +1,1549 @@
+#!/usr/bin/env python3
+import argparse
+import collections
+import json
+import re
+import sys
+import threading
+import time
+import traceback
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+HEARTBEAT = 15
+TYPED_AFTER = 60
+STREAM_LIMIT = 25 * 60
+PUBLIC = ("/health", "/i/", "/x/f/", "/x/pair", "/x/auth/", "/login", "/fake/")
+STATUS = {"queued": "queued", "running": "running", "waiting": "waiting_for_approval", "completed": "completed",
+          "failed": "completed", "cancelled": "cancelled", "interrupted": "interrupted"}
+TERMINAL = {"completed", "failed", "cancelled"}
+OPAQUE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._~:+/=\-]{0,511}")
+LEVELS = {"sonnet": "Sonnet", "opus": "Opus", "fable": "Fable"}
+LABELS = {
+    "ru": {"Bash": "Команда", "Read": "Читаю файл", "Write": "Пишу файл", "Edit": "Правлю файл", "Glob": "Ищу файлы",
+           "Grep": "Ищу в файлах", "WebSearch": "Ищу в интернете", "WebFetch": "Открываю страницу", "TodoWrite": "План"},
+    "en": {"Bash": "Command", "Read": "Reading a file", "Write": "Writing a file", "Edit": "Editing a file", "Glob": "Finding files",
+           "Grep": "Searching in files", "WebSearch": "Searching the web", "WebFetch": "Opening a page", "TodoWrite": "Plan"},
+}
+TOOL_ERROR = {"ru": "ошибка", "en": "error"}
+SKILLS = {
+    "ru": [("sonnet", "Отвечает Sonnet: быстрее и экономнее"), ("opus", "Отвечает Opus: обычный режим"),
+           ("fable", "Отвечает Fable: самый умный, лимит меньше"), ("status", "Кто отвечает и сколько лимита осталось"),
+           ("login", "Подключить подписку Claude заново"), ("logout", "Отключить подписку Claude")],
+    "en": [("sonnet", "Sonnet answers: faster and lighter on limits"), ("opus", "Opus answers: the usual mode"),
+           ("fable", "Fable answers: the smartest, with a smaller limit"), ("status", "Who answers and how much of the limits is left"),
+           ("login", "Connect the Claude subscription again"), ("logout", "Disconnect the Claude subscription")],
+}
+COPY = {"ru": "{title} (копия)", "en": "{title} (copy)"}
+UNTITLED = {"ru": "Без названия", "en": "Untitled"}
+
+COND = threading.Condition(threading.RLock())
+
+
+def new_id(prefix):
+    return f"{prefix}_{uuid.uuid4().hex[:24]}"
+
+
+def opaque(value):
+    return isinstance(value, str) and bool(OPAQUE.fullmatch(value))
+
+
+def short(text, limit=160):
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def language_of(header):
+    if not header:
+        return "ru"
+    best, rank = None, -1.0
+    for index, item in enumerate(header.split(",")):
+        parts = item.strip().split(";")
+        code = parts[0].strip().lower()
+        weight = 1.0
+        for extra in parts[1:]:
+            extra = extra.strip()
+            if extra.startswith("q="):
+                try:
+                    weight = float(extra[2:])
+                except ValueError:
+                    weight = 0.0
+        if code.startswith("ru") or code.startswith("en"):
+            score = weight - index * 1e-6
+            if score > rank:
+                best, rank = code[:2], score
+    return best or "en"
+
+
+def sent_answer(value):
+    if isinstance(value, (list, tuple)):
+        return json.dumps([str(item) for item in value], ensure_ascii=False)
+    return value if isinstance(value, str) else str(value)
+
+
+def clarify_answer(value):
+    if isinstance(value, str) and value.startswith("["):
+        try:
+            items = json.loads(value)
+            if isinstance(items, list):
+                return ", ".join(str(item) for item in items)
+        except ValueError:
+            pass
+    if isinstance(value, (list, tuple)):
+        return ", ".join(str(item) for item in value)
+    return str(value)
+
+
+def plain(text):
+    text = re.sub(r"```.*?```", " ", text or "", flags=re.DOTALL)
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"[*_`#>]+", "", text)
+    text = re.sub(r"[ \t]+", " ", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()[:2000]
+
+
+def behaviour_of(text):
+    low = (text or "").lower()
+    if "долго" in low or "hold" in low:
+        return "hold"
+    if "вопрос" in low:
+        return "question"
+    if "разреши" in low:
+        return "approval"
+    return "short"
+
+
+def topic_of(text):
+    low = (text or "").lower()
+    if "продаж" in low or "crm" in low or "отчёт по" in low:
+        return "sales"
+    if "португал" in low or "маршрут" in low or "поезд" in low:
+        return "trip"
+    if "поздрав" in low:
+        return "greeting"
+    return "generic"
+
+
+MONTHS = ["ноября", "октября", "сентября", "августа", "июля", "июня"]
+
+HOLD_STEPS = {
+    "sales": [
+        ("Read", "reports/crm_export_november.xlsx"),
+        ("Bash", "Считаю выручку по регионам"),
+        ("Grep", "возвраты и отмены за ноябрь"),
+        ("Read", "reports/crm_export_october.xlsx"),
+        ("Bash", "Сравниваю ноябрь с октябрём"),
+        ("WebSearch", "средний чек в рознице ноябрь 2026"),
+        ("Write", "reports/report_november.md"),
+        ("Bash", "Строю график выручки по неделям"),
+        ("Edit", "reports/report_november.md"),
+    ],
+    "trip": [
+        ("WebSearch", "поезд Лиссабон — Порту расписание май"),
+        ("WebFetch", "cp.pt/passageiros/en/train-times"),
+        ("WebSearch", "отели в Порту у набережной Рибейра до 120 €"),
+        ("WebSearch", "аренда авто в Фару без франшизы"),
+        ("Bash", "Считаю бюджет поездки на двоих"),
+        ("Write", "portugal_route.md"),
+    ],
+}
+
+
+def hold_step(topic, index):
+    fixed = HOLD_STEPS.get(topic, [])
+    if index < len(fixed):
+        return fixed[index]
+    n = index - len(fixed)
+    day = n // 3 % 30 + 1
+    month = MONTHS[n // 90 % len(MONTHS)]
+    kind = n % 3
+    if topic == "sales":
+        return [("Read", f"reports/store_{n // 3 + 1:03d}.csv"), ("Bash", f"Сверяю выручку магазина №{n // 3 + 1}"),
+                ("Grep", f"расхождения по магазину №{n // 3 + 1}")][kind]
+    if topic == "trip":
+        return [("WebSearch", f"отзывы об отелях Алгарве, вариант {n // 3 + 1}"), ("WebFetch", f"booking.com/hotel/pt/algarve-{n // 3 + 1}"),
+                ("Bash", f"Пересчитываю бюджет, вариант {n // 3 + 1}")][kind]
+    return [("Read", f"logs/api-{day:02d}-{month}.log"), ("Grep", f"ERROR и timeout за {day} {month}"),
+            ("Bash", f"Считаю ошибки за {day} {month}")][kind]
+
+
+def hold_answer(topic, text):
+    if topic == "sales":
+        return ("Отчёт готов: выручка за ноябрь — 48,6 млн ₽, на 12 % выше октября.\n\n"
+                "- **Средний чек:** 3 240 ₽, плюс 4 %.\n"
+                "- **Топ-5 товаров** дали 31 % выручки, лидер — кофемашины.\n"
+                "- **Возвраты:** 2,1 %, в пределах нормы.\n\n"
+                "Полный отчёт с графиками — в файле report_november.md.")
+    if topic == "trip":
+        return ("Маршрут готов: 10 дней, Лиссабон — Порту — Алгарве, около 1 900 € на двоих без перелёта.\n\n"
+                "- **Лиссабон, 4 дня:** Алфама, Белен и день в Синтре.\n"
+                "- **Порту, 3 дня:** набережная Рибейра и поездка в долину Дору.\n"
+                "- **Алгарве, 3 дня:** Лагуш и пляжи Бенажила, машина из Фару.\n\n"
+                "Поезда лучше брать за месяц: так дешевле на треть.")
+    return (f"Готово: «{short(text, 40)}». Разобрал логи за неделю, ошибок стало меньше на 18 %.\n\n"
+            "- **Пик:** с 03:00 до 03:20, когда бэкап блокирует таблицы.\n"
+            "- **Что сделать:** перенести бэкап на 05:00 и поднять таймаут пула до 30 секунд.")
+
+
+def short_answer(text):
+    low = (text or "").lower()
+    if "тут" in low or "здесь" in low:
+        return "Да, я тут! Дописываю ответ на прошлое сообщение — сразу после него отвечу и на это."
+    return (f"Принял: «{short(text, 40)}». Коротко: всё сходится.\n\n"
+            "- Проверил исходные данные.\n"
+            "- Итог сверил с прошлой неделей, расхождений нет.")
+
+
+def short_step(text):
+    low = (text or "").lower()
+    if "тут" in low or "здесь" in low:
+        return ("Read", "reports/report_november.md")
+    return ("Grep", "итоги недели")
+
+
+QUESTIONS = {
+    "greeting": ("Какой тон выбрать для поздравления?", "Тон", ["Тёплый и неформальный", "Деловой", "С юмором"]),
+    "generic": ("В каком формате подготовить результат?", "Формат", ["Таблица", "Короткий текст", "Презентация"]),
+}
+
+
+def question_answer(topic, answer):
+    if topic == "greeting":
+        return (f"Беру тон «{answer}». Вот черновик:\n\n"
+                "Дорогие коллеги! Этот год был непростым, но мы справились — и сделали больше, чем планировали. "
+                "Спасибо каждому за смелость и поддержку. Пусть в новом году будет меньше авралов и больше поводов гордиться. С праздником!")
+    return (f"Сделаю в формате «{answer}».\n\n"
+            "- Собрал данные за последний месяц.\n"
+            "- Свёл ключевые цифры и выводы на одну страницу.")
+
+
+class Cancelled(Exception):
+    pass
+
+
+class Abandoned(Exception):
+    pass
+
+
+class Prompt:
+    def __init__(self, kind, payload):
+        self.kind = kind
+        self.payload = payload
+        self.done = False
+        self.value = None
+
+
+class Run:
+    def __init__(self, state, session_id, text, attachments, behaviour, topic, language):
+        self.state = state
+        self.id = new_id("run")
+        self.session_id = session_id
+        self.text = text
+        self.attachments = attachments
+        self.behaviour = behaviour
+        self.topic = topic
+        self.language = language
+        self.status = "queued"
+        self.created = time.time()
+        self.started = None
+        self.finished = None
+        self.events = []
+        self.parts = []
+        self.prompts = {}
+        self.cancelled = False
+        self.released = False
+        self.abandoned = False
+        self.message_id = new_id("msg")
+        self.user_message_id = None
+        self.usage = None
+        self.steps = 0
+        self.ago = 0.0
+
+    @property
+    def done(self):
+        return self.status in TERMINAL
+
+    def publish(self, kind, data=None):
+        event = {"seq": len(self.events) + 1, "type": kind, "data": data or {}, "ts": time.time() - self.ago}
+        self.events.append(event)
+        COND.notify_all()
+        return event
+
+    def text_so_far(self):
+        return "".join(part["text"] for part in self.parts if part["type"] == "text")
+
+    def add_text(self, delta):
+        if self.parts and self.parts[-1]["type"] == "text":
+            self.parts[-1]["text"] += delta
+        else:
+            self.parts.append({"type": "text", "text": delta})
+
+    def add_reasoning(self, delta):
+        if self.parts and self.parts[-1]["type"] == "reasoning":
+            self.parts[-1]["text"] += delta
+        else:
+            self.parts.append({"type": "reasoning", "text": delta})
+
+    def frame(self, event):
+        kind, data = event["type"], event["data"]
+        base = {"run_id": self.id, "seq": event["seq"], "timestamp": event["ts"]}
+        if kind == "run.created":
+            return dict(base, event="run.created", session_id=self.session_id)
+        if kind == "run.started":
+            return dict(base, event="run.running")
+        if kind == "run.queued":
+            return dict(base, event="run.queued")
+        if kind in ("message.delta", "reasoning.delta"):
+            return dict(base, event=kind, delta=data["delta"])
+        if kind == "tool.started":
+            return dict(base, event="tool.started", tool=data.get("label") or data.get("name"), preview=data.get("preview") or "", tool_call_id=data["id"])
+        if kind == "tool.completed":
+            return dict(base, event="tool.completed", tool=data.get("label") or data.get("name"), preview=data.get("preview") or "",
+                        tool_call_id=data["id"], error=not data.get("ok"))
+        if kind == "approval.request":
+            return dict(base, event="approval.request", prompt_id=data["id"], execution_generation=0,
+                        description=data.get("description"), choices=data.get("choices"), connection=data.get("connection"))
+        if kind == "approval.resolved":
+            return dict(base, event="approval.settled", prompt_id=data["id"], execution_generation=0)
+        if kind == "clarify.request":
+            return dict(base, event="clarify.request", prompt_id=data["id"], execution_generation=0, question=data.get("question"),
+                        choices=data.get("choices") or [], multi_select=bool(data.get("multi_select")))
+        if kind == "clarify.resolved":
+            return dict(base, event="clarify.settled", prompt_id=data["id"], execution_generation=0)
+        if kind in ("run.completed", "run.failed"):
+            return dict(base, event="run.completed", output=data.get("output") or "", usage=data.get("usage"), message_id=data.get("message_id"),
+                        files=[])
+        if kind == "run.cancelled":
+            return dict(base, event="run.cancelled")
+        return None
+
+    def as_json(self):
+        pending = []
+        for prompt_id, prompt in self.prompts.items():
+            if prompt.done:
+                continue
+            if prompt.kind == "approval":
+                pending.append({"kind": "approval", "prompt_id": prompt_id, "execution_generation": 0,
+                                "description": prompt.payload.get("description"), "choices": prompt.payload.get("choices"),
+                                "connection": prompt.payload.get("connection")})
+            else:
+                pending.append({"kind": "clarify", "prompt_id": prompt_id, "execution_generation": 0,
+                                "question": prompt.payload.get("question"), "choices": prompt.payload.get("choices"),
+                                "multi_select": prompt.payload.get("multi_select")})
+        return {
+            "object": "hermes.run",
+            "run_id": self.id,
+            "id": self.id,
+            "status": STATUS.get(self.status, self.status),
+            "session_id": self.session_id,
+            "created_at": self.created,
+            "output": self.text_so_far() if self.done else None,
+            "speech_text": plain(self.text_so_far()) if self.done else None,
+            "error": None,
+            "usage": self.usage,
+            "pending_controls": pending,
+        }
+
+
+class Script:
+    def __init__(self, run):
+        self.run = run
+
+    def check(self):
+        if self.run.abandoned:
+            raise Abandoned()
+        if self.run.cancelled:
+            raise Cancelled()
+
+    def sleep(self, seconds):
+        with COND:
+            self.check()
+            if self.run.ago > 0:
+                self.run.ago = max(0.0, self.run.ago - seconds)
+                return
+            deadline = time.monotonic() + seconds
+            while True:
+                self.check()
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return
+                COND.wait(left)
+
+    def released(self):
+        with COND:
+            self.check()
+            return self.run.released
+
+    def think(self, text):
+        with COND:
+            self.check()
+            self.run.add_reasoning(text)
+            self.run.publish("reasoning.delta", {"delta": text})
+
+    def tool(self, name, preview, seconds=1.4, ok=True):
+        run = self.run
+        tool_id = "toolu_" + uuid.uuid4().hex[:24]
+        label = LABELS.get(run.language, LABELS["ru"]).get(name, name)
+        with COND:
+            self.check()
+            run.parts.append({"type": "tool", "id": tool_id, "name": name, "input": {}, "status": "running", "label": label, "preview": preview})
+            run.publish("tool.started", {"id": tool_id, "name": name, "input": {}, "label": label, "preview": preview})
+        self.sleep(seconds)
+        with COND:
+            self.check()
+            for part in run.parts:
+                if part["type"] == "tool" and part["id"] == tool_id:
+                    part["status"] = "completed" if ok else "failed"
+            run.publish("tool.completed", {"id": tool_id, "name": name, "ok": ok, "output": "", "label": label, "preview": preview})
+            run.steps += 1
+
+    def say(self, text, seconds=2.4):
+        words = re.findall(r"\S+\s*", text)
+        chunks = ["".join(words[index:index + 3]) for index in range(0, len(words), 3)] or [text]
+        pause = seconds / max(1, len(chunks))
+        for chunk in chunks:
+            with COND:
+                self.check()
+                self.run.add_text(chunk)
+                self.run.publish("message.delta", {"delta": chunk})
+            self.sleep(pause)
+
+    def wait_prompt(self, kind, data):
+        run = self.run
+        with COND:
+            self.check()
+            prompt = Prompt(kind, data)
+            run.prompts[data["id"]] = prompt
+            previous = run.status
+            run.status = "waiting"
+            run.publish("approval.request" if kind == "approval" else "clarify.request", data)
+            run.ago = 0.0
+            while not prompt.done:
+                if run.abandoned:
+                    raise Abandoned()
+                COND.wait(5)
+            run.prompts.pop(data["id"], None)
+            if not run.done:
+                run.status = previous if previous != "waiting" else "running"
+            return prompt.value
+
+    def approval(self, tool, description, choices):
+        run = self.run
+        prompt_id = "req-" + uuid.uuid4().hex[:8]
+        data = {"id": prompt_id, "tool": tool, "description": description, "choices": choices, "connection": None}
+        value = self.wait_prompt("approval", data)
+        choice = value if value in ("once", "session", "always", "deny") else "deny"
+        with COND:
+            run.parts.append({"type": "approval", "id": prompt_id, "tool": tool, "choice": choice, "description": description,
+                              "choices": choices, "answered": value is not None})
+            run.publish("approval.resolved", {"id": prompt_id, "choice": choice})
+        self.check()
+        return choice, value is not None
+
+    def question(self, question, header, choices, multi=False):
+        run = self.run
+        request_id = "req-" + uuid.uuid4().hex[:8]
+        item = {"id": f"{request_id}.0", "question": question, "header": header, "choices": choices, "multi_select": multi}
+        value = self.wait_prompt("question", item)
+        with COND:
+            run.publish("clarify.resolved", {"id": item["id"], "answer": value})
+            part = {"type": "question", "id": request_id, "answers": None,
+                    "items": [dict(item, answer=None if value is None else sent_answer(value))]}
+            if value is not None:
+                part["answers"] = {question: clarify_answer(value)}
+            run.parts.append(part)
+        self.check()
+        return value
+
+
+def play_hold(script):
+    run = script.run
+    script.think("Сначала посмотрю данные, потом посчитаю и сведу всё в одно место.")
+    script.sleep(0.6)
+    index = 0
+    while not script.released():
+        name, preview = hold_step(run.topic, index)
+        index += 1
+        script.tool(name, preview, seconds=1.4)
+        script.sleep(1.6)
+    script.say(hold_answer(run.topic, run.text), seconds=2.4)
+
+
+def play_question(script):
+    run = script.run
+    topic = run.topic if run.topic in QUESTIONS else "generic"
+    question, header, choices = QUESTIONS[topic]
+    script.think("Нужно уточнить одну деталь, прежде чем писать.")
+    script.tool("Read", "итоги_года_команды.md" if topic == "greeting" else "notes/brief.md", seconds=1.0)
+    script.sleep(0.6)
+    value = script.question(question, header, choices)
+    if value is None:
+        script.say("Хорошо, вернусь к этому позже — сначала отвечу на новое сообщение.", seconds=1.2)
+        return
+    answer = clarify_answer(value) or choices[0]
+    script.tool("Write", "draft.md", seconds=1.0)
+    script.say(question_answer(topic, answer), seconds=2.4)
+
+
+def play_approval(script):
+    script.think("Для этого нужно запустить команду на сервере.")
+    script.tool("Read", "deploy.sh", seconds=1.0)
+    script.sleep(0.5)
+    description = "Claude просит разрешения выполнить команду:\n`./deploy.sh staging`\nВыкладываю сборку на тестовый сервер"
+    choice, answered = script.approval("Bash", description, ["once", "session", "always", "deny"])
+    if choice == "deny":
+        text = "Хорошо, не запускаю. Скажите, когда можно будет выложить сборку." if answered else "Команду не запускал — отвечу на новое сообщение."
+        script.say(text, seconds=1.2)
+        return
+    script.tool("Bash", "Выкладываю сборку на тестовый сервер", seconds=2.0)
+    script.say("Готово: сборка 1.4.2 на тестовом сервере, все проверки прошли.", seconds=1.6)
+
+
+def play_short(script):
+    run = script.run
+    script.think("Короткий вопрос, отвечу сразу.")
+    name, preview = short_step(run.text)
+    script.tool(name, preview, seconds=0.8)
+    script.sleep(0.3)
+    script.say(short_answer(run.text), seconds=2.0)
+
+
+PLAYS = {"hold": play_hold, "question": play_question, "approval": play_approval, "short": play_short}
+
+
+class State:
+    def __init__(self, scenario, user_run_ids, person_runs):
+        self.scenario = scenario
+        self.user_run_ids = user_run_ids
+        self.person_runs = person_runs
+        self.sessions = {}
+        self.messages = {}
+        self.runs = {}
+        self.level = "opus"
+        self.chat_holder = {}
+        self.chat_waiters = collections.defaultdict(collections.deque)
+        self.slot_holders = set()
+        self.slot_waiters = collections.deque()
+
+    def add_session(self, session_id=None, title=None, created=None):
+        now = created or time.time()
+        session_id = session_id or new_id("ses")
+        self.sessions[session_id] = {"id": session_id, "title": title, "created": now, "updated": now, "pinned": False, "archived": False,
+                                     "hidden": False, "unread": False, "deleted": False, "title_by_user": False, "level": None}
+        self.messages[session_id] = []
+        return self.sessions[session_id]
+
+    def session(self, session_id):
+        row = self.sessions.get(session_id) if opaque(session_id) else None
+        return row if row and not row["deleted"] else None
+
+    def add_message(self, message_id, session_id, role, data, run_id=None, created=None):
+        self.messages[session_id].append({"id": message_id, "session_id": session_id, "role": role, "created": created or time.time(),
+                                          "run_id": run_id, "data": data})
+
+    def touch(self, session_id, at=None):
+        self.sessions[session_id]["updated"] = at or time.time()
+
+    def live_runs(self, session_id):
+        runs = sorted((run for run in self.runs.values() if run.session_id == session_id and not run.done), key=lambda run: run.created)
+        return [{"run_id": run.id, "status": STATUS.get(run.status, run.status)} for run in runs]
+
+    def session_json(self, row, runs=True):
+        preview = ""
+        for item in reversed(self.messages[row["id"]][-12:]):
+            data = item["data"]
+            if data.get("service"):
+                continue
+            preview = data.get("text") or "".join(part.get("text", "") for part in data.get("parts") or [] if part.get("type") == "text")
+            break
+        found = {
+            "id": row["id"],
+            "session_id": row["id"],
+            "object": "hermes.session",
+            "title": row.get("title") or "",
+            "preview": " ".join(preview.split())[:200],
+            "source": "api_server",
+            "started_at": row["created"],
+            "last_active": row["updated"],
+            "updated_at": row["updated"],
+            "pinned": row["pinned"],
+            "archived": row["archived"],
+            "hidden": row["hidden"],
+            "unread": row["unread"],
+            "message_count": len(self.messages[row["id"]]),
+            "model": LEVELS.get(row.get("level") or ""),
+        }
+        if runs:
+            found["runs"] = self.live_runs(row["id"])
+        return found
+
+    def sessions_sorted(self):
+        return sorted((row for row in self.sessions.values() if not row["deleted"]), key=lambda row: row["updated"], reverse=True)
+
+    def history(self, session_id, language):
+        rows = []
+        for row in self.messages[session_id]:
+            data = row["data"]
+            if row["role"] == "user":
+                item = {"id": row["id"], "session_id": session_id, "role": "user", "content": data.get("text") or "",
+                        "attachments": data.get("attachments") or [], "created_at": row["created"], "timestamp": row["created"]}
+                if self.user_run_ids:
+                    item["run_id"] = row["run_id"]
+                rows.append(item)
+                continue
+            tools = [part for part in data.get("parts") or [] if part.get("type") == "tool"]
+            item = {
+                "id": row["id"],
+                "session_id": session_id,
+                "role": "assistant",
+                "content": "".join(part.get("text", "") for part in data.get("parts") or [] if part.get("type") == "text"),
+                "attachments": [],
+                "created_at": row["created"],
+                "timestamp": row["created"],
+                "run_id": row["run_id"],
+            }
+            prompts = history_prompts(data)
+            if prompts:
+                item["prompts"] = prompts
+            if tools:
+                item["tool_calls"] = [
+                    {"id": tool["id"], "type": "function",
+                     "function": {"name": tool.get("label") or tool.get("name"), "arguments": json.dumps({"preview": tool.get("preview") or ""}, ensure_ascii=False)}}
+                    for tool in tools
+                ]
+            rows.append(item)
+            for tool in tools:
+                rows.append({
+                    "id": f"{row['id']}.{tool['id']}",
+                    "session_id": session_id,
+                    "role": "tool",
+                    "tool_call_id": tool["id"],
+                    "tool_name": tool.get("label") or tool.get("name"),
+                    "content": (tool.get("preview") or "") if tool.get("status") != "failed" else "",
+                    "error": TOOL_ERROR.get(language, "ошибка") if tool.get("status") == "failed" else None,
+                    "created_at": row["created"],
+                    "timestamp": row["created"],
+                })
+        return rows
+
+    def start(self, session, text, attachments=None, language="ru", behaviour=None, topic=None, ago=0.0):
+        for other in self.runs.values():
+            if other.session_id == session["id"] and not other.done:
+                for prompt in other.prompts.values():
+                    if not prompt.done:
+                        prompt.done, prompt.value = True, None
+        run = Run(self, session["id"], text, attachments or [], behaviour or behaviour_of(text), topic or topic_of(text), language)
+        run.ago = ago
+        run.created = time.time() - ago
+        run.user_message_id = new_id("msg")
+        self.add_message(run.user_message_id, session["id"], "user", {"text": text, "attachments": attachments or []}, run_id=run.id, created=run.created)
+        self.touch(session["id"], run.created)
+        self.runs[run.id] = run
+        run.publish("run.created", {"session_id": session["id"], "user_message_id": run.user_message_id})
+        if self.chat_holder.get(session["id"]) or self.slots_locked():
+            run.publish("run.queued", {})
+        self.enqueue(run)
+        if run.status == "queued":
+            run.ago = 0.0
+        COND.notify_all()
+        return run
+
+    def slots_locked(self):
+        return len(self.slot_holders) >= self.person_runs or bool(self.slot_waiters)
+
+    def enqueue(self, run):
+        if not self.chat_holder.get(run.session_id):
+            self.chat_holder[run.session_id] = run.id
+            self.want_slot(run)
+        else:
+            self.chat_waiters[run.session_id].append(run.id)
+
+    def want_slot(self, run):
+        if not self.slots_locked():
+            self.grant(run)
+        else:
+            self.slot_waiters.append(run.id)
+
+    def grant(self, run):
+        self.slot_holders.add(run.id)
+        if run.cancelled:
+            self.finish(run, "cancelled")
+            self.release(run)
+            return
+        run.status = "running"
+        run.started = time.time() - run.ago
+        run.publish("run.started", {})
+        threading.Thread(target=work, args=(run,), daemon=True).start()
+
+    def release(self, run):
+        if run.id in self.slot_holders:
+            self.slot_holders.discard(run.id)
+            while self.slot_waiters and len(self.slot_holders) < self.person_runs:
+                self.grant(self.runs[self.slot_waiters.popleft()])
+        elif run.id in self.slot_waiters:
+            self.slot_waiters.remove(run.id)
+        waiters = self.chat_waiters[run.session_id]
+        if self.chat_holder.get(run.session_id) == run.id:
+            self.chat_holder[run.session_id] = None
+            if waiters:
+                following = self.runs[waiters.popleft()]
+                self.chat_holder[run.session_id] = following.id
+                self.want_slot(following)
+        elif run.id in waiters:
+            waiters.remove(run.id)
+
+    def finish(self, run, status):
+        if run.done:
+            return
+        if run.started:
+            output = run.text_so_far()
+            run.usage = {"input_tokens": 1800 + 3 * len(run.text), "output_tokens": max(1, len(output) // 3),
+                         "duration_ms": int((time.time() - run.started) * 1000)}
+        if run.parts or status != "cancelled":
+            data = {"parts": run.parts, "files": [], "model": LEVELS.get(self.level), "status": status, "usage": run.usage}
+            self.add_message(run.message_id, run.session_id, "assistant", data, run_id=run.id)
+            self.touch(run.session_id)
+            session = self.sessions[run.session_id]
+            session["level"] = self.level
+            if not session.get("title"):
+                first = next((row["data"].get("text") for row in self.messages[run.session_id] if row["role"] == "user"), "") or ""
+                session["title"] = short(first, 48) or None
+        run.status = status
+        run.finished = time.time()
+        run.publish(f"run.{status}", {"message_id": run.message_id, "files": [], "output": run.text_so_far(), "usage": run.usage, "error": None})
+
+    def stop(self, run):
+        run.cancelled = True
+        for prompt in run.prompts.values():
+            if not prompt.done:
+                prompt.done, prompt.value = True, None
+        if run.status == "queued":
+            self.release(run)
+            self.finish(run, "cancelled")
+        COND.notify_all()
+
+    def answer(self, run, prompt_id, value):
+        prompt = run.prompts.get(prompt_id)
+        if not prompt or prompt.done:
+            return False
+        prompt.done, prompt.value = True, value
+        COND.notify_all()
+        return True
+
+    def abandon(self):
+        for run in self.runs.values():
+            run.abandoned = True
+            for prompt in run.prompts.values():
+                prompt.done = True
+        COND.notify_all()
+
+    def summary(self):
+        runs = []
+        for run in sorted(self.runs.values(), key=lambda item: item.created):
+            runs.append({
+                "run_id": run.id,
+                "session_id": run.session_id,
+                "status": STATUS.get(run.status, run.status),
+                "behaviour": run.behaviour,
+                "text": run.text,
+                "steps": run.steps,
+                "events": len(run.events),
+                "released": run.released,
+                "pending": [dict(prompt.payload, kind="approval" if prompt.kind == "approval" else "clarify")
+                            for prompt in run.prompts.values() if not prompt.done],
+                "output": run.text_so_far() if run.done else None,
+                "created": run.created,
+            })
+        return {
+            "scenario": self.scenario,
+            "person_runs": self.person_runs,
+            "user_run_ids": self.user_run_ids,
+            "running": sum(1 for run in self.runs.values() if run.status in ("running", "waiting")),
+            "sessions": [dict(self.session_json(row), message_ids=[item["id"] for item in self.messages[row["id"]]]) for row in self.sessions_sorted()],
+            "runs": runs,
+        }
+
+
+def history_prompts(data):
+    found, text = [], ""
+    for part in data.get("parts") or []:
+        kind = part.get("type")
+        if kind == "text":
+            text += part.get("text") or ""
+            continue
+        anchor = len(text)
+        if kind == "approval":
+            answered = part.get("answered", True)
+            found.append({"prompt_id": part.get("id"), "kind": "approval", "description": part.get("description") or part.get("tool") or "",
+                          "choices": part.get("choices") or ["once", "deny"], "multi_select": False,
+                          "answer": part.get("choice") if answered else None, "state": "answered" if answered else "expired", "anchor": anchor})
+        elif kind == "question":
+            for item in part.get("items") or []:
+                found.append({"prompt_id": item.get("id"), "kind": "clarify", "question": item.get("question") or "", "header": item.get("header") or "",
+                              "choices": item.get("choices") or [], "multi_select": bool(item.get("multi_select")), "answer": item.get("answer"),
+                              "state": "expired" if item.get("answer") is None else "answered", "anchor": anchor})
+    return found
+
+
+def work(run):
+    try:
+        PLAYS[run.behaviour](Script(run))
+        with COND:
+            if not run.abandoned:
+                run.state.finish(run, "cancelled" if run.cancelled else "completed")
+    except Cancelled:
+        with COND:
+            if not run.abandoned:
+                run.state.finish(run, "cancelled")
+    except Abandoned:
+        return
+    except Exception as failure:
+        sys.stderr.write(f"run {run.id} failed: {failure!r}\n")
+        with COND:
+            if not run.abandoned and not run.done:
+                run.add_text("Что-то сломалось на сервере. Повторите, пожалуйста, сообщение.")
+                run.state.finish(run, "failed")
+    finally:
+        with COND:
+            if not run.abandoned:
+                run.state.release(run)
+            COND.notify_all()
+
+
+def seed_turn(state, session_id, at, question, answer, tools=(), reasoning=None):
+    run_id = new_id("run")
+    state.add_message(new_id("msg"), session_id, "user", {"text": question, "attachments": []}, run_id=run_id, created=at)
+    parts = []
+    if reasoning:
+        parts.append({"type": "reasoning", "text": reasoning})
+    for name, preview in tools:
+        parts.append({"type": "tool", "id": "toolu_" + uuid.uuid4().hex[:24], "name": name, "input": {}, "status": "completed",
+                      "label": LABELS["ru"].get(name, name), "preview": preview})
+    parts.append({"type": "text", "text": answer})
+    state.add_message(new_id("msg"), session_id, "assistant", {"parts": parts, "files": [], "model": "Opus", "status": "completed",
+                                                                "usage": None}, run_id=run_id, created=at + 25)
+
+
+def seed_chat(state, session_id, title, minutes_ago, turns):
+    now = time.time()
+    created = now - minutes_ago * 60 - 600
+    row = state.add_session(session_id, title, created)
+    row["level"] = "opus"
+    at = created + 60
+    for turn in turns:
+        seed_turn(state, session_id, at, *turn)
+        at += 120
+    row["updated"] = now - minutes_ago * 60
+    return row
+
+
+def scenario_probe(state):
+    seed_chat(state, "ses_one", "Разбор логов сервера", 10, [
+        ("Почему ночью растёт время ответа API?",
+         "Скорее всего, мешает ночной бэкап базы: он блокирует таблицы с 03:00. Пришлите логи — проверю.",
+         [("Grep", "slow query за ночь")]),
+    ])
+    seed_chat(state, "ses_two", "Планы на выходные", 60, [
+        ("Куда сходить в субботу, если весь день дождь?",
+         "Подойдут музеи и крытые рынки: художественный музей, планетарий и фудкорт у вокзала — всё под крышей и рядом с метро."),
+    ])
+    seed_chat(state, "ses_three", "Перевод письма в банк", 26 * 60, [
+        ("Переведи на английский: «Прошу закрыть мой счёт с 1 декабря».", "Please close my account as of December 1."),
+    ])
+
+
+def scenario_shots(state):
+    seed_chat(state, "ses_work", "Отчёт по продажам за ноябрь", 30, [
+        ("Какие метрики включить в ежемесячный отчёт по продажам для руководства?",
+         "Для руководства хватит шести метрик, остальное лучше вынести в приложение.\n\n"
+         "1. **Выручка** и её динамика к прошлому месяцу.\n"
+         "2. **Средний чек** и число чеков.\n"
+         "3. **Топ-5 товаров** по выручке.\n"
+         "4. **Доля возвратов.**\n"
+         "5. **Выполнение плана** по регионам.\n"
+         "6. **Прогноз** на следующий месяц.\n\n"
+         "Пришлите выгрузку из CRM — соберу отчёт по этой структуре.",
+         (), "Руководству важны итоги и динамика, детали — в приложение."),
+    ])
+    seed_chat(state, "ses_ask", "Поздравление команды с Новым годом", 3, [])
+    seed_chat(state, "ses_trip", "Маршрут по Португалии на 10 дней", 50, [
+        ("Хотим в Португалию на 10 дней в мае, вдвоём. С чего начать?",
+         "Май — отличное время: уже тепло, но ещё без летних толп.\n\n"
+         "Предлагаю связку **Лиссабон → Порту → Алгарве**:\n"
+         "- 4 дня в Лиссабоне с поездкой в Синтру;\n"
+         "- 3 дня в Порту и долине Дору;\n"
+         "- 3 дня на побережье Алгарве.\n\n"
+         "Могу собрать подробный маршрут с бюджетом и бронями.",
+         [("WebSearch", "погода в Португалии в мае")]),
+    ])
+    seed_chat(state, "ses_contract", "Проверка договора аренды офиса", 3 * 60, [
+        ("Проверь пункт 7.2 договора аренды: арендодатель может поднимать ставку на 15 % раз в полгода. Это нормально?",
+         "Нет, это заметно выше рынка. Обычно ставку индексируют раз в год и в пределах инфляции или 5–7 %.\n\n"
+         "**Что предложить арендодателю:**\n"
+         "- индексацию не чаще раза в год;\n"
+         "- потолок — индекс потребительских цен плюс 2 %;\n"
+         "- уведомление за 60 дней.\n\n"
+         "Если хотите, подготовлю протокол разногласий с этими правками.",
+         [("Read", "договор_аренды_офиса.pdf")]),
+    ])
+    seed_chat(state, "ses_python", "Скрипт для сверки платежей", 26 * 60, [
+        ("Нужен скрипт на Python: сверить выписку банка в CSV с платежами из 1С и показать расхождения.",
+         "Вот рабочий вариант — сравнивает по номеру платёжки и сумме:\n\n"
+         "```python\n"
+         "import pandas as pd\n\n"
+         "bank = pd.read_csv(\"bank.csv\", parse_dates=[\"date\"])\n"
+         "erp = pd.read_csv(\"erp.csv\", parse_dates=[\"date\"])\n\n"
+         "merged = bank.merge(erp, on=[\"number\", \"amount\"], how=\"outer\", indicator=True)\n"
+         "print(merged[merged[\"_merge\"] != \"both\"])\n"
+         "```\n\n"
+         "Строки `left_only` есть только в банке, `right_only` — только в 1С.",
+         [("Write", "reconcile.py"), ("Bash", "Проверяю скрипт на тестовых данных")]),
+    ])
+    seed_chat(state, "ses_english", "Письмо партнёру на английском", 2 * 24 * 60, [
+        ("Переведи на английский, деловой стиль: «Спасибо за встречу. Пришлём коммерческое предложение до пятницы».",
+         "Thank you for the meeting today. We will send you our commercial proposal by Friday.\n\n"
+         "Если нужно мягче: *We appreciated the conversation and will follow up with a proposal by the end of the week.*"),
+    ])
+    seed_chat(state, "ses_okr", "OKR отдела продаж на первый квартал", 5 * 24 * 60, [
+        ("Помоги сформулировать OKR для отдела продаж на первый квартал.",
+         "**Цель:** выйти на устойчивый рост в B2B.\n\n"
+         "- **KR1:** выручка B2B плюс 20 % к IV кварталу.\n"
+         "- **KR2:** 15 новых корпоративных клиентов.\n"
+         "- **KR3:** цикл сделки — с 45 до 30 дней.\n\n"
+         "Каждый KR измерим и проверяется в CRM без ручных подсчётов."),
+    ])
+    sessions = state.sessions
+    state.start(sessions["ses_work"], "Выгрузки из CRM за октябрь и ноябрь положил в папку reports. Собери отчёт по этой структуре и сравни месяцы.",
+                behaviour="hold", topic="sales", ago=16)
+    state.start(sessions["ses_work"], "алё, ты тут?", behaviour="short", topic="generic", ago=5)
+    state.start(sessions["ses_ask"], "Напиши поздравление команде с Новым годом для общего чата, нас человек сорок.",
+                behaviour="question", topic="greeting", ago=40)
+    state.start(sessions["ses_trip"], "Да, собери подробный маршрут: поезда, отели до 120 € за ночь и общий бюджет.",
+                behaviour="hold", topic="trip", ago=90)
+
+
+SCENARIOS = {"probe": scenario_probe, "shots": scenario_shots}
+
+
+class Hub:
+    def __init__(self, scenario, user_run_ids, person_runs):
+        self.user_run_ids = user_run_ids
+        self.person_runs = person_runs
+        self.state = None
+        self.reset(scenario)
+
+    def reset(self, scenario):
+        with COND:
+            if self.state:
+                self.state.abandon()
+            self.state = State(scenario, self.user_run_ids, self.person_runs)
+            SCENARIOS[scenario](self.state)
+            COND.notify_all()
+            return self.state
+
+
+HUB = None
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "fake-hub/1"
+
+    def log_message(self, format, *args):
+        sys.stderr.write("%s %s\n" % (time.strftime("%H:%M:%S"), format % args))
+        sys.stderr.flush()
+
+    def do_GET(self):
+        self.dispatch("GET")
+
+    def do_POST(self):
+        self.dispatch("POST")
+
+    def do_PUT(self):
+        self.dispatch("PUT")
+
+    def do_PATCH(self):
+        self.dispatch("PATCH")
+
+    def do_DELETE(self):
+        self.dispatch("DELETE")
+
+    def send_json(self, status, payload, headers=None):
+        data = json.dumps(payload, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def error(self, status, code, message):
+        self.send_json(status, {"error": {"code": code, "message": message, "type": code}})
+
+    def read_body(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length > 0 else b""
+        self.raw = raw
+        kind = (self.headers.get("Content-Type") or "").lower()
+        if not raw or kind.startswith(("multipart/", "audio/", "video/", "application/octet-stream")):
+            return {}
+        data = json.loads(raw.decode("utf-8"))
+        return data if isinstance(data, dict) else {}
+
+    def dispatch(self, method):
+        parts = urlsplit(self.path)
+        path = parts.path
+        self.query = {key: values[-1] for key, values in parse_qs(parts.query).items()}
+        self.language = language_of(self.headers.get("Accept-Language"))
+        try:
+            self.data = self.read_body()
+        except (ValueError, UnicodeDecodeError):
+            return self.error(400, "bad_request", "Invalid JSON")
+        if not path.startswith(PUBLIC):
+            header = self.headers.get("Authorization", "")
+            key = header[7:].strip() if header.lower().startswith("bearer ") else ""
+            if not key:
+                return self.error(401, "unauthorized", "Invalid or missing API key")
+        for route_method, pattern, handler in ROUTES:
+            if route_method != method:
+                continue
+            found = pattern.fullmatch(path)
+            if found:
+                try:
+                    return handler(self, *found.groups())
+                except (BrokenPipeError, ConnectionResetError):
+                    self.close_connection = True
+                    return None
+                except Exception:
+                    traceback.print_exc()
+                    self.close_connection = True
+                    try:
+                        return self.error(500, "internal_error", "Internal error")
+                    except OSError:
+                        return None
+        return self.error(404, "not_found", "Not Found")
+
+    def health(self):
+        self.send_json(200, {"status": "ok", "platform": "claude-hub"})
+
+    def capabilities(self):
+        self.send_json(200, {
+            "object": "hermes.api_server.capabilities",
+            "platform": "claude-hub",
+            "features": {
+                "responses_api": False,
+                "responses_streaming": True,
+                "run_approval_response": True,
+                "approval_events": True,
+                "session_resources": True,
+                "skills_api": False,
+                "run_unknown_resolution": False,
+                "jobs": False,
+                "toolsets": False,
+                "hub_files": True,
+                "hub_transcribe": False,
+                "hub_transcribe_stream": False,
+                "hub_connections": True,
+                "hub_mac": True,
+                "hub_join": False,
+                "hub_speech": False,
+                "hub_voice_runs": False,
+                "hub_login": True,
+                "hub_devices": True,
+                "hub_google_signin": False,
+                "hub_claude_status": True,
+                "hub_login_proxy": False,
+                "hub_fork_turns": True,
+                "hub_levels": list(LEVELS),
+            },
+            "endpoints": {"responses": {"method": "POST", "path": "/v1/responses"}},
+        })
+
+    def empty_list(self):
+        self.send_json(200, {"object": "list", "data": []})
+
+    def models(self):
+        self.send_json(200, {"object": "list", "data": [{"id": "claude", "object": "model"}]})
+
+    def skills(self):
+        self.send_json(200, {"object": "list", "data": [{"name": name, "description": text} for name, text in SKILLS.get(self.language, SKILLS["ru"])]})
+
+    def devices(self):
+        now = time.time()
+        self.send_json(200, {"object": "list", "data": [
+            {"id": 1, "name": "iPhone", "created_at": now - 30 * 86400, "last_seen": now, "current": True, "added_by": None, "via": "code"},
+            {"id": 2, "name": "MacBook Air", "created_at": now - 20 * 86400, "last_seen": now - 3600, "current": False, "added_by": 1, "via": "device"},
+        ]})
+
+    def add_device(self):
+        self.send_json(201, {"api_key": "fake-" + uuid.uuid4().hex, "name": str(self.data.get("name") or "device")[:80]})
+
+    def pair_code(self):
+        self.send_json(201, {"code": "ABCD-EFGH", "url": "https://hub.example.org/i/fake", "token": "fake", "qr": "https://hub.example.org/i/fake",
+                             "base_url": "https://hub.example.org/v1", "expires_at": time.time() + 900})
+
+    def revoke_device(self, device_id):
+        self.send_json(200, {"id": int(device_id) if device_id.isdigit() else device_id, "revoked": True})
+
+    def pair(self):
+        self.send_json(200, {"api_key": "fake-" + uuid.uuid4().hex, "base_url": f"http://{self.headers.get('Host')}/v1", "name": "andrei",
+                             "display": "Андрей", "email": "andrei@example.org"})
+
+    def claude_record(self):
+        return {"state": "ok", "connected": True, "email": "andrei@example.org", "plan": "max", "expires_at": time.time() + 30 * 86400,
+                "checked_at": time.time() - 600, "login_pending": False, "banner": None}
+
+    def me(self):
+        with COND:
+            level = HUB.state.level
+        self.send_json(200, {
+            "name": "andrei",
+            "display": "Андрей",
+            "email": "andrei@example.org",
+            "level": level,
+            "levels": [{"id": key, "title": title} for key, title in LEVELS.items()],
+            "login": {"logged_in": True, "email": "andrei@example.org"},
+            "claude": self.claude_record(),
+            "storage": {"used": 1288490188, "total": 10737418240, "free": 9448928052},
+            "limits": {},
+            "fable_blocked_until": None,
+        })
+
+    def set_level(self):
+        if self.data.get("level") not in LEVELS:
+            return self.error(400, "invalid_params", "Unknown level")
+        with COND:
+            HUB.state.level = self.data["level"]
+        self.send_json(200, {"level": self.data["level"]})
+
+    def claude(self):
+        self.send_json(200, self.claude_record())
+
+    def reconnect(self):
+        self.error(503, "login_unavailable", "Could not start the Claude sign-in; try again later")
+
+    def claude_code(self):
+        self.send_json(400, {"ok": False, "reason": "no_login", "claude": self.claude_record()})
+
+    def ok(self, *args):
+        self.send_json(200, {"ok": True})
+
+    def files(self):
+        self.send_json(200, {"items": []})
+
+    def upload(self):
+        name = "file"
+        found = re.search(rb'filename="([^"]*)"', getattr(self, "raw", b"") or b"")
+        if found:
+            name = found.group(1).decode("utf-8", "replace") or "file"
+        item = {"name": name, "path": f"inbox/{name}", "dir": False, "size": len(self.raw or b""), "mime": "application/octet-stream",
+                "modified": time.time(), "etag": uuid.uuid4().hex[:16], "url": None}
+        self.send_json(200, dict(item, files=[item]))
+
+    def connections(self):
+        self.send_json(200, {"connections": [], "checked_at": int(time.time()), "claude": {"connected": True, "email": "andrei@example.org", "plan": "max"}})
+
+    def connection_missing(self, name, *args):
+        self.error(404, "not_found", "No such connection")
+
+    def macs(self):
+        self.send_json(200, {"macs": []})
+
+    def speech(self):
+        self.send_json(200, {"available": False, "formats": [], "voice": None, "voices": []})
+
+    def speech_off(self, *args):
+        self.error(503, "speech_unavailable", "Speech is unavailable")
+
+    def transcribe(self):
+        self.error(503, "voice_unavailable", "Speech recognition is unavailable")
+
+    def list_sessions(self):
+        try:
+            limit = max(1, min(500, int(self.query.get("limit", "200"))))
+            offset = max(0, int(self.query.get("offset", "0")))
+        except ValueError:
+            limit, offset = 200, 0
+        with COND:
+            state = HUB.state
+            rows = state.sessions_sorted()[offset:offset + limit + 1]
+            data = [state.session_json(row) for row in rows[:limit]]
+        self.send_json(200, {"object": "list", "data": data, "limit": limit, "offset": offset, "has_more": len(rows) > limit})
+
+    def create_session(self):
+        title = self.data.get("title") if isinstance(self.data.get("title"), str) else None
+        with COND:
+            state = HUB.state
+            row = state.add_session(title=(title or "").strip()[:128] or None)
+            payload = state.session_json(row, runs=False)
+        self.send_json(201, {"object": "hermes.session", "id": row["id"], "session": payload})
+
+    def get_session(self, session_id):
+        with COND:
+            state = HUB.state
+            row = state.session(session_id)
+            payload = state.session_json(row) if row else None
+        if not payload:
+            return self.error(404, "not_found", "Not Found")
+        self.send_json(200, {"object": "hermes.session", "session": payload})
+
+    def patch_session(self, session_id):
+        with COND:
+            state = HUB.state
+            row = state.session(session_id)
+            if row:
+                if isinstance(self.data.get("title"), str):
+                    row["title"] = self.data["title"].strip()[:128] or None
+                    row["title_by_user"] = True
+                for flag in ("pinned", "archived", "hidden", "unread"):
+                    if flag in self.data:
+                        row[flag] = self.data[flag] in (True, 1, "1", "true")
+                payload = state.session_json(row, runs=False)
+        if not row:
+            return self.error(404, "not_found", "Not Found")
+        self.send_json(200, {"object": "hermes.session", "session": payload})
+
+    def delete_session(self, session_id):
+        with COND:
+            state = HUB.state
+            row = state.session(session_id)
+            if row:
+                for run in list(state.runs.values()):
+                    if run.session_id == session_id and not run.done:
+                        state.stop(run)
+                row["deleted"] = True
+        if not row:
+            return self.error(404, "not_found", "Not Found")
+        self.send_json(200, {"object": "hermes.session.deleted", "id": session_id, "deleted": True})
+
+    def fork_session(self, session_id):
+        with COND:
+            state = HUB.state
+            row = state.session(session_id)
+            if not row:
+                return self.error(404, "not_found", "Not Found")
+            rows = state.messages[session_id]
+            upto = None
+            turns = self.data.get("turns")
+            if turns is not None:
+                if isinstance(turns, bool) or not isinstance(turns, int) or turns < 0:
+                    return self.error(400, "invalid_params", "turns must be a whole number, 0 or more")
+                questions = [index for index, item in enumerate(rows) if item["role"] == "user"]
+                upto = questions[turns] if turns < len(questions) else len(rows)
+            for key, offset in (("before_message_id", 0), ("through_message_id", 1)):
+                if upto is not None:
+                    break
+                if self.data.get(key):
+                    index = next((index for index, item in enumerate(rows) if item["id"] == self.data[key]), None)
+                    if index is None:
+                        return self.error(404, "not_found", "Message not found in this chat")
+                    upto = index + offset
+            if upto is None:
+                title = COPY[self.language].format(title=row.get("title") or UNTITLED[self.language])
+                kept = rows
+            else:
+                title = row.get("title")
+                kept = rows[:upto]
+            child = state.add_session(title=(title or "")[:128] or None)
+            child["title_by_user"] = True
+            child["level"] = row.get("level")
+            for item in kept:
+                state.add_message(new_id("msg"), child["id"], item["role"], json.loads(json.dumps(item["data"])), run_id=item["run_id"], created=item["created"])
+            payload = state.session_json(child, runs=False)
+        self.send_json(201, {"object": "hermes.session", "id": child["id"], "session": payload})
+
+    def messages(self, session_id):
+        with COND:
+            state = HUB.state
+            row = state.session(session_id)
+            if row:
+                row["unread"] = False
+                rows = state.history(session_id, self.language)
+        if not row:
+            return self.error(404, "not_found", "Not Found")
+        self.send_json(200, {"object": "list", "session_id": session_id, "data": rows})
+
+    def create_run(self):
+        text = self.data.get("input")
+        if isinstance(text, list):
+            text = " ".join(part.get("text", "") for part in text if isinstance(part, dict))
+        if not isinstance(text, str):
+            return self.error(400, "invalid_params", "input must be a string")
+        session_id = self.data.get("session_id") or self.headers.get("X-Hermes-Session-Id")
+        attachments = [item for item in self.data.get("attachments") or [] if isinstance(item, dict) and item.get("path")]
+        files = [{"path": item["path"], "name": str(item["path"]).rsplit("/", 1)[-1], "mime": "application/octet-stream", "size": 0} for item in attachments]
+        with COND:
+            state = HUB.state
+            if session_id:
+                session = state.session(session_id)
+                if not session:
+                    return self.error(404, "not_found", "Session not found")
+            else:
+                session = None
+            if not text.strip() and not files:
+                return self.error(400, "bad_request", "Empty input")
+            if self.data.get("model") in LEVELS:
+                state.level = self.data["model"]
+            if session is None:
+                session = state.add_session()
+            run = state.start(session, text, files, language=self.language)
+        self.log_message("run %s session=%s behaviour=%s", run.id, session["id"], run.behaviour)
+        self.send_json(202, {"run_id": run.id, "id": run.id, "session_id": session["id"], "status": "started", "replayed": False})
+
+    def own_run(self, run_id):
+        with COND:
+            return HUB.state.runs.get(run_id)
+
+    def get_run(self, run_id):
+        run = self.own_run(run_id)
+        if not run:
+            return self.error(404, "run_not_found", "Run not found")
+        try:
+            wait = min(60.0, max(0.0, float(self.query.get("wait", "0"))))
+        except ValueError:
+            wait = 0.0
+        with COND:
+            deadline = time.monotonic() + wait
+            while wait and not run.done and not run.abandoned and not any(not prompt.done for prompt in run.prompts.values()):
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    break
+                COND.wait(left)
+            payload = run.as_json()
+        self.send_json(200, payload)
+
+    def run_events(self, run_id):
+        run = self.own_run(run_id)
+        if not run:
+            return self.error(404, "run_not_found", "Run not found")
+        after = self.headers.get("Last-Event-ID") or self.query.get("last_seq") or "0"
+        try:
+            after = max(0, int(after))
+        except ValueError:
+            after = 0
+        self.close_connection = True
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache, no-transform")
+        self.send_header("X-Accel-Buffering", "no")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(b": open\n\n")
+        started = time.monotonic()
+        last_typed = time.monotonic()
+        last_seq = after
+        index = after
+        while True:
+            with COND:
+                deadline = time.monotonic() + HEARTBEAT
+                while index >= len(run.events) and not run.done and not run.abandoned:
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        break
+                    COND.wait(left)
+                fresh = run.events[index:]
+                finished = run.done or run.abandoned
+                status = run.status
+                frames = [(event["seq"], run.frame(event)) for event in fresh]
+            if not fresh and not finished:
+                if time.monotonic() - last_typed > TYPED_AFTER:
+                    self.write_frame({"event": "run.queued" if status == "queued" else "run.running", "run_id": run.id, "seq": last_seq}, last_seq)
+                    last_typed = time.monotonic()
+                else:
+                    self.wfile.write(b": keepalive\n\n")
+            for seq, frame in frames:
+                last_seq = seq
+                if frame is not None:
+                    self.write_frame(frame, seq)
+                    last_typed = time.monotonic()
+            index += len(fresh)
+            if finished and index >= len(run.events):
+                break
+            if time.monotonic() - started > STREAM_LIMIT:
+                break
+        self.wfile.write(b": stream closed\n\n")
+        self.wfile.flush()
+
+    def write_frame(self, frame, seq):
+        self.wfile.write(f"id: {seq}\ndata: {json.dumps(frame, ensure_ascii=False)}\n\n".encode())
+        self.wfile.flush()
+
+    def stop_run(self, run_id):
+        run = self.own_run(run_id)
+        if not run:
+            return self.error(404, "run_not_found", "Run not found")
+        with COND:
+            if not run.done:
+                run.state.stop(run)
+        self.send_json(200, {"run_id": run.id, "status": "stopping"})
+
+    def approval(self, run_id):
+        run = self.own_run(run_id)
+        if not run:
+            return self.error(404, "run_not_found", "Run not found")
+        prompt_id = self.data.get("request_id") or self.data.get("approval_id")
+        choice = self.data.get("choice")
+        if choice not in ("once", "session", "always", "deny"):
+            choice = "once" if self.data.get("approved") is True else "deny"
+        with COND:
+            prompt = run.prompts.get(prompt_id)
+            ok = bool(prompt) and prompt.kind == "approval" and run.state.answer(run, prompt_id, choice)
+        if not ok:
+            return self.error(409, "approval_not_pending", "Nothing to approve")
+        self.send_json(200, {"status": "resolved", "prompt_id": prompt_id})
+
+    def clarify(self, run_id):
+        run = self.own_run(run_id)
+        if not run:
+            return self.error(404, "run_not_found", "Run not found")
+        prompt_id = self.data.get("request_id") or self.data.get("prompt_id")
+        answer = self.data.get("answer")
+        with COND:
+            prompt = run.prompts.get(prompt_id)
+            ok = bool(prompt) and prompt.kind == "question" and run.state.answer(run, prompt_id, "" if answer is None else answer)
+        if not ok:
+            return self.error(409, "approval_not_pending", "Nothing to answer")
+        self.send_json(200, {"status": "resolved", "prompt_id": prompt_id})
+
+    def resolve_unknown(self, run_id):
+        self.send_json(200, {"status": "resolved"})
+
+    def fake_reset(self):
+        scenario = self.data.get("scenario") or "probe"
+        if scenario not in SCENARIOS:
+            return self.error(400, "invalid_params", f"Unknown scenario {scenario}")
+        HUB.reset(scenario)
+        self.fake_state()
+
+    def fake_send(self):
+        text = self.data.get("text")
+        if not isinstance(text, str) or not text.strip():
+            return self.error(400, "invalid_params", "text is required")
+        with COND:
+            state = HUB.state
+            session_id = self.data.get("session_id")
+            if session_id:
+                session = state.session(session_id)
+                if not session:
+                    return self.error(404, "not_found", "Session not found")
+            else:
+                session = state.add_session()
+            run = state.start(session, text, language=self.data.get("language") or "ru")
+            payload = {"run_id": run.id, "session_id": session["id"], "status": STATUS.get(run.status, run.status), "behaviour": run.behaviour}
+        self.send_json(200, payload)
+
+    def fake_release(self):
+        run_id, session_id = self.data.get("run_id"), self.data.get("session_id")
+        with COND:
+            state = HUB.state
+            if run_id:
+                if run_id not in state.runs:
+                    return self.error(404, "run_not_found", "Run not found")
+                targets = [state.runs[run_id]]
+            elif session_id:
+                targets = [run for run in state.runs.values() if run.session_id == session_id]
+            else:
+                return self.error(400, "invalid_params", "run_id or session_id is required")
+            released = []
+            for run in targets:
+                if run.behaviour == "hold" and not run.done and not run.released:
+                    run.released = True
+                    released.append(run.id)
+            COND.notify_all()
+        self.send_json(200, {"released": released})
+
+    def fake_state(self):
+        with COND:
+            payload = HUB.state.summary()
+        self.send_json(200, payload)
+
+
+def route(method, pattern, handler):
+    return method, re.compile(pattern), handler
+
+
+SEGMENT = r"([^/]+)"
+ROUTES = [
+    route("GET", r"/health", Handler.health),
+    route("GET", r"/v1/capabilities", Handler.capabilities),
+    route("GET", r"/v1/toolsets", Handler.empty_list),
+    route("GET", r"/api/jobs", Handler.empty_list),
+    route("GET", r"/v1/models", Handler.models),
+    route("GET", r"/v1/skills", Handler.skills),
+    route("GET", r"/api/devices", Handler.devices),
+    route("POST", r"/api/devices", Handler.add_device),
+    route("POST", r"/api/devices/pair", Handler.pair_code),
+    route("DELETE", rf"/api/devices/{SEGMENT}", Handler.revoke_device),
+    route("GET", r"/api/sessions", Handler.list_sessions),
+    route("POST", r"/api/sessions", Handler.create_session),
+    route("GET", rf"/api/sessions/{SEGMENT}", Handler.get_session),
+    route("PATCH", rf"/api/sessions/{SEGMENT}", Handler.patch_session),
+    route("DELETE", rf"/api/sessions/{SEGMENT}", Handler.delete_session),
+    route("POST", rf"/api/sessions/{SEGMENT}/fork", Handler.fork_session),
+    route("GET", rf"/api/sessions/{SEGMENT}/messages", Handler.messages),
+    route("POST", r"/v1/runs", Handler.create_run),
+    route("GET", rf"/v1/runs/{SEGMENT}", Handler.get_run),
+    route("GET", rf"/v1/runs/{SEGMENT}/events", Handler.run_events),
+    route("POST", rf"/v1/runs/{SEGMENT}/stop", Handler.stop_run),
+    route("POST", rf"/v1/runs/{SEGMENT}/approval", Handler.approval),
+    route("POST", rf"/v1/runs/{SEGMENT}/clarify", Handler.clarify),
+    route("POST", rf"/v1/runs/{SEGMENT}/resolve-unknown", Handler.resolve_unknown),
+    route("GET", r"/x/me", Handler.me),
+    route("PUT", r"/x/level", Handler.set_level),
+    route("GET", r"/x/claude", Handler.claude),
+    route("GET", r"/x/login", Handler.claude),
+    route("POST", r"/x/claude/reconnect", Handler.reconnect),
+    route("POST", r"/x/login", Handler.reconnect),
+    route("POST", r"/x/claude/code", Handler.claude_code),
+    route("POST", r"/x/login/code", Handler.claude_code),
+    route("POST", r"/x/logout", Handler.ok),
+    route("GET", r"/x/files", Handler.files),
+    route("POST", r"/x/files", Handler.upload),
+    route("DELETE", r"/x/files", Handler.ok),
+    route("GET", r"/x/connections", Handler.connections),
+    route("PUT", rf"/x/connections/{SEGMENT}/confirm", Handler.connection_missing),
+    route("DELETE", rf"/x/connections/{SEGMENT}", Handler.connection_missing),
+    route("POST", rf"/x/connections/{SEGMENT}/{SEGMENT}", Handler.connection_missing),
+    route("GET", r"/x/macs", Handler.macs),
+    route("DELETE", rf"/x/macs/{SEGMENT}", Handler.connection_missing),
+    route("GET", r"/x/speech", Handler.speech),
+    route("PUT", r"/x/speech", Handler.speech),
+    route("POST", r"/x/speech/say", Handler.speech_off),
+    route("GET", rf"/x/speech/runs/{SEGMENT}", Handler.speech_off),
+    route("GET", rf"/x/speech/runs/{SEGMENT}/events", Handler.speech_off),
+    route("POST", r"/x/transcribe", Handler.transcribe),
+    route("POST", r"/x/pair", Handler.pair),
+    route("POST", r"/x/auth/google", Handler.pair),
+    route("POST", r"/fake/reset", Handler.fake_reset),
+    route("POST", r"/fake/send", Handler.fake_send),
+    route("POST", r"/fake/release", Handler.fake_release),
+    route("GET", r"/fake/state", Handler.fake_state),
+]
+
+
+def main():
+    global HUB
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--scenario", default="probe", choices=sorted(SCENARIOS))
+    parser.add_argument("--user-run-ids", action="store_true")
+    parser.add_argument("--person-runs", type=int, default=2)
+    options = parser.parse_args()
+    HUB = Hub(options.scenario, options.user_run_ids, max(1, options.person_runs))
+    server = ThreadingHTTPServer((options.host, options.port), Handler)
+    server.daemon_threads = True
+    sys.stderr.write(f"fake hub on http://{options.host}:{options.port} scenario={options.scenario} user_run_ids={options.user_run_ids}\n")
+    sys.stderr.flush()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
