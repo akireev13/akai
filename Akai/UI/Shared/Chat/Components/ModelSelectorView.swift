@@ -8,6 +8,49 @@
 
 import SwiftUI
 
+enum Effort {
+    static func title(_ id: String) -> String {
+        switch id {
+        case "low": return String(localized: "Low")
+        case "medium": return String(localized: "Medium")
+        case "high": return String(localized: "High")
+        case "xhigh": return String(localized: "Extra high")
+        case "max": return String(localized: "Max")
+        default: return id.capitalized
+        }
+    }
+}
+
+struct EffortMenuContent: View {
+    var accountStore: AccountStore
+
+    var body: some View {
+        ForEach(accountStore.effortOptions, id: \.self) { effort in
+            Button(action: {
+                withAnimation(.easeOut) {
+                    accountStore.selectEffort(effort)
+                }
+                Haptics.shared.mediumTap()
+            }) {
+                if effort == accountStore.defaultEffort {
+                    Label {
+                        Text(Effort.title(effort))
+                        Text("Default effort")
+                    } icon: {
+                        if accountStore.effort == effort {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                } else if accountStore.effort == effort {
+                    Label(Effort.title(effort), systemImage: "checkmark")
+                } else {
+                    Text(Effort.title(effort))
+                }
+            }
+        }
+    }
+}
+
 struct ModelMenuContent: View {
     var accountStore: AccountStore
 
@@ -38,6 +81,15 @@ struct ModelMenuContent: View {
                 }
             }
         }
+        if let effort = accountStore.effort {
+            Divider()
+            Menu {
+                EffortMenuContent(accountStore: accountStore)
+            } label: {
+                Text("Effort")
+                Text(Effort.title(effort))
+            }
+        }
     }
 }
 
@@ -50,7 +102,7 @@ struct ModelMenu: View {
             ModelMenuContent(accountStore: accountStore)
         } label: {
             HStack(spacing: 4) {
-                Text(accountStore.levelTitle)
+                Text(accountStore.menuTitle)
                     .appFont(size: Metrics.type(15))
                     .lineLimit(1)
                 Image(systemName: "chevron.down")
@@ -74,5 +126,6 @@ struct ModelMenu: View {
 #endif
         .help(Text("Model"))
         .accessibilityLabel(Text("Model"))
+        .accessibilityValue(Text(accountStore.menuTitle))
     }
 }

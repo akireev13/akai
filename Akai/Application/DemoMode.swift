@@ -27,6 +27,7 @@ enum DemoMode {
         let account = AccountStore.shared
         account.credentials = HubCredentials(baseURL: URL(string: "https://ai.example.org")!, apiKey: "demo", name: "andrei", display: "Андрей", email: nil)
         account.level = UserDefaults.standard.string(forKey: "AkaiLevel") ?? "opus"
+        account.efforts = UserDefaults.standard.string(forKey: "AkaiEffort").map { [account.level: $0] } ?? [:]
         if UserDefaults.standard.string(forKey: "AkaiClaude") == "off" {
             let json = #"{"state":"not_connected","connected":false,"banner":{"state":"not_connected","title":"","text":"","action":""}}"#
             account.claude = try? JSONDecoder().decode(HubClaudeStatus.self, from: Data(json.utf8))

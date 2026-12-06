@@ -509,16 +509,37 @@ struct HubRunStatus: Decodable {
 struct HubLevel: Decodable, Hashable, Identifiable {
     let id: String
     let title: String
+    let efforts: [String]
+    let defaultEffort: String?
+    let effort: String?
+
+    static let allEfforts = ["low", "medium", "high", "xhigh", "max"]
 
     static let defaults = [
-        HubLevel(id: "sonnet", title: "Sonnet"),
-        HubLevel(id: "opus", title: "Opus"),
-        HubLevel(id: "fable", title: "Fable"),
+        HubLevel(id: "sonnet", title: "Sonnet", defaultEffort: "high"),
+        HubLevel(id: "opus", title: "Opus", defaultEffort: "xhigh"),
+        HubLevel(id: "fable", title: "Fable", defaultEffort: "xhigh"),
     ]
 
-    init(id: String, title: String) {
+    init(id: String, title: String, efforts: [String] = HubLevel.allEfforts, defaultEffort: String?, effort: String? = nil) {
         self.id = id
         self.title = title
+        self.efforts = efforts
+        self.defaultEffort = defaultEffort
+        self.effort = effort
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: DynamicKey.self)
+        guard let id = c.string("id") else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "no level id"))
+        }
+        let known = HubLevel.defaults.first { $0.id == id }
+        self.id = id
+        title = c.string("title") ?? known?.title ?? id.capitalized
+        efforts = c.strings("efforts") ?? known?.efforts ?? HubLevel.allEfforts
+        defaultEffort = c.string("default_effort") ?? known?.defaultEffort
+        effort = c.string("effort")
     }
 }
 
@@ -613,6 +634,7 @@ struct HubMe: Decodable {
     let display: String?
     let email: String?
     let level: String?
+    let effort: String?
     let levels: [HubLevel]
     let fableBlockedUntil: Date?
     let claude: HubClaudeStatus?
@@ -623,6 +645,7 @@ struct HubMe: Decodable {
         display = c.string("display")
         email = c.string("email")
         level = c.string("level")
+        effort = c.string("effort")
         let levels = c.decode("levels", as: [Lenient<HubLevel>].self)?.compactMap(\.value) ?? []
         self.levels = levels.isEmpty ? HubLevel.defaults : levels
         fableBlockedUntil = hubDate(c.double("fable_blocked_until"))

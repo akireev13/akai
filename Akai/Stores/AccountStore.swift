@@ -14,6 +14,7 @@ final class AccountStore {
     var claude: HubClaudeStatus?
     var levels: [HubLevel] = HubLevel.defaults
     var level: String = UserDefaults.standard.string(forKey: "level") ?? "opus"
+    var efforts: [String: String] = UserDefaults.standard.dictionary(forKey: "efforts") as? [String: String] ?? [:]
     var fableBlockedUntil: Date?
 
     init() {
@@ -139,6 +140,9 @@ final class AccountStore {
             if let level = me.level {
                 setLocalLevel(level)
             }
+            if me.effort != nil {
+                setLocalEfforts(Dictionary(me.levels.compactMap { item in item.effort.map { (item.id, $0) } }, uniquingKeysWith: { first, _ in first }))
+            }
             fableBlockedUntil = me.fableBlockedUntil
             if let claude = me.claude {
                 self.claude = claude
@@ -186,6 +190,58 @@ final class AccountStore {
 
     var levelTitle: String {
         levels.first(where: { $0.id == level })?.title ?? level.capitalized
+    }
+
+    var currentLevel: HubLevel? {
+        levels.first { $0.id == level }
+    }
+
+    var effortOptions: [String] {
+        currentLevel?.efforts ?? []
+    }
+
+    var defaultEffort: String? {
+        currentLevel?.defaultEffort
+    }
+
+    var chosenEffort: String? {
+        guard let current = currentLevel, let chosen = efforts[current.id], current.efforts.contains(chosen), chosen != current.defaultEffort else { return nil }
+        return chosen
+    }
+
+    var effort: String? {
+        guard !effortOptions.isEmpty else { return nil }
+        return chosenEffort ?? defaultEffort
+    }
+
+    var runEffort: String? {
+        guard !effortOptions.isEmpty else { return nil }
+        return chosenEffort ?? "default"
+    }
+
+    var menuTitle: String {
+        guard let chosen = chosenEffort else { return levelTitle }
+        return "\(levelTitle) · \(Effort.title(chosen))"
+    }
+
+    private func setLocalEfforts(_ choices: [String: String]) {
+        efforts = choices
+        UserDefaults.standard.set(choices, forKey: "efforts")
+    }
+
+    func selectEffort(_ id: String) {
+        guard let current = currentLevel, current.efforts.contains(id) else { return }
+        var choices = efforts
+        choices[current.id] = id == current.defaultEffort ? nil : id
+        setLocalEfforts(choices)
+        guard let client else { return }
+        Task {
+            do {
+                try await client.setEffort(id == current.defaultEffort ? "default" : id, level: current.id)
+            } catch {
+                handle(error)
+            }
+        }
     }
 
     func isBlocked(_ level: HubLevel) -> Bool {

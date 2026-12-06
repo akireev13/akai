@@ -1363,6 +1363,22 @@
         }
       }
     },
+    "Default effort": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По умолчанию"
+          }
+        }
+      }
+    },
     "Delete": {
       "localizations": {
         "ru": {
@@ -1583,6 +1599,16 @@
         }
       }
     },
+    "Effort": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усилие"
+          }
+        }
+      }
+    },
     "Eight characters from your admin or another device": {
       "localizations": {
         "ru": {
@@ -1689,6 +1715,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Объясни простыми словами, как работает ипотека"
+          }
+        }
+      }
+    },
+    "Extra high": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очень высокое"
           }
         }
       }
@@ -2023,6 +2059,16 @@
         }
       }
     },
+    "High": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Высокое"
+          }
+        }
+      }
+    },
     "If Claude emails you a sign-in link, copy the link and press “Paste the link from the email”.": {
       "localizations": {
         "ru": {
@@ -2229,6 +2275,16 @@
         }
       }
     },
+    "Low": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Низкое"
+          }
+        }
+      }
+    },
     "Make a weekly workout plan for a beginner": {
       "localizations": {
         "ru": {
@@ -2245,6 +2301,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Мужской"
+          }
+        }
+      }
+    },
+    "Max": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Максимальное"
+          }
+        }
+      }
+    },
+    "Medium": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Среднее"
           }
         }
       }

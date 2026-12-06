@@ -694,6 +694,7 @@ final class ConversationStore {
         }
         Haptics.shared.mediumTap()
         let level = account.level
+        let effort = account.runEffort
         followers[token] = Task { @MainActor [weak self] in
             guard let self else { return }
             do {
@@ -709,7 +710,7 @@ final class ConversationStore {
                     guard !Task.isCancelled, self.liveRuns[token] != nil else { return }
                 }
                 let request = Task { [chat] in
-                    try await client.startRun(input: text, sessionID: chat, attachments: attachments.filter { !$0.isMacFolder }.compactMap(\.path), folders: folders, model: level, history: history, voice: voice, join: join)
+                    try await client.startRun(input: text, sessionID: chat, attachments: attachments.filter { !$0.isMacFolder }.compactMap(\.path), folders: folders, model: level, effort: effort, history: history, voice: voice, join: join)
                 }
                 self.starts[token] = request
                 let started = try await request.value

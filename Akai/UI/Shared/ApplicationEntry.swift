@@ -52,6 +52,7 @@ struct ApplicationEntry: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, accountStore.isSignedIn else { return }
             Task {
+                await accountStore.refresh()
                 await accountStore.refreshClaude()
                 await conversationStore.loadConversations()
             }

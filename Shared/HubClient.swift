@@ -137,6 +137,10 @@ final class HubClient: @unchecked Sendable {
         try await perform("PUT", "/x/level", json: ["level": level])
     }
 
+    func setEffort(_ effort: String, level: String) async throws {
+        try await perform("PUT", "/x/effort", json: ["effort": effort, "level": level])
+    }
+
     func sessions() async throws -> [HubSession] {
         let list: HubList<HubSession> = try await send("GET", "/api/sessions", query: [URLQueryItem(name: "limit", value: "500")])
         return list.data
@@ -174,7 +178,7 @@ final class HubClient: @unchecked Sendable {
         return list.data
     }
 
-    func startRun(input: String, sessionID: String?, attachments: [String], folders: [[String: String]] = [], model: String?, history: [[String: String]]?, voice: Bool = false, join: Bool = false) async throws -> HubRunStarted {
+    func startRun(input: String, sessionID: String?, attachments: [String], folders: [[String: String]] = [], model: String?, effort: String? = nil, history: [[String: String]]?, voice: Bool = false, join: Bool = false) async throws -> HubRunStarted {
         var body: [String: Any] = ["input": input]
         if voice {
             body["voice"] = true
@@ -190,6 +194,9 @@ final class HubClient: @unchecked Sendable {
         }
         if let model {
             body["model"] = model
+        }
+        if let effort {
+            body["effort"] = effort
         }
         if let history, !history.isEmpty {
             body["conversation_history"] = history
