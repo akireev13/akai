@@ -8,7 +8,7 @@ enum HubHook {
     @MainActor
     static func apply() {
         let defaults = UserDefaults.standard
-        guard DemoMode.screen == nil, let server = defaults.string(forKey: "AkaiHubURL").flatMap(URL.init(string:)), let key = defaults.string(forKey: "AkaiHubKey"), !key.isEmpty else { return }
+        guard DemoMode.screen == nil, let server = defaults.string(forKey: "AkaiHubURL").flatMap(URL.init(string:)), let key = defaults.string(forKey: "AkaiHubKey") ?? ProcessInfo.processInfo.environment["AKAI_HUB_KEY"], !key.isEmpty else { return }
         AccountStore.shared.credentials = HubCredentials(baseURL: server, apiKey: key, name: "probe", display: "Андрей", email: nil)
         DemoMode.applyWindow()
     }

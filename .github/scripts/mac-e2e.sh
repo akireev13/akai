@@ -65,5 +65,26 @@ python3 .github/e2e/mac_e2e.py full || status=1
 screencapture -x "$out/screen-full.png" || true
 quit
 
+docs="$HOME/Library/Containers/dev.kireyeu.akai/Data/Documents"
+rm -f "$docs"/mac-browser-*.txt "$docs/mac-browser.window" "$docs/mac-browser.info"
+AKAI_HUB_KEY="$AKAI_E2E_KEY" "$app/Contents/MacOS/Akai" -AkaiHubURL "$AKAI_E2E_SERVER" \
+  -AkaiBrowse "https://claude.ai/cdn-cgi/trace" \
+  -AkaiBrowseNext "https://api.ipify.org http://ip-api.com/line/?fields=query,countryCode https://claude.ai/login" \
+  -AkaiBrowseDump mac-browser -AkaiSnapshot mac-browser -AkaiWindow fit > "$out/app-browser.log" 2>&1 &
+pid=$!
+for _ in $(seq 1 120); do
+  [ -e "$docs/mac-browser-4.txt" ] && break
+  sleep 1
+done
+sleep 4
+wid=$(cat "$docs/mac-browser.window" 2>/dev/null || true)
+if [ -n "$wid" ]; then
+  screencapture -x -o -l"$wid" "$out/mac-browser.png" || true
+fi
+screencapture -x "$out/mac-browser-screen.png" || true
+cp "$docs"/mac-browser-*.txt "$docs/mac-browser.info" "$out/" 2>/dev/null || true
+quit
+python3 .github/e2e/browser_check.py "$out" mac-browser || status=1
+
 ls -la "$AKAI_E2E_FOLDER" "$AKAI_E2E_FOLDER/docs" > "$out/folder.txt" 2>&1 || true
 exit $status

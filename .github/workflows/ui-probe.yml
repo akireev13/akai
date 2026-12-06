@@ -24,6 +24,8 @@ jobs:
           key: spm-${{ hashFiles('Akai.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
 
       - name: Probe
+        env:
+          AKAI_E2E_KEY: ${{ secrets.AKAI_E2E_KEY }}
         run: .github/scripts/ui-probe.sh "${GITHUB_REF_NAME#check/probe-}"
 
       - uses: actions/upload-artifact@v4

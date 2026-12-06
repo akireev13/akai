@@ -169,8 +169,8 @@ private struct BrowserWindowHook: NSViewRepresentable {
 enum BrowserHook {
     @MainActor private static var count = 0
     @MainActor private static var queue: [URL] = (UserDefaults.standard.string(forKey: "AkaiBrowseNext") ?? "")
-        .split(separator: ",")
-        .compactMap { URL(string: $0.trimmingCharacters(in: .whitespaces)) }
+        .split(whereSeparator: \.isWhitespace)
+        .compactMap { URL(string: String($0)) }
 
     static var isOn: Bool {
         UserDefaults.standard.string(forKey: "AkaiBrowse") != nil

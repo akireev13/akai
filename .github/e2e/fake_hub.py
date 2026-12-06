@@ -14,7 +14,7 @@ import uuid
 import zipfile
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit
 
 HEARTBEAT = 15
 TYPED_AFTER = 60
@@ -212,6 +212,8 @@ def short_answer(text):
     low = (text or "").lower()
     if "тут" in low or "здесь" in low:
         return "Да, я тут! Дописываю ответ на прошлое сообщение — сразу после него отвечу и на это."
+    if "ссылк" in low or "link" in low:
+        return "Вот страница: [example.com](https://example.com/). Откройте её, там всё написано."
     return (f"Принял: «{short(text, 40)}». Коротко: всё сходится.\n\n"
             "- Проверил исходные данные.\n"
             "- Итог сверил с прошлой неделей, расхождений нет.")
@@ -738,6 +740,8 @@ class State:
         self.macs = []
         self.blobs = {}
         self.requests = []
+        self.connections = []
+        self.connection_callbacks = []
 
     def add_session(self, session_id=None, title=None, created=None, project_id=None):
         now = created or time.time()
@@ -1216,6 +1220,8 @@ class State:
             "start_delay": self.start_delay,
             "level": self.level,
             "efforts": dict(self.efforts),
+            "connections": [dict(item) for item in self.connections],
+            "connection_callbacks": list(self.connection_callbacks),
             "sessions": [dict(self.session_json(row), message_ids=[item["id"] for item in self.messages[row["id"]]],
                               user_texts=[item["data"].get("text") or "" for item in self.messages[row["id"]] if item["role"] == "user"])
                          for row in self.sessions_sorted()],
@@ -2140,10 +2146,72 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, dict(item, files=[item]))
 
     def connections(self):
-        self.send_json(200, {"connections": [], "checked_at": int(time.time()), "claude": {"connected": True, "email": "andrei@example.org", "plan": "max"}})
+        with COND:
+            items = [dict(item) for item in HUB.state.connections]
+        self.send_json(200, {"connections": items, "checked_at": int(time.time()), "claude": {"connected": True, "email": "andrei@example.org", "plan": "max"}})
 
     def connection_missing(self, name, *args):
         self.error(404, "not_found", "No such connection")
+
+    def find_connection(self, name):
+        name = unquote(name)
+        return next((item for item in HUB.state.connections if item["name"] == name), None)
+
+    def connection_login(self, name):
+        with COND:
+            item = self.find_connection(name)
+            if not item:
+                return self.error(404, "not_found", "No such connection")
+            if item["source"] == "claude.ai":
+                payload = {"mode": "claude.ai", "url": "https://example.com/?connector=" + quote(item["title"])}
+            else:
+                callback = "http://localhost:47913/callback"
+                payload = {"mode": "redirect", "url": f"{self.base()}/fake/oauth?redirect={quote(callback, safe='')}&state=probe",
+                           "callback": callback, "expires_in": 900}
+        self.send_json(200, payload)
+
+    def connection_callback(self, name):
+        with COND:
+            item = self.find_connection(name)
+            if not item:
+                return self.error(404, "not_found", "No such connection")
+            url = self.data.get("url") or ""
+            HUB.state.connection_callbacks.append({"name": item["name"], "url": url})
+            if "code=" not in url:
+                return self.error(400, "invalid_params", "not this sign-in's callback")
+            item["status"] = "connected"
+            payload = {"status": "connected", "connection": dict(item)}
+        self.send_json(200, payload)
+
+    def connection_action(self, name, action):
+        if action == "login":
+            return self.connection_login(name)
+        if action == "callback":
+            return self.connection_callback(name)
+        return self.connection_missing(name)
+
+    def fake_connections(self):
+        items = []
+        for item in self.data.get("connections") or []:
+            name = item.get("name") or ""
+            managed = name.startswith("claude.ai ")
+            items.append({"name": name, "title": item.get("title") or (name[len("claude.ai "):] if managed else name),
+                          "source": "claude.ai" if managed else "own", "url": None if managed else item.get("url") or "https://mcp.example.com/mcp",
+                          "transport": "http", "status": item.get("status") or "needs_auth", "confirm": "ask"})
+        with COND:
+            HUB.state.connections = items
+        self.fake_state()
+
+    def fake_oauth(self):
+        target = self.query.get("redirect") or "http://localhost:47913/callback"
+        location = target + "?" + urlencode({"code": "probe-code", "state": self.query.get("state") or ""})
+        body = b"<html><body>Redirecting</body></html>"
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def macs(self):
         with COND:
@@ -2685,7 +2753,7 @@ ROUTES = [
     route("GET", r"/x/connections", Handler.connections),
     route("PUT", rf"/x/connections/{SEGMENT}/confirm", Handler.connection_missing),
     route("DELETE", rf"/x/connections/{SEGMENT}", Handler.connection_missing),
-    route("POST", rf"/x/connections/{SEGMENT}/{SEGMENT}", Handler.connection_missing),
+    route("POST", rf"/x/connections/{SEGMENT}/{SEGMENT}", Handler.connection_action),
     route("GET", r"/x/macs", Handler.macs),
     route("DELETE", rf"/x/macs/{SEGMENT}", Handler.connection_missing),
     route("GET", r"/x/speech", Handler.speech),
@@ -2706,6 +2774,8 @@ ROUTES = [
     route("POST", r"/fake/background/finish", Handler.fake_background_finish),
     route("POST", r"/fake/display", Handler.fake_display),
     route("GET", r"/fake/state", Handler.fake_state),
+    route("POST", r"/fake/connections", Handler.fake_connections),
+    route("GET", r"/fake/oauth", Handler.fake_oauth),
     route("GET", r"/fake/projects", Handler.fake_projects),
 ]
 

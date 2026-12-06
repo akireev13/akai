@@ -96,6 +96,17 @@ print(fallback)
   shot iphone-approval-dark dark approval on
   shot iphone-approval-mac light approval-mac on
   shot iphone-approval-mac-dark dark approval-mac on
+  browsershot() {
+    local name=$1 appearance=$2 url=$3
+    xcrun simctl ui "$device" appearance "$appearance"
+    xcrun simctl terminate "$device" dev.kireyeu.akai >/dev/null 2>&1 || true
+    xcrun simctl launch "$device" dev.kireyeu.akai -AkaiDemo chat -AkaiClaude on -AppleLanguages "(ru)" -AppleLocale ru_RU -AkaiBrowse "$url"
+    sleep 18
+    xcrun simctl io "$device" screenshot "$out/$name.png"
+  }
+
+  browsershot iphone-browser light https://claude.ai/login
+  browsershot iphone-browser-dark dark https://claude.ai/login
   cp "$(xcrun simctl get_app_container "$device" dev.kireyeu.akai data)/Documents/speech-voice-report.txt" "$out/ios-speech-voice-report.txt" || echo "::warning::No iOS speech voice report"
   for language in english russian; do
     xcrun simctl terminate "$device" dev.kireyeu.akai >/dev/null 2>&1 || true
@@ -197,6 +208,13 @@ macshot_project() {
   capture "$name" $!
 }
 
+macshot_browser() {
+  local name=$1 style=$2 url=$3
+  rm -f "$containers/$name.window" "$HOME/Documents/$name.window" "$containers/$name.info" "$HOME/Documents/$name.info"
+  "$app/Contents/MacOS/Akai" -AkaiDemo chat -AkaiClaude on -AkaiSnapshot "$name" -AkaiWindow fit -AkaiBrowse "$url" -AppleInterfaceStyle "$style" -AppleLanguages "(ru)" -AppleLocale ru_RU &
+  capture "$name" $!
+}
+
 capture() {
   local name=$1 pid=$2
   local wid=""
@@ -245,6 +263,8 @@ macshot mac-access-dark mac-access fit Dark on
 macshot mac-access-commands mac-access-commands fit Light on
 macshot mac-access-bottom mac-access-bottom fit Light on
 macshot mac-access-bottom-dark mac-access-bottom fit Dark on
+macshot_browser mac-browser Light https://claude.ai/login
+macshot_browser mac-browser-dark Dark https://claude.ai/login
 
 macmenu() {
   local name=$1 style=$2

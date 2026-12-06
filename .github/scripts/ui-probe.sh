@@ -150,8 +150,11 @@ else
   cat "$out/fake-hub.log" || true
 fi
 
+runner_ip=$(curl -s --max-time 10 https://api.ipify.org || true)
 set +e
-TEST_RUNNER_PROBE_CHANNEL="$channel" TEST_RUNNER_PROBE_OUT="$out" TEST_RUNNER_PROBE_HUB="$fake_url" xcodebuild test-without-building \
+TEST_RUNNER_PROBE_CHANNEL="$channel" TEST_RUNNER_PROBE_OUT="$out" TEST_RUNNER_PROBE_HUB="$fake_url" \
+TEST_RUNNER_PROBE_REAL_KEY="${AKAI_E2E_KEY:-}" TEST_RUNNER_PROBE_REAL_SERVER="${AKAI_E2E_SERVER:-}" TEST_RUNNER_PROBE_RUNNER_IP="$runner_ip" \
+xcodebuild test-without-building \
   -project "$probe/UIProbe.xcodeproj" -scheme UIProbe \
   -destination "platform=iOS Simulator,id=$device" \
   -derivedDataPath "$root/.build-probe" \
@@ -164,6 +167,11 @@ set -e
 touch "$channel/quit"
 wait "$server" || true
 stop_fake
+container=$(xcrun simctl get_app_container "$device" dev.kireyeu.akai data 2>/dev/null || true)
+if [ -n "$container" ] && ls "$container"/Documents/probe-browser-*.txt >/dev/null 2>&1; then
+  mkdir -p "$out/BrowserProbe"
+  cp "$container"/Documents/probe-browser-*.txt "$out/BrowserProbe/" || true
+fi
 
 if [ -d "$results" ]; then
   xcrun xcresulttool get test-results tests --path "$results" > "$out/tests.json" 2>/dev/null || true
