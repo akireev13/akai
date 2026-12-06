@@ -4,14 +4,6 @@ import UIKit
 #endif
 
 final class RunsProbe: ProbeCase {
-    private struct Stop: Error, CustomStringConvertible {
-        let description: String
-    }
-
-    private final class Reply: @unchecked Sendable {
-        var object: [String: Any] = [:]
-    }
-
     private let chatA = "ses_one"
     private let chatB = "ses_two"
     private let working = "Claude работает"
@@ -739,50 +731,6 @@ final class RunsProbe: ProbeCase {
             }
         }
         return frames.count
-    }
-
-    private func waitFor(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        repeat {
-            if condition() {
-                return true
-            }
-            pause(0.5)
-        } while Date() < deadline
-        return condition()
-    }
-
-    private func require(_ condition: Bool, _ message: String) throws {
-        guard condition else {
-            note("STOP \(message)")
-            tree("stop")
-            shot("stop")
-            throw Stop(description: message)
-        }
-    }
-
-    @discardableResult
-    private func fake(_ method: String, _ path: String, _ body: [String: Any]? = nil) -> [String: Any] {
-        guard let base = hubURL, let url = URL(string: base + path) else { return [:] }
-        var request = URLRequest(url: url)
-        request.httpMethod = method
-        request.timeoutInterval = 15
-        if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        }
-        let done = DispatchSemaphore(value: 0)
-        let reply = Reply()
-        URLSession.shared.dataTask(with: request) { data, _, error in
-            if let data, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-                reply.object = object
-            } else if let error {
-                reply.object = ["transport_error": error.localizedDescription]
-            }
-            done.signal()
-        }.resume()
-        _ = done.wait(timeout: .now() + 20)
-        return reply.object
     }
 
     private func resetFake(join: Bool = false) throws {

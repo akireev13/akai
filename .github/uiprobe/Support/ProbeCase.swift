@@ -9,6 +9,14 @@ enum SwipeDirection {
 }
 
 class ProbeCase: XCTestCase {
+    private struct Stop: Error, CustomStringConvertible {
+        let description: String
+    }
+
+    private final class Reply: @unchecked Sendable {
+        var object: [String: Any] = [:]
+    }
+
     static let bundleIdentifier = "dev.kireyeu.akai"
     private static let session = String(Int(Date().timeIntervalSince1970 * 1000))
     private static var sequence = 0
@@ -187,6 +195,51 @@ class ProbeCase: XCTestCase {
     func edgeSwipe(to x: CGFloat = 300, speed: CGFloat = 800) {
         let y = screen.height / 2
         drag(6, y, to: x, y, speed: speed, press: 0.05)
+    }
+
+    func waitFor(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if condition() {
+                return true
+            }
+            pause(0.5)
+        } while Date() < deadline
+        return condition()
+    }
+
+    func require(_ condition: Bool, _ message: String) throws {
+        guard condition else {
+            note("STOP \(message)")
+            tree("stop")
+            shot("stop")
+            throw Stop(description: message)
+        }
+    }
+
+    @discardableResult
+    func fake(_ method: String, _ path: String, _ body: [String: Any]? = nil) -> [String: Any] {
+        guard let base = hubURL, let url = URL(string: base + path) else { return [:] }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.timeoutInterval = 15
+        request.setValue("Bearer probe", forHTTPHeaderField: "Authorization")
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        }
+        let done = DispatchSemaphore(value: 0)
+        let reply = Reply()
+        URLSession.shared.dataTask(with: request) { data, _, error in
+            if let data, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                reply.object = object
+            } else if let error {
+                reply.object = ["transport_error": error.localizedDescription]
+            }
+            done.signal()
+        }.resume()
+        _ = done.wait(timeout: .now() + 20)
+        return reply.object
     }
 
     func shot(_ label: String) {
