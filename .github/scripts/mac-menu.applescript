@@ -41,7 +41,7 @@ on run argv
 		try
 			set picker to my findElement(appProcess, item 3 of argv)
 			ignoring application responses
-				tell application "System Events" to click picker
+				tell application "System Events" to perform action "AXShowMenu" of picker
 			end ignoring
 		on error message
 			log message
@@ -54,7 +54,7 @@ on run argv
 				end ignoring
 			end tell
 		end try
-		delay 0.5
+		delay 2
 		do shell script "killall 'System Events' || true"
 	else
 		set steps to (item 3 of argv) as integer
