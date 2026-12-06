@@ -17,6 +17,7 @@ struct ChatMessageView: View {
     var message: ChatMessage
     var showLoader: Bool = false
     var queued: Bool = false
+    var joining: Bool = false
     var canRegenerate: Bool = false
     var bubbleWidth: CGFloat = 640
     @Binding var editMessage: ChatMessage?
@@ -82,11 +83,15 @@ struct ChatMessageView: View {
             }
 
             if queued {
-                QueuedCaption()
+                QueuedCaption(text: "Queued", identifier: "message-queued")
+                    .transition(.opacity)
+            } else if joining {
+                QueuedCaption(text: "Claude will read it after the current step", identifier: "message-joining")
                     .transition(.opacity)
             }
         }
         .animation(.easeOut(duration: 0.2), value: queued)
+        .animation(.easeOut(duration: 0.2), value: joining)
         .padding(.top, attachments.isEmpty ? 4 : 0)
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
@@ -306,18 +311,21 @@ struct MessageBlock: Identifiable {
 }
 
 struct QueuedCaption: View {
+    var text: LocalizedStringKey
+    var identifier: String
+
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "clock")
                 .appFont(size: Metrics.type(12))
-            Text("Queued")
+            Text(text)
                 .appFont(size: Metrics.type(13))
         }
         .foregroundStyle(Palette.secondaryText)
         .padding(.top, 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Queued"))
-        .accessibilityIdentifier("message-queued")
+        .accessibilityLabel(Text(text))
+        .accessibilityIdentifier(identifier)
     }
 }
 

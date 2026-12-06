@@ -893,6 +893,16 @@
         }
       }
     },
+    "Claude will read it after the current step": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude прочтёт после текущего шага"
+          }
+        }
+      }
+    },
     "Claude will stop using %@. It connects again only when access is turned on in AK.AI on that Mac. Files Claude brought over from it stay in your files.": {
       "localizations": {
         "ru": {

@@ -24,6 +24,8 @@ final class ConversationStore {
         enum Status: Equatable {
             case starting
             case queued
+            case joining
+            case joined
             case running
             case waiting
         }
@@ -36,6 +38,7 @@ final class ConversationStore {
         var assistantID: String?
         var status: Status
         var segments: [String] = []
+        var joining: [String] = []
     }
 
     private struct RunBuffer {
@@ -129,6 +132,26 @@ final class ConversationStore {
         return Set(liveRuns.values.filter { $0.key == key && $0.status == .queued }.compactMap(\.userMessageID))
     }
 
+    var joiningMessageIDs: Set<String> {
+        let key = currentKey
+        var ids = Set<String>()
+        for run in liveRuns.values where run.key == key {
+            if run.status == .joining, let id = run.userMessageID {
+                ids.insert(id)
+            }
+            ids.formUnion(run.joining)
+        }
+        return ids
+    }
+
+    private var joinSupported: Bool {
+        SpeechCapabilities.shared.flag("hub_join") == true
+    }
+
+    private func chatMessages(_ key: String) -> [ChatMessage]? {
+        key == currentKey ? messages : stash[key]
+    }
+
     func activity(for conversation: Conversation) -> Activity {
         let local = liveRuns.values.filter { $0.key == conversation.id }
         let followed = Set(local.compactMap(\.runID))
@@ -183,6 +206,9 @@ final class ConversationStore {
 
     func loadConversations() async {
         guard let client else { return }
+        Task {
+            await SpeechCapabilities.shared.refresh(client)
+        }
         do {
             let list = try await client.sessions().filter { !$0.archived && !$0.hidden }
             var sorted = list.sorted { $0.updatedAt > $1.updatedAt }
@@ -298,7 +324,10 @@ final class ConversationStore {
             case .waiting:
                 status = .waiting
             }
-            liveRuns[token] = LiveRun(token: token, order: nextOrder(), runID: ref.runID, key: sessionID, userMessageID: userID, assistantID: nil, status: status)
+            let waiting = messages.indices.filter { index in
+                messages[index].isUser && messages[index].joinedRunID == ref.runID && !messages[(index + 1)...].contains { !$0.isUser && $0.runID == ref.runID }
+            }.map { messages[$0].id }
+            liveRuns[token] = LiveRun(token: token, order: nextOrder(), runID: ref.runID, key: sessionID, userMessageID: userID, assistantID: nil, status: status, joining: waiting)
             if status != .queued {
                 withAssistant(token) { _ in }
             }
@@ -316,7 +345,7 @@ final class ConversationStore {
             }
         }
         guard owners.count < refs.count else { return owners }
-        let asks = messages.filter(\.isUser).suffix(refs.count)
+        let asks = messages.filter { $0.isUser && $0.joinedRunID == nil }.suffix(refs.count)
         guard asks.count == refs.count else { return owners }
         for (ref, message) in zip(refs, asks) where owners[ref.runID] == nil && !owners.values.contains(message.id) {
             owners[ref.runID] = message.id
@@ -356,7 +385,7 @@ final class ConversationStore {
                     let name = url.lastPathComponent.isEmpty ? "image" : url.lastPathComponent
                     attachments.append(ChatAttachment(id: url.absoluteString, name: name, mime: "image/*", url: url))
                 }
-                result.append(ChatMessage(id: row.id, role: "user", content: row.text, attachments: attachments, createdAt: row.createdAt ?? .now, runID: row.runID))
+                result.append(ChatMessage(id: row.id, role: "user", content: row.text, attachments: attachments, createdAt: row.createdAt ?? .now, runID: row.runID, joinedRunID: row.joinedRunID))
             case "assistant":
                 let tools = row.toolCalls.map { ToolActivity(id: $0.id, name: $0.name, preview: $0.preview, done: true, failed: false) }
                 let prompts = row.prompts.map { prompt in
@@ -376,29 +405,15 @@ final class ConversationStore {
     }
 
     static func grouped(_ messages: [ChatMessage]) -> [ChatMessage] {
-        var lastAsk: [String: Int] = [:]
-        for (index, message) in messages.enumerated() where message.isUser {
-            if let runID = message.runID {
-                lastAsk[runID] = index
-            }
-        }
-        guard !lastAsk.isEmpty else { return messages }
-        var answers: [String: [ChatMessage]] = [:]
-        var rest: [ChatMessage] = []
-        for (index, message) in messages.enumerated() {
-            if !message.isUser, let runID = message.runID, let ask = lastAsk[runID], ask < index {
-                answers[runID, default: []].append(message)
-            } else {
-                rest.append(message)
-            }
-        }
+        guard messages.contains(where: { $0.isUser && $0.runID != nil }) else { return messages }
         var result: [ChatMessage] = []
-        for message in rest {
-            result.append(message)
-            if message.isUser, let runID = message.runID, let list = answers[runID], rest.last(where: { $0.isUser && $0.runID == runID })?.id == message.id {
-                result += list
-                answers[runID] = nil
+        for message in messages {
+            guard !message.isUser, let runID = message.runID,
+                  let last = result.lastIndex(where: { $0.runID == runID || ($0.isUser && $0.joinedRunID == runID) }) else {
+                result.append(message)
+                continue
             }
+            result.insert(message, at: last + 1)
         }
         return result
     }
@@ -648,6 +663,7 @@ final class ConversationStore {
         guard let client else { return }
         let key = currentKey
         let busy = hasLiveRuns(key)
+        let join = !voice && joinSupported && runs(for: key).contains { $0.status == .running || $0.status == .waiting }
         let token = UUID().uuidString
         let user = ChatMessage(id: "local-\(UUID().uuidString)", role: "user", content: text, attachments: attachments)
         var assistantID: String?
@@ -659,7 +675,7 @@ final class ConversationStore {
                 assistantID = assistant.id
             }
             failure = nil
-            liveRuns[token] = LiveRun(token: token, order: nextOrder(), runID: nil, key: key, userMessageID: user.id, assistantID: assistantID, status: busy ? .queued : .starting)
+            liveRuns[token] = LiveRun(token: token, order: nextOrder(), runID: nil, key: key, userMessageID: user.id, assistantID: assistantID, status: join ? .joining : (busy ? .queued : .starting))
         }
         Haptics.shared.mediumTap()
         let level = account.level
@@ -673,7 +689,7 @@ final class ConversationStore {
                 }
 #endif
                 let request = Task {
-                    try await client.startRun(input: text, sessionID: sessionID, attachments: attachments.filter { !$0.isMacFolder }.compactMap(\.path), folders: folders, model: level, history: history, voice: voice)
+                    try await client.startRun(input: text, sessionID: sessionID, attachments: attachments.filter { !$0.isMacFolder }.compactMap(\.path), folders: folders, model: level, history: history, voice: voice, join: join)
                 }
                 self.starts[token] = request
                 let started = try await request.value
@@ -688,7 +704,21 @@ final class ConversationStore {
                     self.edit(run.key) { list in
                         for index in list.indices where list[index].id == run.userMessageID || list[index].id == run.assistantID {
                             list[index].runID = started.runID
+                            if list[index].id == run.userMessageID, started.status == "joined" {
+                                list[index].joinedRunID = started.joined
+                            }
                         }
+                    }
+                }
+                if started.status == "joined", let target = started.joined {
+                    self.joined(token, target: target)
+                    return
+                }
+                if let status = self.liveRuns[token]?.status, status == .joining || status == .joined, let key = self.liveRuns[token]?.key {
+                    let ahead = self.runs(for: key).contains { $0.token != token && $0.runID != nil && $0.status != .joining && $0.status != .joined }
+                    self.setStatus(token, ahead ? .queued : .starting)
+                    if !ahead {
+                        self.withAssistant(token) { _ in }
                     }
                 }
                 await self.follow(token)
@@ -868,28 +898,98 @@ final class ConversationStore {
         return found
     }
 
-    private func fold(_ token: String, userMessageID: String) {
+    private func joined(_ token: String, target: String) {
+        guard let run = liveRuns[token] else { return }
+        let key = run.key
+        if run.status == .joining, let bubble = run.userMessageID, let owner = liveRuns.values.first(where: { $0.runID == target }) {
+            liveRuns[owner.token]?.joining.append(bubble)
+        }
+        finish(token)
+        if !isFollowing(target), key == currentKey {
+            Task {
+                await attach(key)
+            }
+        }
+    }
+
+    private func pendingBubble(_ token: String, userMessageID: String?, joinedRunID: String?) -> String? {
+        guard let run = liveRuns[token], let shown = chatMessages(run.key) else { return nil }
+        if let id = userMessageID, shown.contains(where: { $0.id == id }) {
+            return id
+        }
+        if let joinedRunID, let message = shown.first(where: { $0.isUser && $0.runID == joinedRunID }) {
+            return message.id
+        }
+        if let first = run.joining.first {
+            return first
+        }
+        if let pending = runs(for: run.key).first(where: { $0.status == .joining }) {
+            setStatus(pending.token, .joined)
+            return pending.userMessageID
+        }
+        return nil
+    }
+
+    private func fold(_ token: String, event: HubRunEvent) {
         flush(token)
-        guard let run = liveRuns[token], run.userMessageID != userMessageID else { return }
+        guard let bubble = pendingBubble(token, userMessageID: event.userMessageID, joinedRunID: event.joinedRunID), let run = liveRuns[token] else { return }
+        let key = run.key
+        liveRuns[token]?.joining.removeAll { $0 == bubble }
+        let closedID = event.messageID.flatMap { id in chatMessages(key)?.contains(where: { $0.id == id && $0.id != run.assistantID }) == true ? id : nil }
+        var anchor = closedID
         if let id = run.assistantID {
             var kept = false
-            edit(run.key) { list in
+            edit(key) { list in
                 guard let index = list.lastIndex(where: { $0.id == id }) else { return }
                 let message = list[index]
-                if message.content.isEmpty, message.reasoning.isEmpty, message.tools.isEmpty, message.prompts.isEmpty, message.attachments.isEmpty {
+                let empty = message.content.isEmpty && message.reasoning.isEmpty && message.tools.isEmpty && message.prompts.isEmpty && message.attachments.isEmpty
+                if empty || closedID != nil {
                     list.remove(at: index)
-                } else {
-                    list[index].done = true
-                    kept = true
+                    return
                 }
+                if let output = event.output, !output.isEmpty {
+                    list[index].content = output
+                }
+                list[index].done = true
+                for promptIndex in list[index].prompts.indices where list[index].prompts[promptIndex].isOpen {
+                    list[index].prompts[promptIndex].state = .expired
+                }
+                kept = true
             }
             if kept {
                 liveRuns[token]?.segments.append(id)
+                anchor = id
             }
         }
+        edit(key) { list in
+            guard let from = list.firstIndex(where: { $0.id == bubble }) else { return }
+            list[from].joinedRunID = list[from].joinedRunID ?? run.runID
+            guard let anchor, let index = list.lastIndex(where: { $0.id == anchor }), index > from else { return }
+            let item = list.remove(at: from)
+            list.insert(item, at: index)
+        }
         liveRuns[token]?.assistantID = nil
-        liveRuns[token]?.userMessageID = userMessageID
-        withAssistant(token, animation: .easeOut(duration: 0.2)) { _ in }
+        liveRuns[token]?.userMessageID = bubble
+        withAssistant(token) { _ in }
+    }
+
+    private func requeue(_ token: String, event: HubRunEvent) {
+        guard let followup = event.followupRunID, !isFollowing(followup), let run = liveRuns[token] else { return }
+        let bubble = pendingBubble(token, userMessageID: event.userMessageID, joinedRunID: nil)
+        if let bubble {
+            liveRuns[token]?.joining.removeAll { $0 == bubble }
+            edit(run.key) { list in
+                if let index = list.firstIndex(where: { $0.id == bubble }) {
+                    list[index].runID = followup
+                    list[index].joinedRunID = nil
+                }
+            }
+        }
+        let next = UUID().uuidString
+        liveRuns[next] = LiveRun(token: next, order: nextOrder(), runID: followup, key: run.key, userMessageID: bubble, assistantID: nil, status: .queued)
+        followers[next] = Task { @MainActor [weak self] in
+            await self?.follow(next)
+        }
     }
 
     private func dropEmptyAssistant(_ token: String) {
@@ -928,6 +1028,10 @@ final class ConversationStore {
             }
         case "run.running", "run.started":
             started(token)
+        case "message.joined":
+            fold(token, event: event)
+        case "message.requeued":
+            requeue(token, event: event)
         case "tool.started":
             flush(token)
             started(token)
@@ -1162,7 +1266,7 @@ final class ConversationStore {
     }
 
     func stopGenerate() {
-        let candidates = runs(for: currentKey)
+        let candidates = runs(for: currentKey).filter { $0.status != .joining && $0.status != .joined }
         guard let run = candidates.first(where: { $0.status != .queued }) ?? candidates.first else {
             if let index = messages.lastIndex(where: { !$0.isUser && !$0.done }) {
                 messages[index].done = true

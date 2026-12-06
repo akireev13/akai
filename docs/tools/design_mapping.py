@@ -589,13 +589,18 @@ def user_bubble():
                            C(UMB, "style: AppTypography.small.copyWith(color: theme.textSecondary),"), C(UMB, "const SizedBox(width: Spacing.xs),", n=1, after="Widget _buildHeldCaption() {"),
                            C(UMB, "const SizedBox(height: Spacing.xs),", n=1, after="] else if (_heldByServer) ...[")],
         "under the bubble while the server holds the message behind a running reply: clock 12, bodySmall 13 textSecondary, 4 between, 4 above",
-        [S(CMV, "QueuedCaption()"), S(CMV, 'Image(systemName: "clock")'), S(CMV, ".appFont(size: Metrics.type(12))", n=1, after="struct QueuedCaption: View {"),
+        [S(CMV, 'QueuedCaption(text: "Queued", identifier: "message-queued")'), S(CMV, 'Image(systemName: "clock")'), S(CMV, ".appFont(size: Metrics.type(12))", n=1, after="struct QueuedCaption: View {"),
          S(CMV, ".appFont(size: Metrics.type(13))", n=1, after="struct QueuedCaption: View {"), S(CMV, ".foregroundStyle(Palette.secondaryText)", n=1, after="struct QueuedCaption: View {"),
          S(CMV, "HStack(spacing: 4) {", n=1, after="struct QueuedCaption: View {"), S(CMV, ".padding(.top, 4)", n=1, after="struct QueuedCaption: View {"), S(STORE, "var queuedMessageIDs: Set<String> {")],
         "under the bubble from `run.queued` to `run.running`: clock type(12), type(13) `secondaryText`, 4 between, 4 above")
     row("Queued caption text", [C(EN, '"chatHeldMessageWaiting": "Waiting for the current reply to finish",'), C(RU, '"chatHeldMessageWaiting": "Ожидает завершения текущего ответа",')],
-        "“Waiting for the current reply to finish” / «Ожидает завершения текущего ответа»", [S(CMV, 'Text("Queued")', n=1), xc("Queued", "В очереди")], "“Queued” / «В очереди»",
+        "“Waiting for the current reply to finish” / «Ожидает завершения текущего ответа»", [S(CMV, 'QueuedCaption(text: "Queued"', n=1), xc("Queued", "В очереди")], "“Queued” / «В очереди»",
         DEVIATION + "Andrei's wording: the message may also wait for a free place among the person's chats, not only for this chat's reply.")
+    row("Caption while Claude takes in a message", None, "— (no messages added to a running reply)",
+        [S(CMV, 'QueuedCaption(text: "Claude will read it after the current step", identifier: "message-joining")'), S(STORE, "var joiningMessageIDs: Set<String> {"),
+         xc("Claude will read it after the current step", "Claude прочтёт после текущего шага")],
+        "the queued caption's look under a message sent into a running answer until Claude reads it: “Claude will read it after the current step” / «Claude прочтёт после текущего шага»",
+        DEVIATION + "Andrei: a message sent while Claude works flows into the running answer, as in Claude Code; Conduit has no such state.")
     row("Edit and copy", C(UMB, "cupertinoIcon: CupertinoIcons.pencil,"), "Edit sits in the bubble's context menu; no action row under user messages",
         [S(MLV, 'Label("Edit", systemImage: "pencil")'), S(MLV, 'Label("Copy", systemImage: "doc.on.doc")')],
         "Edit and Copy in the message's context menu; no action row under user messages")

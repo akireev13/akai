@@ -232,6 +232,7 @@ struct ChatMessage: Identifiable, Hashable, Codable {
     var error: Bool = false
     var stopped: Bool = false
     var runID: String?
+    var joinedRunID: String?
 
     var isUser: Bool {
         role == "user"

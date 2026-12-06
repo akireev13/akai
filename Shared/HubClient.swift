@@ -174,10 +174,13 @@ final class HubClient: @unchecked Sendable {
         return list.data
     }
 
-    func startRun(input: String, sessionID: String?, attachments: [String], folders: [[String: String]] = [], model: String?, history: [[String: String]]?, voice: Bool = false) async throws -> HubRunStarted {
+    func startRun(input: String, sessionID: String?, attachments: [String], folders: [[String: String]] = [], model: String?, history: [[String: String]]?, voice: Bool = false, join: Bool = false) async throws -> HubRunStarted {
         var body: [String: Any] = ["input": input]
         if voice {
             body["voice"] = true
+        }
+        if join {
+            body["join"] = true
         }
         if let sessionID {
             body["session_id"] = sessionID

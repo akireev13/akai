@@ -286,6 +286,7 @@ struct HubHistoryRow: Decodable {
     let attachments: [HubFile]
     let createdAt: Date?
     let runID: String?
+    let joinedRunID: String?
     struct Prompt: Decodable {
         let id: String
         let approval: Bool
@@ -353,6 +354,7 @@ struct HubHistoryRow: Decodable {
         attachments = c.decode("attachments", as: [Lenient<HubFile>].self)?.compactMap(\.value) ?? []
         createdAt = hubDate(c.double("created_at") ?? c.double("timestamp"))
         runID = c.string("run_id")
+        joinedRunID = c.string("joined_run_id")
         toolCalls = c.decode("tool_calls", as: [Lenient<ToolCall>].self)?.compactMap(\.value) ?? []
         toolCallID = c.string("tool_call_id")
         let error = c.string("error")
@@ -364,6 +366,8 @@ struct HubHistoryRow: Decodable {
 struct HubRunStarted: Decodable {
     let runID: String
     let sessionID: String?
+    let status: String?
+    let joined: String?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: DynamicKey.self)
@@ -372,6 +376,8 @@ struct HubRunStarted: Decodable {
         }
         runID = run
         sessionID = c.string("session_id")
+        status = c.string("status")
+        joined = c.string("joined")
     }
 }
 
@@ -428,6 +434,10 @@ struct HubRunEvent: Decodable {
     let sessionID: String?
     let files: [HubFile]
     let file: HubFile?
+    let joinedRunID: String?
+    let userMessageID: String?
+    let messageID: String?
+    let followupRunID: String?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: DynamicKey.self)
@@ -464,6 +474,10 @@ struct HubRunEvent: Decodable {
         multiSelect = c.bool("multi_select") ?? false
         connection = c.string("connection")
         sessionID = c.string("session_id")
+        joinedRunID = c.string("joined_run_id")
+        userMessageID = c.string("user_message_id")
+        messageID = c.string("message_id")
+        followupRunID = c.string("followup_run_id")
     }
 }
 
