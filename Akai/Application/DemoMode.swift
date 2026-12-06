@@ -10,6 +10,7 @@ enum HubHook {
         let defaults = UserDefaults.standard
         guard DemoMode.screen == nil, let server = defaults.string(forKey: "AkaiHubURL").flatMap(URL.init(string:)), let key = defaults.string(forKey: "AkaiHubKey"), !key.isEmpty else { return }
         AccountStore.shared.credentials = HubCredentials(baseURL: server, apiKey: key, name: "probe", display: "Андрей", email: nil)
+        DemoMode.applyWindow()
     }
 }
 
@@ -82,6 +83,13 @@ enum DemoMode {
         if screen == "mac-access" || screen == "mac-access-bottom" || screen == "mac-access-commands" || screen == "connections" || screen == "approval-mac" {
             MacAccess.shared.applyDemo()
         }
+#endif
+        applyWindow()
+    }
+
+    @MainActor
+    static func applyWindow() {
+#if os(macOS)
         if UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark" {
             Task { @MainActor in
                 NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
