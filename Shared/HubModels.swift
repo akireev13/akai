@@ -649,6 +649,15 @@ struct HubLoginProxy: Decodable, Hashable {
     }
 }
 
+struct HubBrowser: Decodable {
+    let proxy: HubLoginProxy?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: DynamicKey.self)
+        proxy = c.decode("proxy", as: HubLoginProxy.self)
+    }
+}
+
 struct HubReconnect: Decodable {
     let url: URL
     let steps: String?

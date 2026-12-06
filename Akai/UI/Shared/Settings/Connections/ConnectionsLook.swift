@@ -251,14 +251,3 @@ struct ConnectionsMessageCard<Actions: View>: View {
         .background(ConnectionsLook.card, in: ConnectionsLook.shape)
     }
 }
-
-enum ConnectionsBrowser {
-    @MainActor
-    static func open(_ url: URL) {
-#if os(iOS)
-        UIApplication.shared.open(url)
-#elseif os(macOS)
-        NSWorkspace.shared.open(url)
-#endif
-    }
-}

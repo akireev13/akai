@@ -210,7 +210,11 @@ final class ConnectionsModel {
                 webLogin = ConnectionWebLogin(name: connection.name, title: connection.title, url: login.url, callback: callback)
             } else {
                 waitingForClaude = true
-                ConnectionsBrowser.open(login.url)
+                Browser.open(login.url) { [weak self] in
+                    Task {
+                        await self?.returnedFromBrowser()
+                    }
+                }
             }
         } catch {
             AccountStore.shared.handle(error)
@@ -347,6 +351,15 @@ final class ConnectionsModel {
         guard waitingForClaude else { return }
         waitingForClaude = false
         await load(fresh: true)
+    }
+
+    func manageAtClaude() {
+        waitingForClaude = true
+        Browser.open(Browser.claudeConnectors) { [weak self] in
+            Task {
+                await self?.returnedFromBrowser()
+            }
+        }
     }
 
     func clearMessages() {

@@ -117,7 +117,7 @@ enum DemoMode {
         }
         if let name = UserDefaults.standard.string(forKey: "AkaiSnapshot") {
             Task { @MainActor in
-                try? await Task.sleep(for: .seconds(2))
+                try? await Task.sleep(for: .seconds(BrowserHook.isOn ? 12 : 2))
                 let before = describeWindow()
                 if UserDefaults.standard.string(forKey: "AkaiWindow") == "min" {
                     shrinkWindow()
@@ -327,8 +327,16 @@ enum DemoMode {
 
 #if os(macOS)
     @MainActor
+    private static var snapshotWindow: NSWindow? {
+        if BrowserHook.isOn, let window = Browser.lastWindow, window.isVisible {
+            return window
+        }
+        return NSApp.windows.first(where: { $0.isVisible })
+    }
+
+    @MainActor
     private static func resizeWindow() {
-        guard let window = NSApp.windows.first(where: { $0.isVisible }) else { return }
+        guard let window = snapshotWindow else { return }
         let visible = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1240, height: 800)
         let size = NSSize(width: min(1240, visible.width), height: min(800, visible.height))
         window.setFrame(NSRect(x: visible.minX, y: visible.maxY - size.height, width: size.width, height: size.height), display: true)
@@ -336,7 +344,7 @@ enum DemoMode {
 
     @MainActor
     private static func shrinkWindow() {
-        guard let window = NSApp.windows.first(where: { $0.isVisible }) else { return }
+        guard let window = snapshotWindow else { return }
         let target = NSSize(width: max(window.contentMinSize.width, 1), height: max(window.contentMinSize.height, 1))
         window.setContentSize(target)
         window.setFrameTopLeftPoint(NSPoint(x: 0, y: window.screen?.visibleFrame.maxY ?? 700))
@@ -344,7 +352,7 @@ enum DemoMode {
 
     @MainActor
     private static func describeWindow() -> String {
-        guard let window = NSApp.windows.first(where: { $0.isVisible }) else { return "no window" }
+        guard let window = snapshotWindow else { return "no window" }
         let fitting = window.contentView?.fittingSize ?? .zero
         let visible = window.screen?.visibleFrame ?? .zero
         return "frame \(window.frame.size) contentMin \(window.contentMinSize) min \(window.minSize) fitting \(fitting) screen \(visible.size)"
@@ -355,7 +363,7 @@ enum DemoMode {
         let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? info.write(to: folder.appendingPathComponent("\(name).info"), atomically: true, encoding: .utf8)
-        if let window = NSApp.windows.first(where: { $0.isVisible }) {
+        if let window = snapshotWindow {
             try? String(window.windowNumber).write(to: folder.appendingPathComponent("\(name).window"), atomically: true, encoding: .utf8)
         }
     }

@@ -693,6 +693,16 @@
         }
       }
     },
+    "Back": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назад"
+          }
+        }
+      }
+    },
     "Background work": {
       "localizations": {
         "ru": {
@@ -1283,6 +1293,16 @@
         }
       }
     },
+    "Connecting through your server…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключаемся через ваш сервер…"
+          }
+        }
+      }
+    },
     "Connecting…": {
       "localizations": {
         "ru": {
@@ -1529,16 +1549,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Не удалось загрузить подключения."
-          }
-        }
-      }
-    },
-    "Couldn't open the sign-in page.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не удалось открыть страницу входа."
           }
         }
       }
@@ -2229,6 +2239,16 @@
         }
       }
     },
+    "Forward": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вперёд"
+          }
+        }
+      }
+    },
     "From your Claude account": {
       "localizations": {
         "ru": {
@@ -2731,6 +2751,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Мужской"
+          }
+        }
+      }
+    },
+    "Manage": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Управлять"
+          }
+        }
+      }
+    },
+    "Manage connectors at claude.ai": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Управлять коннекторами на claude.ai"
           }
         }
       }
@@ -3315,12 +3355,42 @@
         }
       }
     },
+    "Open claude.ai": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть claude.ai"
+          }
+        }
+      }
+    },
+    "Open in Browser": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть в браузере"
+          }
+        }
+      }
+    },
     "Open in Default App": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Открыть в программе по умолчанию"
+          }
+        }
+      }
+    },
+    "Open in Safari": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть в Safari"
           }
         }
       }
@@ -3685,6 +3755,16 @@
         }
       }
     },
+    "Reload": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить"
+          }
+        }
+      }
+    },
     "Remote MCP servers added by their https address. Claude finds their tools by itself; a new connection works from the next message.": {
       "localizations": {
         "ru": {
@@ -3957,6 +4037,16 @@
         }
       }
     },
+    "Search or enter website name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск или адрес сайта"
+          }
+        }
+      }
+    },
     "Select Text": {
       "localizations": {
         "ru": {
@@ -4133,16 +4223,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выйти"
-          }
-        }
-      }
-    },
-    "Sign in to %@": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вход в %@"
           }
         }
       }
@@ -4513,6 +4593,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ответ прервался."
+          }
+        }
+      }
+    },
+    "The browser could not connect through your server.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Браузер не смог подключиться через ваш сервер."
+          }
+        }
+      }
+    },
+    "The browser could not connect through your server: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Браузер не смог подключиться через ваш сервер: %@"
           }
         }
       }
@@ -4963,6 +5063,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Это устройство, которым вы сейчас пользуетесь. Если удалить его, здесь произойдёт выход."
+          }
+        }
+      }
+    },
+    "This page did not open.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Страница не открылась."
           }
         }
       }

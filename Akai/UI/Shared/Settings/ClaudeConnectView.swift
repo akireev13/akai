@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 
 struct ClaudeConnectView: View {
     @Environment(\.dismiss) private var dismiss
@@ -14,6 +15,7 @@ struct ClaudeConnectView: View {
     @State private var pageError: String?
     @State private var relay: ClaudeLoginRelay?
     @State private var webProxy: ClaudeLoginProxy?
+    @State private var webStore: WKWebsiteDataStore?
     @State private var showDetails = false
 #if os(iOS)
     @State private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
@@ -44,6 +46,9 @@ struct ClaudeConnectView: View {
                 endBackgroundTask()
 #endif
                 relay?.revive()
+                if webStore != nil {
+                    BrowserSession.shared.revive()
+                }
             case .background:
 #if os(iOS)
                 beginBackgroundTask()
@@ -101,7 +106,7 @@ struct ClaudeConnectView: View {
 
                 Divider()
 
-                ClaudeLoginWebView(url: reconnect.url, proxy: webProxy, controller: controller, onLoadError: { error in
+                ClaudeLoginWebView(url: reconnect.url, proxy: webProxy, store: webStore, controller: controller, onLoadError: { error in
                     withAnimation {
                         pageError = error.map { describe($0, proxy: reconnect.proxy) }
                     }
@@ -209,7 +214,7 @@ struct ClaudeConnectView: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
-            if let upstream = relay?.lastFailure {
+            if let upstream = webStore != nil ? BrowserSession.shared.lastFailure : relay?.lastFailure {
                 Text(verbatim: "relay: " + upstream)
                     .lineLimit(2)
             }
@@ -293,7 +298,7 @@ struct ClaudeConnectView: View {
 
 #if os(iOS)
     private func beginBackgroundTask() {
-        guard backgroundTask == .invalid, relay != nil else { return }
+        guard backgroundTask == .invalid, relay != nil || webStore != nil else { return }
         var task: UIBackgroundTaskIdentifier = .invalid
         task = UIApplication.shared.beginBackgroundTask(withName: "Claude sign-in") {
             UIApplication.shared.endBackgroundTask(task)
@@ -326,19 +331,27 @@ struct ClaudeConnectView: View {
         relay?.stop()
         relay = nil
         webProxy = nil
+        webStore = nil
         manualCode = ""
         withAnimation {
             failure = nil
         }
         do {
             let result = try await client.claudeReconnect()
-            let prepared = try await prepareProxy(result.proxy)
-            if Task.isCancelled {
-                prepared.relay?.stop()
-                return
+            if result.proxy != nil, let route = try? await BrowserSession.shared.prepare(), route == .hub {
+                if Task.isCancelled {
+                    return
+                }
+                webStore = BrowserSession.shared.store(for: .hub)
+            } else {
+                let prepared = try await prepareProxy(result.proxy)
+                if Task.isCancelled {
+                    prepared.relay?.stop()
+                    return
+                }
+                relay = prepared.relay
+                webProxy = prepared.proxy
             }
-            relay = prepared.relay
-            webProxy = prepared.proxy
             withAnimation {
                 reconnect = result
             }
@@ -453,12 +466,12 @@ struct ClaudeConnectView: View {
         return (ClaudeLoginProxy(host: "127.0.0.1", port: Int(port), username: proxy.username, password: proxy.password), relay)
     }
 
-    private static func isLoopback(_ host: String) -> Bool {
+    static func isLoopback(_ host: String) -> Bool {
         let value = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
         return value == "localhost" || value == "::1" || value == "0.0.0.0" || value.hasPrefix("127.")
     }
 
-    private static func proxyHost(_ host: String) -> String {
+    static func proxyHost(_ host: String) -> String {
         guard isLoopback(host), let server = AccountStore.shared.credentials?.baseURL.host, !server.isEmpty, !isLoopback(server) else {
             return host
         }

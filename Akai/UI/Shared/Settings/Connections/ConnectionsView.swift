@@ -299,6 +299,19 @@ struct ConnectionsView: View {
             title: Text("From your Claude account"),
             footer: Text("New connectors are added and removed at claude.ai → Settings → Connectors.")
         ) {
+            Button(action: model.manageAtClaude) {
+                Text("Manage")
+                    .appFont(size: Metrics.type(17))
+                    .foregroundStyle(Palette.primary)
+                    .padding(.horizontal, 14)
+                    .scaledFrame(height: Metrics.control)
+                    .modifier(GlassCapsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel(Text("Manage connectors at claude.ai"))
+            .accessibilityIdentifier("connections.manage")
+        } content: {
             let items = model.claudeConnections
             if items.isEmpty {
                 ConnectionsRowFrame {

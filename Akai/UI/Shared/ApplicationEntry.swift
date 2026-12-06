@@ -15,6 +15,9 @@ struct ApplicationEntry: View {
     @State private var conversationStore = ConversationStore.shared
     @State private var appStore = AppStore.shared
     @State private var pairingError: String?
+#if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+#endif
 
     var body: some View {
         VStack {
@@ -42,6 +45,10 @@ struct ApplicationEntry: View {
             _ = await (me, list)
 #if DEBUG
             await chats.openRequestedChat()
+            if BrowserHook.isOn {
+                try? await Task.sleep(for: .seconds(1))
+                BrowserHook.start()
+            }
 #endif
         }
 #if os(macOS)
@@ -62,6 +69,7 @@ struct ApplicationEntry: View {
             }
             conversationStore.resumeIfNeeded()
             appStore.checkNow()
+            BrowserSession.shared.revive()
         }
         .onOpenURL { url in
             guard !accountStore.isSignedIn, let target = SignInView.pairingTarget(from: url.absoluteString) else { return }
@@ -78,6 +86,14 @@ struct ApplicationEntry: View {
         } message: {
             Text(pairingError ?? "")
         }
+        .environment(\.openURL, OpenURLAction { url in
+            Browser.handle(url)
+        })
+#if os(macOS)
+        .onAppear {
+            Browser.openWindow = openWindow
+        }
+#endif
         .preferredColorScheme(colorScheme.toiOSFormat)
     }
 }

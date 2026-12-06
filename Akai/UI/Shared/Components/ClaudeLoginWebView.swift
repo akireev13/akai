@@ -51,6 +51,7 @@ final class ClaudeLoginController {
 struct ClaudeLoginWebView: View {
     let url: URL
     var proxy: ClaudeLoginProxy?
+    var store: WKWebsiteDataStore? = nil
     var controller: ClaudeLoginController? = nil
     var onLoadError: (Error?) -> Void = { _ in }
     var onCode: (String) -> Void
@@ -64,6 +65,7 @@ struct ClaudeLoginWebView: View {
         ClaudeLoginWebContainer(
             url: url,
             proxy: proxy,
+            store: store,
             controller: controller,
             onLoadError: { error in onLoadError(error) },
             onCode: { code in onCode(code) },
@@ -122,6 +124,9 @@ struct ClaudeLoginWebView: View {
     }
 
     private var identity: String {
+        if store != nil {
+            return "browser\n" + url.absoluteString
+        }
         guard let proxy else { return url.absoluteString }
         return [url.absoluteString, proxy.host, String(proxy.port), proxy.username ?? "", proxy.password ?? ""]
             .joined(separator: "\n")
@@ -131,6 +136,7 @@ struct ClaudeLoginWebView: View {
 private struct ClaudeLoginWebContainer {
     let url: URL
     let proxy: ClaudeLoginProxy?
+    let store: WKWebsiteDataStore?
     let controller: ClaudeLoginController?
     let onLoadError: (Error?) -> Void
     let onCode: (String) -> Void
@@ -168,7 +174,7 @@ extension ClaudeLoginWebContainer: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> WKWebView {
-        let webView = context.coordinator.makeWebView(url: url, proxy: proxy)
+        let webView = context.coordinator.makeWebView(url: url, proxy: proxy, store: store)
         controller?.webView = webView
         return webView
     }
@@ -188,7 +194,7 @@ extension ClaudeLoginWebContainer: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> WKWebView {
-        let webView = context.coordinator.makeWebView(url: url, proxy: proxy)
+        let webView = context.coordinator.makeWebView(url: url, proxy: proxy, store: store)
         controller?.webView = webView
         return webView
     }
@@ -236,12 +242,12 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
         self.popup = popup
     }
 
-    func makeWebView(url: URL, proxy: ClaudeLoginProxy?) -> WKWebView {
+    func makeWebView(url: URL, proxy: ClaudeLoginProxy?, store: WKWebsiteDataStore?) -> WKWebView {
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = Self.dataStore(for: proxy)
+        configuration.websiteDataStore = store ?? Self.dataStore(for: proxy)
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
         let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.customUserAgent = Self.safariUserAgent
+        webView.customUserAgent = BrowserIdentity.safariUserAgent
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
@@ -277,41 +283,6 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
         }
         dataStore.proxyConfigurations = [configuration]
         return dataStore
-    }
-
-    private static var safariUserAgent: String {
-        let os = ProcessInfo.processInfo.operatingSystemVersion
-        let safari = "\(Self.safariMajor(os.majorVersion)).\(os.minorVersion)"
-        let desktop = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/\(safari) Safari/605.1.15"
-#if os(iOS)
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            return desktop
-        }
-        var system = "\(os.majorVersion)_\(os.minorVersion)"
-        if os.patchVersion > 0 {
-            system += "_\(os.patchVersion)"
-        }
-        return "Mozilla/5.0 (iPhone; CPU iPhone OS \(system) like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/\(safari) Mobile/15E148 Safari/604.1"
-#else
-        return desktop
-#endif
-    }
-
-    private static func safariMajor(_ systemMajor: Int) -> Int {
-#if os(macOS)
-        switch systemMajor {
-        case ..<14:
-            return 16
-        case 14:
-            return 17
-        case 15:
-            return 18
-        default:
-            return systemMajor
-        }
-#else
-        return systemMajor
-#endif
     }
 
     private func observe(_ webView: WKWebView) {
@@ -429,7 +400,7 @@ private final class ClaudeLoginWebCoordinator: NSObject, WKNavigationDelegate, W
         }
         controller?.record("new window → \(ClaudeLoginController.place(navigationAction.request.url))")
         let child = WKWebView(frame: webView.bounds, configuration: configuration)
-        child.customUserAgent = Self.safariUserAgent
+        child.customUserAgent = BrowserIdentity.safariUserAgent
         child.navigationDelegate = self
         child.uiDelegate = self
         child.publisher(for: \.url)

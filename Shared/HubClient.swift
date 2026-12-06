@@ -311,6 +311,10 @@ final class HubClient: @unchecked Sendable {
         try await send("POST", "/x/claude/reconnect", timeout: 90)
     }
 
+    func browser() async throws -> HubBrowser {
+        try await send("GET", "/x/browser")
+    }
+
     func claudeCode(_ code: String) async throws -> HubCodeResult {
         let (data, response) = try await session.data(for: request("POST", "/x/claude/code", json: ["code": code], timeout: 120))
         if let http = response as? HTTPURLResponse, http.statusCode == 400, let result = try? decoder.decode(HubCodeResult.self, from: data) {

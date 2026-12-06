@@ -59,6 +59,14 @@ struct AkaiApp: App {
         .defaultSize(width: 560, height: 720)
         .windowResizability(.contentMinSize)
 
+        WindowGroup(id: BrowserWindow.id, for: BrowserTarget.self) { $target in
+            BrowserWindow(target: target)
+                .appLanguage()
+                .appTextScale()
+        }
+        .defaultSize(width: 1100, height: 780)
+        .windowToolbarStyle(.unified(showsTitle: false))
+
         MenuBarExtra(isInserted: Binding(get: { macAccess.showsMenuBarItem }, set: { inserted in
             if !inserted && macAccess.showsMenuBarItem {
                 macAccess.setMenuBar(false)

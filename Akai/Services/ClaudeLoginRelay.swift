@@ -46,6 +46,16 @@ final class ClaudeLoginRelay: @unchecked Sendable {
         queue.sync { failure }
     }
 
+    var isListening: Bool {
+        queue.sync {
+            guard !stopped, let listener else { return false }
+            if case .ready = listener.state {
+                return true
+            }
+            return false
+        }
+    }
+
     func start() async throws -> UInt16 {
         try await withCheckedThrowingContinuation { continuation in
             queue.async {
@@ -88,6 +98,7 @@ final class ClaudeLoginRelay: @unchecked Sendable {
             switch state {
             case .ready:
                 self.port = listener.port
+                self.restarts = 0
                 self.resume(.success(listener.port?.rawValue ?? 0))
             case .failed(let error):
                 listener.cancel()

@@ -265,6 +265,11 @@ struct SettingsView: View {
                 }
             }
 
+            Button(action: { Browser.open(Browser.claude) }) {
+                Label("Open claude.ai", systemImage: "safari")
+            }
+            .accessibilityIdentifier("settings.open-claude")
+
             if let claudeError {
                 Text(claudeError)
                     .appFont(size: 14)

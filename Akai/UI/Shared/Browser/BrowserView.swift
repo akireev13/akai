@@ -1,0 +1,396 @@
+import SwiftUI
+import WebKit
+#if os(iOS)
+import UIKit
+#endif
+
+struct BrowserView: View {
+    enum Chrome {
+        case bar
+        case toolbar
+    }
+
+    @State private var page: BrowserPage
+    private let chrome: Chrome
+    private let closeTitle: LocalizedStringKey?
+    private let close: () -> Void
+    private let onTitle: (String) -> Void
+
+    @State private var address = ""
+    @FocusState private var editing: Bool
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(url: URL, callback: String? = nil, onCallback: @escaping (String) -> Void = { _ in }, chrome: Chrome = .bar, closeTitle: LocalizedStringKey? = "Done", close: @escaping () -> Void = {}, onTitle: @escaping (String) -> Void = { _ in }) {
+        let page = BrowserPage(start: url, callback: callback)
+        page.onCallback = onCallback
+        _page = State(initialValue: page)
+        self.chrome = chrome
+        self.closeTitle = closeTitle
+        self.close = close
+        self.onTitle = onTitle
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if chrome == .bar {
+                topBar
+            }
+            ZStack(alignment: .top) {
+                content
+                if page.isLoading && page.route != nil {
+                    ProgressView(value: min(max(page.progress, 0.05), 1))
+                        .progressViewStyle(.linear)
+                        .tint(Palette.primary)
+                        .controlSize(.small)
+                        .transition(.opacity)
+                        .accessibilityLabel(Text("Loading"))
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: page.isLoading)
+#if os(iOS)
+            bottomBar
+#endif
+        }
+        .background(Palette.background.ignoresSafeArea())
+#if os(macOS)
+        .toolbar {
+            if chrome == .toolbar {
+                ToolbarItemGroup(placement: .navigation) {
+                    backButton
+                    forwardButton
+                }
+                ToolbarItem(placement: .principal) {
+                    addressField
+                        .frame(minWidth: 280, idealWidth: 560, maxWidth: 640)
+                }
+                ToolbarItemGroup(placement: .primaryAction) {
+                    shareButton
+                    externalButton
+                }
+            }
+        }
+        .navigationTitle(page.title.isEmpty ? page.host : page.title)
+#endif
+        .task {
+            if page.route == nil {
+                await page.prepare()
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                BrowserSession.shared.revive()
+            }
+        }
+        .onChange(of: page.title) { _, title in
+            onTitle(title)
+        }
+#if os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+            guard let field = note.object as? UITextField, field.text == address, !address.isEmpty else { return }
+            DispatchQueue.main.async {
+                field.selectAll(nil)
+            }
+        }
+#endif
+        .background {
+            Button(action: focusAddress) {
+                EmptyView()
+            }
+            .keyboardShortcut("l", modifiers: .command)
+            .opacity(0)
+            .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let route = page.route {
+            ZStack {
+                BrowserWebView(page: page, store: BrowserSession.shared.store(for: route))
+                    .accessibilityIdentifier("browser.web")
+                if let failure = page.failure {
+                    failureView(message: String(localized: "This page did not open."), detail: failure) {
+                        page.reload()
+                    }
+                }
+                if let popup = page.popup {
+                    popupView(popup)
+                        .transition(.move(edge: .bottom))
+                }
+            }
+            .animation(.easeOut(duration: 0.25), value: page.popup)
+        } else if let failure = page.setupFailure {
+            failureView(message: String(localized: "The browser could not connect through your server."), detail: failure) {
+                page.retrySetup()
+            }
+        } else {
+            VStack(spacing: 12) {
+                ProgressView()
+                Text("Connecting through your server…")
+                    .appFont(size: 14)
+                    .foregroundStyle(Palette.secondaryText)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func failureView(message: String, detail: String?, retry: @escaping () -> Void) -> some View {
+        VStack {
+            ConnectionsMessageCard(tone: .failure, message: message, detail: detail) {
+                Button(action: retry) {
+                    ConnectionsCapsule(title: Text("Try again"), prominent: false)
+                }
+                .buttonStyle(PressStyle())
+            }
+            .frame(maxWidth: 520)
+            .padding(.horizontal, 16)
+            .padding(.top, 48)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Palette.background)
+        .transition(.opacity)
+    }
+
+    private func popupView(_ webView: WKWebView) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text(verbatim: webView.url?.host(percentEncoded: false) ?? "")
+                    .appFont(size: 14)
+                    .foregroundStyle(Palette.secondaryText)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer()
+                Button(action: page.closePopup) {
+                    Image(systemName: "xmark")
+                        .appFont(size: 15, weight: .semibold)
+                        .foregroundStyle(Palette.text)
+                        .padding(10)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Close"))
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, 4)
+            Divider()
+            BrowserPopupHost(webView: webView)
+        }
+        .background(Palette.background)
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 10) {
+            if let closeTitle {
+                Button(action: close) {
+                    Text(closeTitle)
+                        .appFont(size: 17, weight: .semibold)
+                        .foregroundStyle(Palette.text)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("browser.close")
+            }
+#if os(macOS)
+            backButton
+            forwardButton
+#endif
+            addressField
+#if os(macOS)
+            shareButton
+            externalButton
+#endif
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.bar)
+        .overlay(alignment: .bottom) {
+            Divider()
+        }
+    }
+
+#if os(iOS)
+    private var bottomBar: some View {
+        HStack {
+            backButton
+            Spacer()
+            forwardButton
+            Spacer()
+            shareButton
+            Spacer()
+            externalButton
+        }
+        .padding(.horizontal, 24)
+        .frame(height: 48)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+        .overlay(alignment: .top) {
+            Divider()
+        }
+    }
+#endif
+
+    private var addressField: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: addressRadius, style: .continuous)
+                .fill(Palette.control)
+
+            TextField("Search or enter website name", text: $address)
+                .focused($editing)
+                .textFieldStyle(.plain)
+                .appFont(size: addressSize)
+                .foregroundStyle(Palette.text)
+                .autocorrectionDisabled()
+#if os(iOS)
+                .textInputAutocapitalization(.never)
+                .keyboardType(.webSearch)
+                .submitLabel(.go)
+#endif
+                .onSubmit(submit)
+                .padding(.horizontal, 12)
+                .opacity(editing ? 1 : 0)
+                .accessibilityIdentifier("browser.address.field")
+
+            if !editing {
+                Button(action: focusAddress) {
+                    HStack(spacing: 5) {
+                        if page.isSecure {
+                            Image(systemName: "lock.fill")
+                                .appFont(size: addressSize - 5)
+                                .foregroundStyle(Palette.secondaryText)
+                                .accessibilityHidden(true)
+                        }
+                        Text(verbatim: page.host)
+                            .appFont(size: addressSize)
+                            .foregroundStyle(Palette.text)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .padding(.horizontal, 34)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Address"))
+                .accessibilityValue(Text(verbatim: page.url?.absoluteString ?? ""))
+                .accessibilityIdentifier("browser.address")
+
+                HStack {
+                    Spacer()
+                    reloadButton
+                }
+            }
+        }
+        .frame(height: addressHeight)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var reloadButton: some View {
+        Button(action: {
+            if page.isLoading {
+                page.stop()
+            } else {
+                page.reload()
+            }
+        }) {
+            Image(systemName: page.isLoading ? "xmark" : "arrow.clockwise")
+                .appFont(size: addressSize - 3, weight: .medium)
+                .foregroundStyle(Palette.text)
+                .frame(width: 32, height: addressHeight)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("r", modifiers: .command)
+        .accessibilityLabel(page.isLoading ? Text("Stop") : Text("Reload"))
+        .accessibilityIdentifier("browser.reload")
+    }
+
+    private var backButton: some View {
+        toolButton("chevron.backward", label: Text("Back"), id: "browser.back", enabled: page.canGoBack, action: page.goBack)
+            .keyboardShortcut("[", modifiers: .command)
+    }
+
+    private var forwardButton: some View {
+        toolButton("chevron.forward", label: Text("Forward"), id: "browser.forward", enabled: page.canGoForward, action: page.goForward)
+            .keyboardShortcut("]", modifiers: .command)
+    }
+
+    @ViewBuilder
+    private var shareButton: some View {
+        if let url = page.url {
+            ShareLink(item: url) {
+                toolGlyph("square.and.arrow.up", enabled: true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Share"))
+            .accessibilityIdentifier("browser.share")
+        } else {
+            toolGlyph("square.and.arrow.up", enabled: false)
+        }
+    }
+
+    private var externalButton: some View {
+        toolButton(externalIcon, label: externalLabel, id: "browser.external", enabled: page.url != nil) {
+            if let url = page.url {
+                Browser.openExternally(url)
+            }
+        }
+    }
+
+    private func toolButton(_ systemImage: String, label: Text, id: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            toolGlyph(systemImage, enabled: enabled)
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+
+    private func toolGlyph(_ systemImage: String, enabled: Bool) -> some View {
+        Image(systemName: systemImage)
+            .appFont(size: glyphSize, weight: .regular)
+            .foregroundStyle(enabled ? Palette.text : Palette.tertiaryText)
+            .frame(width: glyphFrame, height: glyphFrame)
+            .contentShape(Rectangle())
+    }
+
+    private func focusAddress() {
+        address = page.url?.absoluteString ?? ""
+        editing = true
+    }
+
+    private func submit() {
+        let text = address
+        editing = false
+        page.go(to: text)
+    }
+
+    private var externalIcon: String {
+        "safari"
+    }
+
+    private var externalLabel: Text {
+#if os(iOS)
+        Text("Open in Safari")
+#else
+        Text("Open in Browser")
+#endif
+    }
+
+#if os(iOS)
+    private let addressHeight: CGFloat = 38
+    private let addressRadius: CGFloat = 12
+    private let addressSize: CGFloat = 16
+    private let glyphSize: CGFloat = 20
+    private let glyphFrame: CGFloat = 44
+#else
+    private let addressHeight: CGFloat = 30
+    private let addressRadius: CGFloat = 8
+    private let addressSize: CGFloat = 13
+    private let glyphSize: CGFloat = 15
+    private let glyphFrame: CGFloat = 28
+#endif
+}
