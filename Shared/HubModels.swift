@@ -438,10 +438,12 @@ struct HubRunEvent: Decodable {
     let userMessageID: String?
     let messageID: String?
     let followupRunID: String?
+    let timestamp: Double?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: DynamicKey.self)
         event = (c.string("type") ?? c.string("event") ?? "").lowercased()
+        timestamp = c.double("timestamp")
         let data = try? c.nestedContainer(keyedBy: DynamicKey.self, forKey: DynamicKey("data"))
         var files = c.decode("files", as: [Lenient<HubFile>].self)?.compactMap(\.value) ?? []
         if files.isEmpty, let data {

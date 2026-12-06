@@ -903,16 +903,21 @@ def sidebar():
                          C(CT, "width: IconSize.sm,", n=1, after="} else if (isLoading || isGenerating) {")],
         "a 16 spinner in place of the date while the server generates",
         [S(CHL, "case .working:", n=1, after=row_fn), S(CHL, "ProgressView()", n=1, after=(row_fn, "case .working:")), S(CHL, ".scaledFrame(width: Metrics.type(16), height: Metrics.type(16))", n=1, after=(row_fn, "case .working:")), S(STORE, "func activity(for conversation: Conversation) -> Activity {")],
-        "a small `ProgressView` in a type(16) box in place of the date while the chat has queued or running runs (the server's `runs` or the device's own)")
+        "a small `ProgressView` in a type(16) box in place of the date while the chat has a running run (the server's `runs` or the device's own)")
     row("Chat waiting for an answer", [C(CT, "if (isAwaitingApproval && !isLoading) {"), C(CT, "Platform.isIOS", n=1, after="if (isAwaitingApproval && !isLoading) {"),
                                        C(CT, "color: theme.warning,", n=1, after="if (isAwaitingApproval && !isLoading) {"), C(CT, "size: IconSize.sm,", n=1, after="if (isAwaitingApproval && !isLoading) {")],
         "hand_raised_fill 16 in warning, in place of the spinner while a tool call waits for approval",
         [S(CHL, "case .waiting:", n=1, after=row_fn), S(CHL, 'Image(systemName: "hand.raised.fill")'), S(CHL, ".foregroundStyle(Palette.warning)", n=1, after=(row_fn, "case .waiting:")), S(CHL, ".appFont(size: Metrics.type(16))", n=1, after=(row_fn, "case .waiting:"))],
         "hand.raised.fill type(16) in `warning`, in place of the spinner while a run waits on an approval card or a question")
+    row("Queued chat", None, "— (no chat-level queued state)",
+        [S(CHL, "case .queued:", n=1, after=row_fn), S(CHL, 'Image(systemName: "clock")', n=1, after=(row_fn, "case .queued:")), S(CHL, ".foregroundStyle(Palette.secondaryText)", n=1, after=(row_fn, "case .queued:")),
+         S(CHL, ".appFont(size: Metrics.type(15))", n=1, after=(row_fn, "case .queued:")), S(STORE, "return local.isEmpty && remote.isEmpty ? .idle : .queued")],
+        "clock type(15) in `secondaryText` in a type(16) box in place of the date while every run of the chat is queued",
+        DEVIATION + "Andrei: a chat waiting for a free place among the person's four chats must show that it waits; it takes the clock of the queued caption instead of a spinner.")
     row("Working labels", [C(EN, '"chatWaitingForApproval": "Waiting for approval",'), C(RU, '"chatWaitingForApproval": "Ожидает подтверждения",')],
         "spoken and tooltip: “Waiting for approval” / «Ожидает подтверждения»",
-        [S(CHL, '.accessibilityValue(activityLabel(state))'), xc("Claude is working", "Claude работает"), xc("Waiting for your answer", "Ждёт вашего ответа")],
-        "the row's value and tooltip: “Claude is working” / «Claude работает», “Waiting for your answer” / «Ждёт вашего ответа»",
+        [S(CHL, '.accessibilityValue(activityLabel(state))'), xc("Claude is working", "Claude работает"), xc("Waiting for your answer", "Ждёт вашего ответа"), xc("Queued", "В очереди")],
+        "the row's value and tooltip: “Claude is working” / «Claude работает», “Waiting for your answer” / «Ждёт вашего ответа», “Queued” / «В очереди»",
         DEVIATION + "Claude's questions wait on the same mark, so the label names an answer, not an approval; the spinner gets a spoken label too.")
     row("Unread dot", [C(CT, "const double kSidebarUnreadDotDiameter = 8;"), C(CT, "color: theme.textPrimary,", n=1, after="key: const ValueKey<String>('conversation-unread-indicator'),"),
                        C(CT, "if (unread) ...[unreadDot, const SizedBox(width: Spacing.sm)],")],

@@ -146,6 +146,13 @@ struct ConversationHistoryList: View {
                         .scaledFrame(width: Metrics.type(16), height: Metrics.type(16))
                         .help(Text("Claude is working"))
                         .transition(.opacity)
+                case .queued:
+                    Image(systemName: "clock")
+                        .appFont(size: Metrics.type(15))
+                        .foregroundStyle(Palette.secondaryText)
+                        .scaledFrame(width: Metrics.type(16), height: Metrics.type(16))
+                        .help(Text("Queued"))
+                        .transition(.opacity)
                 case .idle:
                     Text(verbatim: RecencyStamp.text(conversation.updatedAt))
                         .appFont(size: Metrics.type(15))
@@ -199,6 +206,8 @@ private func activityLabel(_ state: ConversationStore.Activity) -> Text {
     switch state {
     case .working:
         return Text("Claude is working")
+    case .queued:
+        return Text("Queued")
     case .waiting:
         return Text("Waiting for your answer")
     case .idle:

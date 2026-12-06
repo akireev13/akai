@@ -340,15 +340,14 @@ struct ThinkingRow: View {
                 .scaledFrame(width: Metrics.type(28), height: Metrics.type(28))
                 .opacity(pulse ? 0.75 : 0.3)
                 .scaleEffect(pulse ? 1 : 0.88)
+                .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulse)
             Text("Thinking…")
                 .appFont(size: Metrics.type(17))
                 .foregroundStyle(Palette.secondaryText)
         }
         .scaledFrame(height: Metrics.control)
         .onAppear {
-            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) {
-                pulse = true
-            }
+            pulse = true
         }
         .accessibilityElement(children: .combine)
     }
