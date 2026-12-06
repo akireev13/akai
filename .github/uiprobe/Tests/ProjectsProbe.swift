@@ -468,13 +468,20 @@ final class ProjectsProbe: ProbeCase {
         }
     }
 
-    private func checkOutside(_ chat: String, of project: String) {
+    private func checkOutside(_ chat: String, of project: String, like other: String = "ses_two") {
         let row = chatRow(chat)
         let projectRow = byID("sidebar.project", label: project)
         let recent = element("Недавние", exact: true)
-        note("outside row \(row.frame); project row \(projectRow.frame); Недавние \(recent.exists ? "\(recent.frame)" : "none")")
+        let neighbour = chatRow(other)
+        note("outside row \(row.frame); \(other) row \(neighbour.exists ? "\(neighbour.frame)" : "none"); project row \(projectRow.frame); Недавние \(recent.exists ? "\(recent.frame)" : "none")")
         if recent.exists, row.exists, recent.frame.minY > projectRow.frame.minY {
             XCTAssertGreaterThan(row.frame.minY, recent.frame.minY, "The chat moved out is not in Недавние")
+        }
+        guard row.exists else { return }
+        if neighbour.exists, neighbour.frame.height > 0 {
+            XCTAssertEqual(row.frame.minX, neighbour.frame.minX, accuracy: 1, "The chat moved out of «\(project)» is still indented like a project chat: row \(row.frame), \(other) \(neighbour.frame)")
+        } else if projectRow.exists {
+            XCTAssertLessThanOrEqual(row.frame.minX, projectRow.frame.minX + 10, "The chat moved out of «\(project)» is still indented like a project chat: row \(row.frame), project \(projectRow.frame)")
         }
     }
 
