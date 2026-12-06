@@ -39,7 +39,7 @@ struct ChatAttachment: Identifiable, Hashable, Codable {
     var path: String?
     var modified: Double?
     var etag: String?
-    var kind: String?
+    var itemKind: String?
     var folder: String?
     var mac: String?
     var macName: String?
@@ -54,7 +54,7 @@ struct ChatAttachment: Identifiable, Hashable, Codable {
     }
 
     var isMacFolder: Bool {
-        kind == Self.macFolderKind
+        itemKind == Self.macFolderKind
     }
 
     var isImage: Bool {
@@ -133,7 +133,7 @@ struct ChatAttachment: Identifiable, Hashable, Codable {
     init(_ file: HubFile) {
         self.init(id: file.path ?? file.url?.absoluteString ?? UUID().uuidString, name: file.name, mime: file.mime, size: file.size, url: file.url, path: file.path, modified: file.modified, etag: file.etag)
         if file.kind == Self.macFolderKind {
-            kind = file.kind
+            itemKind = file.kind
             folder = file.folder
             mac = file.mac
             macName = file.macName
@@ -143,7 +143,7 @@ struct ChatAttachment: Identifiable, Hashable, Codable {
 
     static func macFolder(id: String, name: String, path: String, mac: String? = nil, macName: String?) -> ChatAttachment {
         var item = ChatAttachment(id: "mac::\(id)", name: name, path: path)
-        item.kind = macFolderKind
+        item.itemKind = macFolderKind
         item.folder = id
         item.mac = mac
         item.macName = macName
