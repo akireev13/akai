@@ -131,6 +131,29 @@ print(fallback)
   scenario=background runshot iphone-background-sidebar-dark dark ses_build -AkaiShowSidebar 1
   scenario=background runshot iphone-background-wake light ses_export
   scenario=background runshot iphone-background-wake-dark dark ses_export
+
+  projectshot() {
+    local name=$1 appearance=$2
+    shift 2
+    fake_start projects-shots
+    xcrun simctl ui "$device" appearance "$appearance"
+    xcrun simctl terminate "$device" dev.kireyeu.akai >/dev/null 2>&1 || true
+    xcrun simctl launch "$device" dev.kireyeu.akai -AkaiHubURL "$hub" -AkaiHubKey screens -AppleLanguages "(ru)" -AppleLocale ru_RU "$@"
+    sleep 10
+    xcrun simctl io "$device" screenshot "$out/$name.png"
+    for _ in 1 2 3 4; do
+      [ "$(stat -f%z "$out/$name.png")" -gt 80000 ] && break
+      sleep 6
+      xcrun simctl io "$device" screenshot "$out/$name.png"
+    done
+  }
+
+  projectshot iphone-projects-sidebar light -AkaiOpenChat ses_prices -AkaiShowSidebar 1
+  projectshot iphone-projects-sidebar-dark dark -AkaiOpenChat ses_prices -AkaiShowSidebar 1
+  projectshot iphone-project light -AkaiOpenProject prj_shop0000000000000000000
+  projectshot iphone-project-dark dark -AkaiOpenProject prj_shop0000000000000000000
+  projectshot iphone-project-chat light -AkaiOpenChat ses_prices
+  projectshot iphone-project-chat-dark dark -AkaiOpenChat ses_prices
   fake_stop
   xcrun simctl terminate "$device" dev.kireyeu.akai >/dev/null 2>&1 || true
   xcrun simctl shutdown "$device" || true
@@ -162,6 +185,15 @@ macshot_hub() {
   fake_start "${scenario:-shots}"
   rm -f "$containers/$name.window" "$HOME/Documents/$name.window" "$containers/$name.info" "$HOME/Documents/$name.info"
   "$app/Contents/MacOS/Akai" -AkaiHubURL "$hub" -AkaiHubKey screens -AkaiOpenChat "$chat" -AkaiSnapshot "$name" -AkaiWindow fit -AppleInterfaceStyle "$style" -AppleLanguages "(ru)" -AppleLocale ru_RU &
+  capture "$name" $!
+}
+
+macshot_project() {
+  local name=$1 style=$2
+  shift 2
+  fake_start projects-shots
+  rm -f "$containers/$name.window" "$HOME/Documents/$name.window" "$containers/$name.info" "$HOME/Documents/$name.info"
+  "$app/Contents/MacOS/Akai" -AkaiHubURL "$hub" -AkaiHubKey screens -AkaiSnapshot "$name" -AkaiWindow fit -AppleInterfaceStyle "$style" -AppleLanguages "(ru)" -AppleLocale ru_RU "$@" &
   capture "$name" $!
 }
 
@@ -254,6 +286,10 @@ scenario=background macshot_hub mac-background ses_build Light
 scenario=background macshot_hub mac-background-dark ses_build Dark
 scenario=background macshot_hub mac-background-wake ses_export Light
 scenario=background macshot_hub mac-background-wake-dark ses_export Dark
+macshot_project mac-project Light -AkaiOpenProject prj_shop0000000000000000000
+macshot_project mac-project-dark Dark -AkaiOpenProject prj_shop0000000000000000000
+macshot_project mac-project-chat Light -AkaiOpenChat ses_prices
+macshot_project mac-project-chat-dark Dark -AkaiOpenChat ses_prices
 fake_stop
 
 ls -la "$out"
