@@ -50,6 +50,7 @@ struct ChatMenuDialogs: ViewModifier {
     @Binding var action: ChatMenuAction?
     @State private var title = ""
     @State private var target: Conversation?
+    @State private var moving: Conversation?
 
     private func binding(_ kind: ChatMenuAction) -> Binding<Bool> {
         Binding(get: { action == kind }, set: { if !$0 { action = nil } })
@@ -66,10 +67,8 @@ struct ChatMenuDialogs: ViewModifier {
                     }
                 }
             }
-            .sheet(isPresented: binding(.move)) {
-                if let target {
-                    MoveToProjectView(conversation: target)
-                }
+            .sheet(item: $moving) { conversation in
+                MoveToProjectView(conversation: conversation)
             }
             .confirmationDialog(String(localized: "Delete this chat?"), isPresented: binding(.delete), titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
@@ -87,6 +86,10 @@ struct ChatMenuDialogs: ViewModifier {
                 guard action != nil else { return }
                 target = conversationStore.selectedConversation
                 title = target?.name ?? ""
+                if action == .move {
+                    moving = target
+                    self.action = nil
+                }
             }
     }
 }

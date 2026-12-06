@@ -459,7 +459,7 @@ struct ProjectView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
 
-            if busy.contains("folder:" + folder.id) {
+            if busy.contains("folders") {
                 ConnectionsPending()
                     .padding(.leading, ConnectionsLook.trailingGap)
             } else {
@@ -602,7 +602,7 @@ struct ProjectView: View {
     }
 
     private func removeFolder(_ folder: HubProjectFolder) {
-        perform("folder:" + folder.id) {
+        perform("folders") {
             try await projectStore.removeFolder(project, folder)
         }
     }

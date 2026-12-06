@@ -12,6 +12,7 @@ final class ProjectStore {
     private(set) var macs: [HubMac] = []
 
     @ObservationIgnored private var loading = false
+    @ObservationIgnored private var changes = 0
 
     init() {
         projects = ChatCache.loadProjects()
@@ -39,6 +40,7 @@ final class ProjectStore {
     }
 
     func reset() {
+        changes += 1
         projects = []
         macs = []
         UserDefaults.standard.removeObject(forKey: Self.enabledKey)
@@ -58,12 +60,18 @@ final class ProjectStore {
             }
             return
         }
+        let start = changes
         do {
             let list = try await client.projects()
+            guard changes == start else { return }
+            let vanished = Set(projects.map(\.id)).subtracting(list.map(\.id))
             withAnimation {
                 projects = list
             }
             ChatCache.saveProjects(list)
+            for id in vanished {
+                ConversationStore.shared.removeProjectChats(id)
+            }
         } catch {
             AccountStore.shared.handle(error)
         }
@@ -71,8 +79,11 @@ final class ProjectStore {
 
     func refresh(_ id: String) async {
         guard let client else { return }
+        let start = changes
         do {
-            store(try await client.project(id))
+            let project = try await client.project(id)
+            guard changes == start else { return }
+            store(project)
         } catch {
             if case HubError.server(let status, _, _) = error, status == 404 {
                 forget(id)
@@ -100,6 +111,7 @@ final class ProjectStore {
     }
 
     private func forget(_ id: String) {
+        changes += 1
         withAnimation {
             projects.removeAll { $0.id == id }
         }
@@ -108,8 +120,10 @@ final class ProjectStore {
     }
 
     private func run(_ id: String, _ body: (HubClient) async throws -> HubProject?) async throws {
+        changes += 1
         do {
             if let updated = try await body(try require()) {
+                changes += 1
                 store(updated)
             } else {
                 await refresh(id)
@@ -117,15 +131,17 @@ final class ProjectStore {
         } catch {
             AccountStore.shared.handle(error)
             if case HubError.server(_, let code, _) = error, code == "not_found" || code == "project_not_found" {
-                forget(id)
+                await refresh(id)
             }
             throw error
         }
     }
 
     func create(name: String, description: String) async throws -> HubProject {
+        changes += 1
         do {
             let project = try await require().createProject(name: name, description: description)
+            changes += 1
             store(project)
             return project
         } catch {
@@ -153,6 +169,7 @@ final class ProjectStore {
     }
 
     func delete(_ project: HubProject) async throws {
+        changes += 1
         do {
             try await require().deleteProject(project.id)
         } catch {
@@ -171,6 +188,9 @@ final class ProjectStore {
             return try await require().projectSkill(project.id, name: name)
         } catch {
             AccountStore.shared.handle(error)
+            if case HubError.server(_, let code, _) = error, code == "not_found" {
+                await refresh(project.id)
+            }
             throw error
         }
     }
@@ -287,8 +307,10 @@ enum ProjectFailure {
             return ConnectionsFailure(message: String(localized: "You already have 100 projects. Delete one to make a new one."))
         case "chat_busy":
             return ConnectionsFailure(message: String(localized: "Claude is still working in this chat. Move it when the answer is finished."))
-        case "not_found", "project_not_found":
+        case "project_not_found":
             return ConnectionsFailure(message: String(localized: "This project no longer exists."))
+        case "not_found":
+            return ConnectionsFailure(message: String(localized: "It's already gone. The list is up to date now."))
         case "invalid_skill":
             return ConnectionsFailure(message: String(localized: "This file is not a skill."), detail: detail)
         case "timeout":

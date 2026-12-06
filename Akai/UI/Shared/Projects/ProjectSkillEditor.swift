@@ -111,11 +111,11 @@ struct ProjectSkillEditor: View {
     }
 
     private var detailsProblem: String? {
-        trimmedDetails.count > 1024 ? String(localized: "Up to 1,024 characters.") : nil
+        trimmedDetails.unicodeScalars.count > 1024 ? String(localized: "Up to 1,024 characters.") : nil
     }
 
     private var bodyProblem: String? {
-        instructions.count > 100_000 ? String(localized: "Up to 100,000 characters.") : nil
+        instructions.unicodeScalars.count > 100_000 ? String(localized: "Up to 100,000 characters.") : nil
     }
 
     private var changed: Bool {
@@ -124,7 +124,7 @@ struct ProjectSkillEditor: View {
     }
 
     private var canSubmit: Bool {
-        !submitting && !loading && !deleting && !name.isEmpty && titleProblem == nil && !trimmedDetails.isEmpty && detailsProblem == nil && bodyProblem == nil && changed
+        !submitting && !loading && !deleting && (existingName == nil || original != nil) && !name.isEmpty && titleProblem == nil && !trimmedDetails.isEmpty && detailsProblem == nil && bodyProblem == nil && changed
     }
 
     var body: some View {

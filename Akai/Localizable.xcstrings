@@ -2529,6 +2529,16 @@
         }
       }
     },
+    "It's already gone. The list is up to date now.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этого уже нет. Список обновлён."
+          }
+        }
+      }
+    },
     "Items moved: %lld": {
       "localizations": {
         "ru": {

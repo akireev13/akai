@@ -177,11 +177,11 @@ struct NewProjectView: View {
     }
 
     private var nameProblem: String? {
-        trimmedName.count > 100 ? String(localized: "Up to 100 characters.") : nil
+        trimmedName.unicodeScalars.count > 100 ? String(localized: "Up to 100 characters.") : nil
     }
 
     private var detailsProblem: String? {
-        trimmedDetails.count > 500 ? String(localized: "Up to 500 characters.") : nil
+        trimmedDetails.unicodeScalars.count > 500 ? String(localized: "Up to 500 characters.") : nil
     }
 
     private var canSubmit: Bool {
@@ -292,7 +292,7 @@ struct ProjectTextSheet: View {
     @FocusState private var focused: Bool
 
     private var problem: String? {
-        text.count > limit ? limitText : nil
+        text.unicodeScalars.count > limit ? limitText : nil
     }
 
     private var canSubmit: Bool {
@@ -553,6 +553,11 @@ struct ProjectDialogs: ViewModifier {
     @State private var describing: HubProject?
     @State private var deleting: HubProject?
 
+    private var nameFits: Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed.unicodeScalars.count <= 100
+    }
+
     func body(content: Content) -> some View {
         content
             .onChange(of: action) { _, action in
@@ -579,6 +584,9 @@ struct ProjectDialogs: ViewModifier {
                     }
                     renaming = nil
                 }
+                .disabled(!nameFits)
+            } message: {
+                Text("Up to 100 characters.")
             }
             .sheet(item: $describing) { project in
                 ProjectTextSheet(

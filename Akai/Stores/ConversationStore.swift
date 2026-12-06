@@ -312,6 +312,7 @@ final class ConversationStore {
         }
         park()
         selectedConversation = conversation
+        draftProjectID = nil
         failure = nil
         if let index = conversations.firstIndex(where: { $0.id == conversation.id }) {
             conversations[index].unread = false
@@ -856,6 +857,7 @@ final class ConversationStore {
             .filter { !$0.visibleContent.isEmpty }
             .map { ["role": $0.isUser ? "user" : "assistant", "content": $0.visibleContent] }
         let previous = selectedConversation
+        let project = previous == nil ? draftProjectID : previous?.projectID
         guard let client else { return }
         messages = before
         failure = nil
@@ -874,9 +876,9 @@ final class ConversationStore {
                 if let forked {
                     id = forked
                 } else {
-                    id = try await client.createSession(title: previous?.title, projectID: previous?.projectID)
+                    id = try await client.createSession(title: previous?.title, projectID: project)
                 }
-                let conversation = Conversation(id: id, title: previous?.title ?? "", preview: text, updatedAt: .now, projectID: previous?.projectID)
+                let conversation = Conversation(id: id, title: previous?.title ?? "", preview: text, updatedAt: .now, projectID: project)
                 withAnimation {
                     if let previous {
                         conversations.removeAll { $0.id == previous.id }
