@@ -57,6 +57,23 @@ class ProbeCase: XCTestCase {
         pause(1.5)
     }
 
+    var hubURL: String? {
+        ProcessInfo.processInfo.environment["PROBE_HUB"]
+    }
+
+    func launchHub(appearance: Appearance = .light, language: String = "ru", arguments: [String] = []) {
+        setAppearance(appearance)
+        app.launchArguments = [
+            "-AkaiHubURL", hubURL ?? "http://127.0.0.1:8765",
+            "-AkaiHubKey", "probe",
+            "-AppleLanguages", "(\(language))",
+            "-AppleLocale", language == "ru" ? "ru_RU" : "en_US",
+        ] + arguments
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "Akai did not come to the foreground")
+        pause(1.5)
+    }
+
     func setAppearance(_ appearance: Appearance) {
         host("appearance", appearance.rawValue)
     }

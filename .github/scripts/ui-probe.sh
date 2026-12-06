@@ -127,8 +127,31 @@ serve() {
 serve &
 server=$!
 
+fake_port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+fake_url="http://127.0.0.1:$fake_port"
+python3 "$root/.github/e2e/fake_hub.py" --port "$fake_port" > "$out/fake-hub.log" 2>&1 &
+fake=$!
+stop_fake() {
+  if [ -n "${fake:-}" ] && kill -0 "$fake" 2>/dev/null; then
+    kill "$fake" 2>/dev/null || true
+    wait "$fake" 2>/dev/null || true
+  fi
+  fake=""
+}
+trap stop_fake EXIT
+for _ in $(seq 1 50); do
+  curl -sf "$fake_url/health" >/dev/null && break
+  sleep 0.2
+done
+if curl -sf "$fake_url/health" >/dev/null; then
+  echo "Fake hub: $fake_url"
+else
+  echo "::warning::Fake hub did not start on $fake_url"
+  cat "$out/fake-hub.log" || true
+fi
+
 set +e
-TEST_RUNNER_PROBE_CHANNEL="$channel" TEST_RUNNER_PROBE_OUT="$out" xcodebuild test-without-building \
+TEST_RUNNER_PROBE_CHANNEL="$channel" TEST_RUNNER_PROBE_OUT="$out" TEST_RUNNER_PROBE_HUB="$fake_url" xcodebuild test-without-building \
   -project "$probe/UIProbe.xcodeproj" -scheme UIProbe \
   -destination "platform=iOS Simulator,id=$device" \
   -derivedDataPath "$root/.build-probe" \
@@ -140,6 +163,7 @@ set -e
 
 touch "$channel/quit"
 wait "$server" || true
+stop_fake
 
 if [ -d "$results" ]; then
   xcrun xcresulttool get test-results tests --path "$results" > "$out/tests.json" 2>/dev/null || true
