@@ -203,6 +203,31 @@ macshot mac-access-dark mac-access fit Dark on
 macshot mac-access-commands mac-access-commands fit Light on
 macshot mac-access-bottom mac-access-bottom fit Light on
 macshot mac-access-bottom-dark mac-access-bottom fit Dark on
+
+macmenu() {
+  local name=$1 style=$2
+  rm -f "$containers/$name.window" "$HOME/Documents/$name.window" "$containers/$name.info" "$HOME/Documents/$name.info"
+  "$app/Contents/MacOS/Akai" -AkaiDemo new -AkaiEffort max -AkaiSnapshot "$name" -AkaiClaude on -AkaiWindow fit -AppleInterfaceStyle "$style" -AppleLanguages "(ru)" -AppleLocale ru_RU &
+  local pid=$!
+  for _ in $(seq 1 30); do
+    sleep 1
+    if [ -s "$containers/$name.window" ] || [ -s "$HOME/Documents/$name.window" ]; then
+      break
+    fi
+  done
+  sleep 1
+  osascript "$PWD/.github/scripts/mac-menu.applescript" open "$pid" "Модель" >> "$out/mac-menu.log" 2>&1 || echo "::warning::No model menu for $name"
+  sleep 2
+  screencapture -x "$out/$name.png" || true
+  osascript "$PWD/.github/scripts/mac-menu.applescript" keys "$pid" 4 >> "$out/mac-menu.log" 2>&1 || echo "::warning::No effort menu for $name"
+  sleep 2
+  screencapture -x "$out/$name-effort.png" || true
+  kill "$pid" 2>/dev/null || true
+  sleep 1
+}
+
+macmenu mac-model-menu Light
+macmenu mac-model-menu-dark Dark
 cp "$containers/speech-voice-report.txt" "$out/mac-speech-voice-report.txt" 2>/dev/null || cp "$HOME/Documents/speech-voice-report.txt" "$out/mac-speech-voice-report.txt" 2>/dev/null || echo "::warning::No Mac speech voice report"
 for language in english russian; do
   "$app/Contents/MacOS/Akai" -AkaiDemo settings -AkaiClaude on -AppleLanguages "(ru)" -AppleLocale ru_RU -AkaiLanguage "$language" &
