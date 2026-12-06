@@ -26,6 +26,10 @@ struct SettingsView: View {
     @State private var claudeError: String?
     @State private var showConnections = SettingsDemo.opensConnections
     @State private var showMacAccess = SettingsDemo.opensMacAccess
+    @State private var nameDraft = ""
+    @State private var savingName = false
+    @State private var nameError: String?
+    @FocusState private var nameFocused: Bool
     @AppStorage(TextScale.storageKey) private var textScale: Double = TextScale.platformDefault
     @AppStorage(DictationLanguage.storageKey) private var dictationLanguage: DictationLanguage = .automatic
     @AppStorage(DictationRecognition.storageKey) private var dictationRecognition: DictationRecognition = .automatic
@@ -58,6 +62,17 @@ struct SettingsView: View {
         .toolbar(.hidden, for: .windowToolbar)
 #endif
         .preferredColorScheme(colorScheme.toiOSFormat)
+#if os(macOS)
+        .task {
+            for _ in 0..<10 {
+                try? await Task.sleep(for: .milliseconds(100))
+                if nameFocused {
+                    nameFocused = false
+                    return
+                }
+            }
+        }
+#endif
         .navigationDestination(isPresented: $showConnections) {
             ConnectionsView()
         }
@@ -112,7 +127,7 @@ struct SettingsView: View {
     }
 
     private var accountSection: some View {
-        Section(header: Text("Account").appFont(.headline)) {
+        Section {
             HStack(spacing: 12) {
                 Image(systemName: "person.crop.circle.fill")
                     .appFont(size: 34)
@@ -132,7 +147,94 @@ struct SettingsView: View {
                 }
             }
             .padding(.vertical, 4)
+
+            if canRename {
+                nameRow
+
+                if let nameError {
+                    Text(nameError)
+                        .appFont(size: 14)
+                        .foregroundStyle(Color(.systemRed))
+                }
+            }
+        } header: {
+            Text("Account").appFont(.headline)
+        } footer: {
+            if canRename {
+                Text("Claude uses this name in every chat. You can also ask Claude in a chat to call you something else.")
+                    .appFont(.footnote)
+            }
         }
+        .onAppear {
+            if !nameFocused {
+                nameDraft = account.displayName
+            }
+        }
+        .onChange(of: account.displayName) { _, name in
+            if !nameFocused {
+                nameDraft = name
+            }
+        }
+        .onDisappear(perform: saveName)
+    }
+
+    private var canRename: Bool {
+#if DEBUG
+        if DemoMode.isOn {
+            return true
+        }
+#endif
+        return SpeechCapabilities.shared.flag("hub_display_name") == true
+    }
+
+    @ViewBuilder
+    private var nameRow: some View {
+#if os(iOS)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("What should Claude call you?")
+                .appFont(size: 13)
+                .foregroundStyle(Color(.systemGray))
+                .accessibilityHidden(true)
+            HStack(spacing: 8) {
+                nameField
+                    .textInputAutocapitalization(.words)
+                if savingName {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+#else
+        HStack(spacing: 8) {
+            nameField
+            if savingName {
+                ProgressView()
+                    .controlSize(.small)
+            }
+        }
+#endif
+    }
+
+    private var nameField: some View {
+        TextField(text: $nameDraft, prompt: Text("Your name")) {
+            Text("What should Claude call you?")
+        }
+        .focused($nameFocused)
+        .autocorrectionDisabled()
+        .submitLabel(.done)
+        .onSubmit(saveName)
+        .onChange(of: nameDraft) { _, value in
+            if value.count > 60 {
+                nameDraft = String(value.prefix(60))
+            }
+        }
+        .onChange(of: nameFocused) { _, focused in
+            if !focused {
+                saveName()
+            }
+        }
+        .accessibilityIdentifier("settings-display-name")
     }
 
     private var claudeSection: some View {
@@ -451,6 +553,28 @@ struct SettingsView: View {
                 claudeError = error.localizedDescription
             }
             disconnecting = false
+        }
+    }
+
+    private func saveName() {
+        let value = nameDraft.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let current = account.displayName
+        guard !value.isEmpty else {
+            nameDraft = current
+            return
+        }
+        nameDraft = value
+        guard value != current, !savingName else { return }
+        savingName = true
+        nameError = nil
+        Task {
+            do {
+                try await AccountStore.shared.setDisplay(value)
+            } catch {
+                AccountStore.shared.handle(error)
+                nameError = error.localizedDescription
+            }
+            savingName = false
         }
     }
 

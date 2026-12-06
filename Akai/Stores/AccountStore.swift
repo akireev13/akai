@@ -159,6 +159,21 @@ final class AccountStore {
         }
     }
 
+    func setDisplay(_ value: String) async throws {
+        guard let client else { return }
+        let display = try await client.setDisplay(value)
+        apply(display: display ?? value)
+    }
+
+    func apply(display: String) {
+        me?.display = display
+        if var credentials, credentials.display != display {
+            credentials.display = display
+            CredentialStore.save(credentials)
+            self.credentials = credentials
+        }
+    }
+
     func refreshClaude(fresh: Bool = false) async {
         guard let client else { return }
         do {

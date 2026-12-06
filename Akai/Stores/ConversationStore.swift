@@ -433,6 +433,7 @@ final class ConversationStore {
             let stream = client.personEvents()
             if reconnecting {
                 refreshList()
+                await account.refresh()
             }
             do {
                 for try await event in stream {
@@ -454,6 +455,12 @@ final class ConversationStore {
     }
 
     private func handle(personEvent event: HubRunEvent) {
+        if event.event == "me.updated" {
+            if let display = event.display {
+                account.apply(display: display)
+            }
+            return
+        }
         guard let sessionID = event.sessionID else { return }
         switch event.event {
         case "run.created":

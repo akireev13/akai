@@ -830,8 +830,8 @@ def empty_state():
         S(ECV, "withAnimation(.easeOut(duration: 0.26)) {"), "260 ms easeOut")
     row("Greeting text", [C(EN, '"greetingTitle": "Hello, {username}",'), C(RU, '"greetingTitle": "Привет, {username}",')],
         "greetingTitle “Hello, {username}” / «Привет, {username}»",
-        [S(ECV, 'return first.isEmpty ? String(localized: "Hello") : String(localized: "Hello, \\(first)")'), xc("Hello, %@", "Привет, %@")],
-        "“Hello, {first name}” / «Привет, {first name}»")
+        [S(ECV, 'return name.isEmpty ? String(localized: "Hello") : String(localized: "Hello, \\(name)")'), xc("Hello, %@", "Привет, %@")],
+        "“Hello, {name}” / «Привет, {name}», with the name the person chose (`display` of `GET /x/me`), updated live")
 
 
 def message_list():

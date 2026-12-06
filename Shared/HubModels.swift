@@ -472,6 +472,7 @@ struct HubRunEvent: Decodable {
     let runID: String?
     let kind: String?
     let background: [HubBackgroundTask]?
+    let display: String?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: DynamicKey.self)
@@ -515,6 +516,7 @@ struct HubRunEvent: Decodable {
         followupRunID = c.string("followup_run_id")
         runID = c.string("run_id")
         kind = c.string("kind")
+        display = c.string("display")
         background = c.decode("background", as: [Lenient<HubBackgroundTask>].self)?.compactMap(\.value) ?? c.decode("tasks", as: [Lenient<HubBackgroundTask>].self)?.compactMap(\.value)
     }
 }
@@ -667,7 +669,7 @@ struct HubReconnect: Decodable {
 
 struct HubMe: Decodable {
     let name: String?
-    let display: String?
+    var display: String?
     let email: String?
     let level: String?
     let effort: String?

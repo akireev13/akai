@@ -83,6 +83,8 @@ print(fallback)
   shot iphone-voice-speaking-dark dark voice-speaking on
   shot iphone-voice-connecting light voice-connecting on
   shot iphone-voice-muted-dark dark voice-muted on
+  shot iphone-settings light settings-top on
+  shot iphone-settings-dark dark settings-top on
   shot iphone-settings-voice light settings on
   shot iphone-settings-voice-dark dark settings on
   shot iphone-markdown light markdown on
@@ -191,6 +193,8 @@ macshot mac-new-min new min Light off
 macshot mac-chat-min chat min Light off
 macshot mac-voice-speaking voice-speaking fit Light on
 macshot mac-voice-listening-min voice-listening min Dark on
+macshot mac-settings settings-top fit Light on
+macshot mac-settings-dark settings-top fit Dark on
 macshot mac-settings-voice settings fit Light on
 macshot mac-settings-voice-dark settings fit Dark on
 macshot mac-markdown markdown fit Light on

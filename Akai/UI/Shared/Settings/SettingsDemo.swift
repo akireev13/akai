@@ -8,7 +8,7 @@ import UIKit
 enum SettingsDemo {
     static var opensSettings: Bool {
 #if DEBUG
-        if DemoMode.screen == "connections" || DemoMode.screen == "mac-access" || DemoMode.screen == "mac-access-bottom" || DemoMode.screen == "mac-access-commands" {
+        if DemoMode.screen == "settings-top" || DemoMode.screen == "connections" || DemoMode.screen == "mac-access" || DemoMode.screen == "mac-access-bottom" || DemoMode.screen == "mac-access-commands" {
             return true
         }
         guard DemoMode.screen == "settings" else { return false }

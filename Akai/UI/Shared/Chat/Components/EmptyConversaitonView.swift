@@ -13,8 +13,8 @@ struct EmptyConversaitonView: View {
     @State private var appeared = false
 
     private var greeting: String {
-        let first = name.split(separator: " ").first.map(String.init) ?? ""
-        return first.isEmpty ? String(localized: "Hello") : String(localized: "Hello, \(first)")
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? String(localized: "Hello") : String(localized: "Hello, \(name)")
     }
 
     var body: some View {

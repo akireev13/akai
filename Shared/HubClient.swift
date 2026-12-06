@@ -133,6 +133,11 @@ final class HubClient: @unchecked Sendable {
         try await send("GET", "/x/me")
     }
 
+    func setDisplay(_ display: String) async throws -> String? {
+        let me: HubMe = try await send("PUT", "/x/me", json: ["display": display])
+        return me.display
+    }
+
     func setLevel(_ level: String) async throws {
         try await perform("PUT", "/x/level", json: ["level": level])
     }

@@ -612,6 +612,8 @@ class State:
         self.slot_waiters = collections.deque()
         self.background = {}
         self.events = []
+        self.display = "Андрей"
+        self.listeners = 0
 
     def add_session(self, session_id=None, title=None, created=None):
         now = created or time.time()
@@ -654,6 +656,10 @@ class State:
         self.background.setdefault(session_id, []).append(task)
         self.notify({"event": "session.background", "session_id": session_id, "tasks": list(self.background[session_id])})
         return task
+
+    def set_display(self, display):
+        self.display = display
+        self.notify({"event": "me.updated", "display": display})
 
     def drop_background(self, session_id, task_id=None):
         tasks = self.background.get(session_id, [])
@@ -970,6 +976,8 @@ class State:
             })
         return {
             "scenario": self.scenario,
+            "display": self.display,
+            "listeners": self.listeners,
             "person_runs": self.person_runs,
             "running": sum(1 for run in self.runs.values() if run.status in ("running", "waiting")),
             "join": self.join,
@@ -1324,6 +1332,7 @@ class Handler(BaseHTTPRequestHandler):
                 "hub_fork_turns": True,
                 "hub_background": True,
                 "hub_events": True,
+                "hub_display_name": True,
                 "hub_levels": list(LEVELS),
                 "hub_efforts": {key: {"efforts": list(EFFORTS), "default": DEFAULT_EFFORTS[key]} for key in LEVELS},
             },
@@ -1368,9 +1377,10 @@ class Handler(BaseHTTPRequestHandler):
         with COND:
             state = HUB.state
             level, effort, levels = state.level, state.effort_of(state.level), state.levels_json()
+            display = state.display
         self.send_json(200, {
             "name": "andrei",
-            "display": "Андрей",
+            "display": display,
             "email": "andrei@example.org",
             "level": level,
             "effort": effort,
@@ -1381,6 +1391,25 @@ class Handler(BaseHTTPRequestHandler):
             "limits": {},
             "fable_blocked_until": None,
         })
+
+    def set_display(self):
+        raw = self.data.get("display")
+        if not isinstance(raw, str) or "\n" in raw or "\r" in raw:
+            return self.error(400, "invalid_params", "display must be one line")
+        display = " ".join(raw.split())
+        if not 1 <= len(display) <= 60:
+            return self.error(400, "invalid_params", "display must be 1 to 60 characters")
+        with COND:
+            HUB.state.set_display(display)
+        self.send_json(200, {"name": "andrei", "display": display})
+
+    def fake_display(self):
+        display = str(self.data.get("display") or "").strip()
+        if not display:
+            return self.error(400, "invalid_params", "display is required")
+        with COND:
+            HUB.state.set_display(display)
+        self.send_json(200, {"display": display})
 
     def set_level(self):
         if self.data.get("level") not in LEVELS:
@@ -1617,24 +1646,29 @@ class Handler(BaseHTTPRequestHandler):
         with COND:
             state = HUB.state
             index = len(state.events)
+            state.listeners += 1
         started = time.monotonic()
-        while time.monotonic() - started < STREAM_LIMIT:
-            with COND:
-                deadline = time.monotonic() + HEARTBEAT
-                while HUB.state is state and index >= len(state.events):
-                    left = deadline - time.monotonic()
-                    if left <= 0:
+        try:
+            while time.monotonic() - started < STREAM_LIMIT:
+                with COND:
+                    deadline = time.monotonic() + HEARTBEAT
+                    while HUB.state is state and index >= len(state.events):
+                        left = deadline - time.monotonic()
+                        if left <= 0:
+                            break
+                        COND.wait(left)
+                    if HUB.state is not state:
                         break
-                    COND.wait(left)
-                if HUB.state is not state:
-                    break
-                fresh = state.events[index:]
-                index += len(fresh)
-            if not fresh:
-                self.wfile.write(b": keepalive\n\n")
-            for frame in fresh:
-                self.wfile.write(f"data: {json.dumps(frame, ensure_ascii=False)}\n\n".encode())
-            self.wfile.flush()
+                    fresh = state.events[index:]
+                    index += len(fresh)
+                if not fresh:
+                    self.wfile.write(b": keepalive\n\n")
+                for frame in fresh:
+                    self.wfile.write(f"data: {json.dumps(frame, ensure_ascii=False)}\n\n".encode())
+                self.wfile.flush()
+        finally:
+            with COND:
+                state.listeners -= 1
         self.wfile.write(b": stream closed\n\n")
         self.wfile.flush()
 
@@ -1893,6 +1927,7 @@ ROUTES = [
     route("POST", rf"/v1/runs/{SEGMENT}/clarify", Handler.clarify),
     route("POST", rf"/v1/runs/{SEGMENT}/resolve-unknown", Handler.resolve_unknown),
     route("GET", r"/x/me", Handler.me),
+    route("PUT", r"/x/me", Handler.set_display),
     route("PUT", r"/x/level", Handler.set_level),
     route("PUT", r"/x/effort", Handler.set_effort),
     route("GET", r"/x/claude", Handler.claude),
@@ -1927,6 +1962,7 @@ ROUTES = [
     route("POST", r"/fake/join", Handler.fake_join),
     route("POST", r"/fake/background", Handler.fake_background),
     route("POST", r"/fake/background/finish", Handler.fake_background_finish),
+    route("POST", r"/fake/display", Handler.fake_display),
     route("GET", r"/fake/state", Handler.fake_state),
 ]
 

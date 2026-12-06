@@ -903,6 +903,16 @@
         }
       }
     },
+    "Claude uses this name in every chat. You can also ask Claude in a chat to call you something else.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это имя Claude использует во всех чатах. Можно и просто попросить Claude в чате называть вас иначе."
+          }
+        }
+      }
+    },
     "Claude will no longer see %@. The folder and its files stay on this Mac, and files Claude brought over stay on the server.": {
       "localizations": {
         "ru": {
@@ -4617,6 +4627,16 @@
         }
       }
     },
+    "What should Claude call you?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Как Claude к вам обращаться?"
+          }
+        }
+      }
+    },
     "What should I cook tonight with what is in my fridge?": {
       "localizations": {
         "ru": {
@@ -4763,6 +4783,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ваши устройства"
+          }
+        }
+      }
+    },
+    "Your name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваше имя"
           }
         }
       }
