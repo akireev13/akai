@@ -96,17 +96,27 @@ shot() {
   fi
 }
 
+recorder=""
+
 profile() {
   local name=$1 seconds=$2
-  sudo xctrace record --template "Time Profiler" --attach "$pid" --time-limit "${seconds}s" --output "$out/$name.trace" --no-prompt > "$out/$name-xctrace.log" 2>&1 || true
-  if [ -d "$out/$name.trace" ]; then
-    sudo chown -R "$(id -u)" "$out/$name.trace" || true
-    xctrace export --input "$out/$name.trace" --xpath '/trace-toc/run[@number="1"]/data/table[@schema="time-profile"]' --output "$out/$name.xml" >> "$out/$name-xctrace.log" 2>&1 || true
-    if [ -s "$out/$name.xml" ]; then
-      python3 "$root/.github/perf/profile.py" "$out/$name.xml" "$name" > "$out/$name-profile.txt" || true
-    fi
-    rm -rf "$out/$name.trace" "$out/$name.xml"
+  sudo xctrace record --template "Time Profiler" --attach "$pid" --time-limit "${seconds}s" --output "$out/$name.trace" --no-prompt > "$out/$name-xctrace.log" 2>&1 &
+  recorder=$!
+}
+
+summarise() {
+  local name=$1 phases=$2
+  [ -n "$recorder" ] || return 0
+  wait "$recorder" || true
+  recorder=""
+  [ -d "$out/$name.trace" ] || return 0
+  sudo chown -R "$(id -u)" "$out/$name.trace" || true
+  xctrace export --input "$out/$name.trace" --toc --output "$out/$name-toc.xml" >> "$out/$name-xctrace.log" 2>&1 || true
+  xctrace export --input "$out/$name.trace" --xpath '/trace-toc/run[@number="1"]/data/table[@schema="time-profile"]' --output "$out/$name.xml" >> "$out/$name-xctrace.log" 2>&1 || true
+  if [ -s "$out/$name.xml" ] && [ -s "$phases" ]; then
+    python3 "$root/.github/perf/traces.py" "$out/$name.xml" "$name" "$phases" "$out/$name-toc.xml" > "$out/$name-profile.txt" || true
   fi
+  rm -rf "$out/$name.trace" "$out/$name.xml"
 }
 
 launch() {
@@ -134,10 +144,7 @@ measure() {
     echo "::warning::$name never reached settle"
   fi
   if [ "$profiled" = yes ]; then
-    wait_phase idle 120 && profile "$name-idle" 12
-    wait_phase typing 60 && profile "$name-typing" 12
-    wait_phase scroll 120 && profile "$name-scroll" 24
-    wait_phase reload 120 && profile "$name-reload" 13
+    wait_phase idle 120 && profile "$name" 140
   else
     wait_phase scroll-after-reload 240 && sleep 12 && shot "$name-after-reload"
   fi
@@ -151,6 +158,7 @@ measure() {
   wait "$sampler" || true
   sampler=""
   cp "$docs/perf-$name.json" "$out/$platform-$name.json" 2>/dev/null || echo "::warning::$name wrote no results"
+  summarise "$name" "$out/$platform-$name.json"
   [ -f "$out/$name.csv" ] && mv "$out/$name.csv" "$out/$platform-$name.csv"
   sleep 3
 }
