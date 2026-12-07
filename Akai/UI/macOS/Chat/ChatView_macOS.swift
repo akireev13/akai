@@ -19,14 +19,12 @@ struct ChatView: View {
     var onProjectTap: (_ project: HubProject) -> () = { _ in }
     var projectStore = ProjectStore.shared
 
-    @State private var message = ""
     @State private var editMessage: ChatMessage?
     @State private var detailWidth: CGFloat = 0
     @State private var chatAction: ChatMenuAction?
 
     private var composer: some View {
         InputFieldsView(
-            message: $message,
             conversationStore: conversationStore,
             accountStore: accountStore,
             editMessage: $editMessage
@@ -171,11 +169,6 @@ struct ChatView: View {
             .chatMenuDialogs(conversationStore, action: $chatAction)
         }
         .navigationTitle("")
-        .onChange(of: editMessage, initial: false) { _, newMessage in
-            if let newMessage = newMessage {
-                message = newMessage.content
-            }
-        }
     }
 }
 #endif

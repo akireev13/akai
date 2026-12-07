@@ -11,7 +11,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct InputFieldsView: View {
-    @Binding var message: String
+    @State private var message = ""
     var conversationStore: ConversationStore
     var accountStore: AccountStore
     @Binding var editMessage: ChatMessage?
@@ -175,7 +175,8 @@ struct InputFieldsView: View {
             isFocusedInput = true
         }
         .onChange(of: editMessage) { _, newMessage in
-            if newMessage != nil {
+            if let newMessage {
+                message = newMessage.content
                 isFocusedInput = true
             }
         }
