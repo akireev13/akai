@@ -146,6 +146,7 @@ measure() {
   if [ "$profiled" = yes ]; then
     wait_phase idle 120 && profile "$name" 140
   else
+    wait_phase after-scroll 240 && sleep 4 && shot "$name-mid"
     wait_phase scroll-after-reload 240 && sleep 12 && shot "$name-after-reload"
   fi
   for _ in $(seq 1 600); do
