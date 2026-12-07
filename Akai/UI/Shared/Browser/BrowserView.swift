@@ -109,7 +109,7 @@ struct BrowserView: View {
                 BrowserWebView(page: page, store: BrowserSession.shared.store(for: route))
                     .accessibilityIdentifier("browser.web")
                 if let failure = page.failure {
-                    failureView(message: String(localized: "This page did not open."), detail: failure) {
+                    failureView(message: route == .hub ? String(localized: "This page did not open through your server.") : String(localized: "This page did not open."), detail: failure) {
                         page.reload()
                     }
                 }
@@ -135,21 +135,73 @@ struct BrowserView: View {
     }
 
     private func failureView(message: String, detail: String?, retry: @escaping () -> Void) -> some View {
-        VStack {
-            ConnectionsMessageCard(tone: .failure, message: message, detail: detail) {
-                Button(action: retry) {
-                    ConnectionsCapsule(title: Text("Try again"), prominent: false)
+        ScrollView {
+            VStack(spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .appFont(size: 36)
+                    .foregroundStyle(Palette.danger)
+                    .accessibilityHidden(true)
+                Text(verbatim: message)
+                    .appFont(size: Metrics.type(17), weight: .semibold)
+                    .foregroundStyle(Palette.text)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("browser.failure")
+                if let detail, !detail.isEmpty {
+                    Text(verbatim: detail)
+                        .appFont(size: Metrics.type(13))
+                        .foregroundStyle(Palette.secondaryText)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
                 }
-                .buttonStyle(PressStyle())
+                VStack(spacing: 10) {
+                    Button(action: retry) {
+                        failureButton(Text("Try again"), prominent: true)
+                    }
+                    .buttonStyle(PressStyle())
+                    .accessibilityIdentifier("browser.retry")
+                    if let outside = externalTarget {
+                        Button {
+                            Browser.openExternally(outside)
+                        } label: {
+                            failureButton(externalLabel, prominent: false)
+                        }
+                        .buttonStyle(PressStyle())
+                        .accessibilityIdentifier("browser.failure.external")
+                    }
+                }
+                .padding(.top, 8)
             }
-            .frame(maxWidth: 520)
-            .padding(.horizontal, 16)
-            .padding(.top, 48)
-            Spacer()
+            .frame(maxWidth: 420)
+            .padding(.horizontal, 24)
+            .padding(.top, 72)
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.background)
         .transition(.opacity)
+    }
+
+    private func failureButton(_ title: Text, prominent: Bool) -> some View {
+        title
+            .appFont(size: Metrics.type(15), weight: .semibold)
+            .foregroundStyle(prominent ? Palette.onPrimary : Palette.text)
+            .lineLimit(1)
+            .frame(maxWidth: 280)
+            .padding(.vertical, 11)
+            .padding(.horizontal, 16)
+            .background(Capsule().fill(prominent ? Palette.primary : Palette.control))
+            .contentShape(Capsule())
+    }
+
+    private var externalTarget: URL? {
+        guard let target = page.failedURL ?? page.url, !BrowserBox.isBox(target), let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+            return nil
+        }
+        if let host = target.host(percentEncoded: false)?.lowercased(), host == "localhost" || host.hasSuffix(".localhost") || host == "127.0.0.1" {
+            return nil
+        }
+        return target
     }
 
     private func popupView(_ webView: WKWebView) -> some View {

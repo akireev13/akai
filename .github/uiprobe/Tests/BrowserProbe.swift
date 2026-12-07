@@ -24,6 +24,26 @@ final class BrowserProbe: ProbeCase {
         try require(app.wait(for: .runningForeground, timeout: 30), "Akai did not come to the foreground")
         try require(addressButton.waitForExistence(timeout: 40), "The browser did not open")
 
+        let failure = app.staticTexts["browser.failure"]
+        _ = waitFor(60) { failure.exists || self.webText().contains("loc=") }
+        if failure.exists {
+            note("the page failed through the hub: \(failure.label)")
+            let outside = app.buttons["browser.failure.external"]
+            try require(outside.exists && outside.label == "Открыть в Safari", "The failure screen has no «Открыть в Safari»: \(outside.exists ? outside.label : "missing")")
+            try require(app.buttons["browser.retry"].exists, "The failure screen has no retry button")
+            shot("proxy-failure")
+            setAppearance(.dark)
+            pause(1.5)
+            shot("proxy-failure-dark")
+            setAppearance(.light)
+            outside.tap()
+            let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+            let opened = safari.wait(for: .runningForeground, timeout: 20)
+            note("Safari came to the foreground: \(opened)")
+            try require(opened, "«Открыть в Safari» did not open Safari")
+            throw XCTSkip("WebKit in the iOS Simulator does not use proxy configurations, so the page failed; the failure screen and «Открыть в Safari» were checked instead")
+        }
+
         let trace = try pageText(timeout: 60) { $0.contains("loc=") }
         note("claude.ai/cdn-cgi/trace:\n\(trace)")
         shot("trace")

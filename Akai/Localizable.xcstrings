@@ -5067,6 +5067,16 @@
         }
       }
     },
+    "This page did not open through your server.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Страница не открылась через ваш сервер."
+          }
+        }
+      }
+    },
     "This page did not open.": {
       "localizations": {
         "ru": {

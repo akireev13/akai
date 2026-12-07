@@ -31,6 +31,10 @@ final class BrowserPage {
     @ObservationIgnored private var delivered = false
     @ObservationIgnored private var lastFailedURL: URL?
 
+    var failedURL: URL? {
+        lastFailedURL
+    }
+
     init(start: URL, callback: String? = nil) {
         self.start = start
         self.callback = callback
