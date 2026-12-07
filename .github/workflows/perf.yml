@@ -13,11 +13,25 @@ permissions:
   contents: read
 
 jobs:
+  platforms:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
+    steps:
+      - id: pick
+        run: |
+          case "$GITHUB_REF_NAME" in
+            check/perf-mac-*) echo 'list=["macos"]' >> "$GITHUB_OUTPUT" ;;
+            check/perf-ios-*) echo 'list=["ios"]' >> "$GITHUB_OUTPUT" ;;
+            *) echo 'list=["macos","ios"]' >> "$GITHUB_OUTPUT" ;;
+          esac
+
   perf:
+    needs: platforms
     strategy:
       fail-fast: false
       matrix:
-        platform: [macos, ios]
+        platform: ${{ fromJSON(needs.platforms.outputs.list) }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:
