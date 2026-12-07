@@ -1,0 +1,40 @@
+name: Perf
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['check/perf-*']
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  perf:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos, ios]
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: .spm
+          key: spm-${{ hashFiles('Akai.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
+      - name: Perf
+        run: .github/scripts/perf.sh ${{ matrix.platform }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-${{ matrix.platform }}
+          path: perf
+          if-no-files-found: warn
+          retention-days: 3

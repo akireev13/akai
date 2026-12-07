@@ -45,6 +45,7 @@ struct ApplicationEntry: View {
             _ = await (me, list)
 #if DEBUG
             await chats.openRequestedChat()
+            PerfHook.start()
             if BrowserHook.isOn {
                 try? await Task.sleep(for: .seconds(1))
                 BrowserHook.start()

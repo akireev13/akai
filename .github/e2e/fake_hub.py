@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 import argparse
+import base64
 import collections
 import hashlib
 import io
 import json
+import os
 import re
 import struct
 import sys
@@ -53,6 +55,7 @@ MIME = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "pdf": "a
         "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
 
 COND = threading.Condition(threading.RLock())
+ASSETS = None
 
 
 def new_id(prefix):
@@ -253,6 +256,24 @@ def project_answer(project, text):
 
 def mime_of(name):
     return MIME.get(name.rsplit(".", 1)[-1].lower() if "." in name else "", "application/octet-stream")
+
+
+def b64url(raw):
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def signed_token(path):
+    payload = f"1:{int(time.time()) + 30 * 86400}:{path}".encode()
+    return b64url(payload) + "." + b64url(hashlib.sha256(payload).digest()[:18])
+
+
+def signed_path(token):
+    try:
+        body = token.split(".", 1)[0]
+        fields = base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)).decode().split(":", 2)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    return fields[2] if len(fields) == 3 else None
 
 
 def png(width, height, paint):
@@ -739,6 +760,7 @@ class State:
         self.projects = {}
         self.macs = []
         self.blobs = {}
+        self.chat_files = {}
         self.requests = []
         self.connections = []
         self.connection_callbacks = []
@@ -821,6 +843,20 @@ class State:
         return {"name": item["name"], "path": f".projects/{project['id']}/{item['name']}", "dir": False, "size": len(item["data"]),
                 "mime": item["mime"], "modified": item["modified"], "etag": item["etag"],
                 "url": f"{base}/x/f/{item['token']}/{quote(item['name'])}"}
+
+    def put_chat_file(self, path, data, mime=None, at=None):
+        name = path.rsplit("/", 1)[-1]
+        self.chat_files[path] = {"name": name, "path": path, "data": data, "mime": mime or mime_of(name), "modified": at or time.time(),
+                                 "etag": f"{len(data):x}-{hashlib.sha1(data).hexdigest()[:16]}"}
+        return {"chat_file": path}
+
+    def attachment_json(self, item, base):
+        path = item.get("chat_file") if isinstance(item, dict) else None
+        found = self.chat_files.get(path) if path else None
+        if not found:
+            return item
+        return {"name": found["name"], "path": path, "size": len(found["data"]), "mime": found["mime"], "modified": found["modified"],
+                "etag": found["etag"], "url": f"{base}/x/f/{signed_token(path)}/{quote(found['name'])}"}
 
     def folder_json(self, item):
         mac = self.mac(item["mac"])
@@ -1017,13 +1053,14 @@ class State:
     def sessions_sorted(self):
         return sorted((row for row in self.sessions.values() if not row["deleted"]), key=lambda row: row["updated"], reverse=True)
 
-    def history(self, session_id, language):
+    def history(self, session_id, language, base=""):
         rows = []
         for row in self.messages[session_id]:
             data = row["data"]
             if row["role"] == "user":
                 item = {"id": row["id"], "session_id": session_id, "role": "user", "content": data.get("text") or "",
-                        "attachments": data.get("attachments") or [], "created_at": row["created"], "timestamp": row["created"]}
+                        "attachments": [self.attachment_json(entry, base) for entry in data.get("attachments") or []],
+                        "created_at": row["created"], "timestamp": row["created"]}
                 item["run_id"] = row["run_id"]
                 if row.get("joined_run_id"):
                     item["joined_run_id"] = row["joined_run_id"]
@@ -1035,7 +1072,7 @@ class State:
                 "session_id": session_id,
                 "role": "assistant",
                 "content": "".join(part.get("text", "") for part in data.get("parts") or [] if part.get("type") == "text"),
-                "attachments": [],
+                "attachments": [self.attachment_json(entry, base) for entry in data.get("files") or [] if isinstance(entry, dict) and entry.get("chat_file")],
                 "created_at": row["created"],
                 "timestamp": row["created"],
                 "run_id": row["run_id"],
@@ -1588,7 +1625,118 @@ def scenario_projects_shots(state):
     ])
 
 
-SCENARIOS = {"probe": scenario_probe, "shots": scenario_shots, "background": scenario_background, "projects": scenario_projects, "projects-shots": scenario_projects_shots}
+PERF_ANSWERS = [
+    "## Что видно на фото\n\n"
+    "Судя по снимку, это **кирпичная стена с высолами**: белый налёт выступает по швам и в нижней части кладки.\n\n"
+    "### Почему так бывает\n\n"
+    "1. Вода поднимается из фундамента по капиллярам и выносит соли.\n"
+    "2. Раствор с добавками против замерзания даёт налёт в первые годы.\n"
+    "3. Протекает отлив или водосток над этим участком.\n\n"
+    "### Что делать\n\n"
+    "- Сначала найти и убрать источник влаги: проверить отлив, водосток и отмостку.\n"
+    "- Высушить стену хотя бы месяц, затем снять налёт жёсткой щёткой **без воды**.\n"
+    "- Обработать очистителем высолов и пропитать гидрофобизатором.\n\n"
+    "Если налёт вернётся через сезон, значит, вода всё ещё идёт снизу и нужна отсечная гидроизоляция.",
+    "Вот скрипт, который соберёт отчёт из этих выгрузок. Он читает все CSV из папки, сводит продажи по месяцам и сохраняет Excel с листом на каждый месяц.\n\n"
+    "```python\nimport csv\nimport pathlib\nfrom collections import defaultdict\n\nfrom openpyxl import Workbook\n\n"
+    "ROOT = pathlib.Path(\"reports\")\n\n\ndef load(path):\n    with path.open(encoding=\"utf-8\") as handle:\n        for row in csv.DictReader(handle, delimiter=\";\"):\n"
+    "            yield row[\"month\"], row[\"sku\"], float(row[\"revenue\"].replace(\",\", \".\"))\n\n\n"
+    "def main():\n    months = defaultdict(lambda: defaultdict(float))\n    for path in sorted(ROOT.glob(\"*.csv\")):\n        for month, sku, revenue in load(path):\n"
+    "            months[month][sku] += revenue\n    book = Workbook()\n    book.remove(book.active)\n    for month, items in sorted(months.items()):\n"
+    "        sheet = book.create_sheet(month)\n        sheet.append([\"Товар\", \"Выручка\"])\n        for sku, revenue in sorted(items.items(), key=lambda item: -item[1]):\n"
+    "            sheet.append([sku, round(revenue, 2)])\n    book.save(ROOT / \"report.xlsx\")\n\n\nif __name__ == \"__main__\":\n    main()\n```\n\n"
+    "Запустите `python3 report.py` из папки проекта. Если в выгрузках другой разделитель, поменяйте `delimiter` в функции `load`.",
+    "Сравнил три варианта по цене, весу и автономности.\n\n"
+    "| Модель | Цена | Вес | Батарея | Экран |\n|---|---|---|---|---|\n"
+    "| MacBook Air 13 | 1 199 € | 1,24 кг | до 18 ч | 13,6\" |\n"
+    "| MacBook Air 15 | 1 499 € | 1,51 кг | до 18 ч | 15,3\" |\n"
+    "| MacBook Pro 14 | 1 999 € | 1,55 кг | до 22 ч | 14,2\" |\n\n"
+    "Для поездок и работы с текстом хватит **Air 13**: он легче, а разница в автономности с Pro почти не ощущается. "
+    "Pro имеет смысл, только если вы монтируете видео или держите открытыми десятки тяжёлых вкладок.\n\n"
+    "> Совет: возьмите 16 ГБ памяти вместо 8 — это продлит жизнь ноутбуку на пару лет.",
+    "На скриншоте ошибка сборки: Xcode не находит модуль `MarkdownUI`, потому что пакет не успел скачаться.\n\n"
+    "Попробуйте по порядку:\n\n"
+    "1. **File → Packages → Reset Package Caches.**\n"
+    "2. Удалите папку `DerivedData`:\n"
+    "   - откройте *Settings → Locations*;\n"
+    "   - нажмите стрелку рядом с путём и удалите папку проекта.\n"
+    "3. Соберите заново с чистого листа (`⇧⌘K`, затем `⌘B`).\n\n"
+    "Если не поможет, пришлите полный лог из Report Navigator — там будет видно, на каком пакете всё падает.",
+    "Короткий ответ: да, можно, но с оговорками.\n\n"
+    "Договор аренды в Польше обычно позволяет съехать раньше срока, если в нём есть пункт о **расторжении с уведомлением** "
+    "(чаще всего за один или три месяца). Если такого пункта нет, арендодатель вправе удержать залог.\n\n"
+    "Что стоит сделать прямо сейчас:\n\n"
+    "- найти в договоре раздел *Wypowiedzenie umowy*;\n"
+    "- написать арендодателю письмо с датой выезда и просьбой вернуть залог;\n"
+    "- сфотографировать квартиру при выезде и подписать протокол передачи.\n\n"
+    "Пришлите фото договора — подскажу, какой пункт на что влияет.",
+    "Сделал две картинки: график выручки по неделям и разбивку по категориям. Обе лежат в папке чата.\n\n"
+    "Главное по цифрам:\n\n"
+    "- выручка за ноябрь выросла на **12 %** к октябрю;\n"
+    "- лучшая неделя — с 18 по 24 ноября, из-за распродажи;\n"
+    "- кофемашины дают 41 % выручки, но только 9 % заказов.\n\n"
+    "Если нужно, соберу из этого презентацию на пять слайдов.",
+]
+PERF_QUESTIONS = [
+    "Что это за белый налёт на стене дома и как от него избавиться?",
+    "Вот выгрузки из CRM за три месяца, напиши скрипт для отчёта",
+    "Какой ноутбук взять для работы в поездках?",
+    "Почему не собирается проект? Скрин ошибки ниже",
+    "Можно ли съехать из квартиры раньше срока договора?",
+    "Сделай графики по продажам за ноябрь",
+]
+PERF_LAYOUT = [("photo", 1, 0), ("photo", 3, 0), ("", 0, 0), ("shot", 2, 0), ("", 0, 0), ("shot", 1, 2)]
+
+
+def perf_assets():
+    found = {"photo": [], "shot": [], "chart": []}
+    if ASSETS and os.path.isdir(ASSETS):
+        for name in sorted(os.listdir(ASSETS)):
+            kind = name.split("-", 1)[0]
+            if kind in found:
+                with open(os.path.join(ASSETS, name), "rb") as handle:
+                    found[kind].append((name, handle.read()))
+    for kind, colour in (("photo", (120, 150, 180)), ("shot", (236, 236, 240)), ("chart", (250, 244, 238))):
+        if not found[kind]:
+            found[kind] = [(f"{kind}-1.png", png(320, 240, lambda x, y, c=colour: (c[0], (c[1] + x) % 256, (c[2] + y) % 256)))]
+    return found
+
+
+def scenario_perf(state):
+    assets = perf_assets()
+    turns = int(os.environ.get("FAKE_PERF_TURNS") or 30)
+    now = time.time()
+    created = now - turns * 180 - 600
+    row = state.add_session("ses_perf", "Длинный чат с картинками", created)
+    row["level"] = "opus"
+    used = {"photo": 0, "shot": 0, "chart": 0}
+
+    def take(kind, at):
+        pool = assets[kind]
+        name, data = pool[used[kind] % len(pool)]
+        used[kind] += 1
+        stem, dot, ext = name.rpartition(".")
+        return state.put_chat_file(f"uploads/{stem}-{used[kind]}.{ext}", data, at=at)
+
+    at = created + 60
+    for index in range(turns):
+        kind, count, made = PERF_LAYOUT[index % len(PERF_LAYOUT)]
+        run_id = new_id("run")
+        attachments = [take(kind, at) for _ in range(count)]
+        state.add_message(new_id("msg"), "ses_perf", "user", {"text": PERF_QUESTIONS[index % len(PERF_QUESTIONS)], "attachments": attachments},
+                          run_id=run_id, created=at)
+        files = [take("chart", at + 20) for _ in range(made)]
+        parts = [{"type": "tool", "id": "toolu_" + uuid.uuid4().hex[:24], "name": "Read", "input": {}, "status": "completed",
+                  "label": LABELS["ru"]["Read"], "preview": "uploads"}] if count else []
+        parts.append({"type": "text", "text": PERF_ANSWERS[index % len(PERF_ANSWERS)]})
+        state.add_message(new_id("msg"), "ses_perf", "assistant", {"parts": parts, "files": files, "model": "Opus", "status": "completed", "usage": None},
+                          run_id=run_id, created=at + 25)
+        at += 180
+    row["updated"] = now - 120
+    scenario_probe(state)
+
+
+SCENARIOS = {"probe": scenario_probe, "shots": scenario_shots, "background": scenario_background, "projects": scenario_projects, "projects-shots": scenario_projects_shots, "perf": scenario_perf}
 
 
 class Hub:
@@ -1924,17 +2072,21 @@ class Handler(BaseHTTPRequestHandler):
             found = HUB.state.blobs.get(token)
             project = HUB.state.project(found[0]) if found else None
             item = project["files"].get(found[1]) if project else None
+            path = None if item else signed_path(token)
+            chat_file = HUB.state.chat_files.get(path) if path else None
+        if chat_file:
+            return self.serve_bytes(chat_file, {"Cache-Control": "private, max-age=3600"})
         if not item:
             return self.error(404, "not_found", "No such file")
         self.serve_bytes(item)
 
-    def serve_bytes(self, item):
+    def serve_bytes(self, item, extra=None):
         data = item["data"]
         etag = f'"{item["etag"]}"'
         modified = time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime(item["modified"]))
         mime = item["mime"] + ("; charset=utf-8" if item["mime"].startswith("text/") else "")
         headers = {"Accept-Ranges": "bytes", "ETag": etag, "Last-Modified": modified, "Content-Type": mime,
-                   "Content-Disposition": f"inline; filename*=UTF-8''{quote(item['name'])}"}
+                   "Content-Disposition": f"inline; filename*=UTF-8''{quote(item['name'])}", **(extra or {})}
         if self.headers.get("If-None-Match") == etag:
             return self.send_raw(304, b"", headers)
         status, body = 200, data
@@ -2346,7 +2498,7 @@ class Handler(BaseHTTPRequestHandler):
             row = state.session(session_id)
             if row:
                 row["unread"] = False
-                rows = state.history(session_id, self.language)
+                rows = state.history(session_id, self.language, self.base())
         if not row:
             return self.error(404, "not_found", "Not Found")
         self.send_json(200, {"object": "list", "session_id": session_id, "data": rows})
@@ -2788,7 +2940,10 @@ def main():
     parser.add_argument("--scenario", default="probe", choices=sorted(SCENARIOS))
     parser.add_argument("--person-runs", type=int, default=4)
     parser.add_argument("--join", action="store_true")
+    parser.add_argument("--assets")
     options = parser.parse_args()
+    global ASSETS
+    ASSETS = options.assets
     HUB = Hub(options.scenario, max(1, options.person_runs), options.join)
     server = ThreadingHTTPServer((options.host, options.port), Handler)
     server.daemon_threads = True
