@@ -173,6 +173,7 @@ struct ChatView: View {
                     onAnswer: conversationStore.answer,
                     onRegenerate: conversationStore.regenerate
                 )
+                .equatable()
                 if conversationStore.isLoadingMessages && conversationStore.messages.isEmpty {
                     ProgressView()
                 }

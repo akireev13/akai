@@ -14,7 +14,7 @@ import Splash
 struct ChatMessageView: View {
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.textScale) private var textScale
-    @StateObject private var speechSynthesizer = SpeechSynthesizer.shared
+    private var speechSynthesizer: SpeechSynthesizer { .shared }
     var message: ChatMessage
     var showLoader: Bool = false
     var queued: Bool = false

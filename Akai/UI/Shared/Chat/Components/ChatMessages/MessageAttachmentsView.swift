@@ -110,21 +110,7 @@ struct MessageAttachmentsView: View {
             .frame(maxWidth: singleLimit.width)
             .frame(height: singleLimit.height)
             .overlay {
-                AsyncImage(url: image.url) { phase in
-                    switch phase {
-                    case .success(let picture):
-                        picture
-                            .resizable()
-                            .scaledToFill()
-                    case .failure:
-                        Image(systemName: "photo")
-                            .appFont(size: 22)
-                            .foregroundStyle(Palette.tertiaryText)
-                    default:
-                        ProgressView()
-                            .controlSize(.small)
-                    }
-                }
+                ChatImage(file: image, size: singleLimit)
             }
             .background(Palette.containerHighest)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -140,22 +126,8 @@ struct MessageAttachmentsView: View {
     }
 
     private func thumbnail(_ image: ChatAttachment, size: CGSize) -> some View {
-        AsyncImage(url: image.url) { phase in
-            switch phase {
-            case .success(let picture):
-                picture
-                    .resizable()
-                    .scaledToFill()
-            case .failure:
-                Image(systemName: "photo")
-                    .appFont(size: 22)
-                    .foregroundStyle(Palette.tertiaryText)
-            default:
-                ProgressView()
-                    .controlSize(.small)
-            }
-        }
-        .frame(width: size.width, height: size.height)
+        ChatImage(file: image, size: size)
+            .frame(width: size.width, height: size.height)
         .background(Palette.containerHighest)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {

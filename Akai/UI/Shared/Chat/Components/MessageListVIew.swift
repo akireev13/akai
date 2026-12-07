@@ -12,7 +12,7 @@ import SwiftUI
 import AppKit
 #endif
 
-struct MessageListView: View {
+struct MessageListView: View, Equatable {
     var messages: [ChatMessage]
     var conversationState: ConversationState
     var queued: Set<String> = []
@@ -24,6 +24,11 @@ struct MessageListView: View {
     @State private var following = true
     @Environment(\.windowWidth) private var windowWidth
     @StateObject private var speechSynthesizer = SpeechSynthesizer.shared
+
+    static func == (lhs: MessageListView, rhs: MessageListView) -> Bool {
+        lhs.messages == rhs.messages && lhs.conversationState == rhs.conversationState && lhs.queued == rhs.queued && lhs.joining == rhs.joining
+            && lhs.editMessage == rhs.editMessage
+    }
 
     func onReadAloud(_ message: String) {
         Task {

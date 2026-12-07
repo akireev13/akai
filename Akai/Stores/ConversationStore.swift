@@ -342,7 +342,7 @@ final class ConversationStore {
         do {
             let rows = try await client.messages(sessionID)
             guard selectedConversation?.id == sessionID, !hasLiveRuns(sessionID) else { return }
-            let mapped = ConversationStore.carryPrompts(from: messages, into: ConversationStore.map(rows))
+            let mapped = ConversationStore.carryLinks(from: messages, into: ConversationStore.carryPrompts(from: messages, into: ConversationStore.map(rows)))
             messages = mapped
             ChatCache.saveMessages(mapped, for: sessionID)
         } catch {
@@ -581,6 +581,26 @@ final class ConversationStore {
                     settled.state = .expired
                 }
                 return settled
+            }
+            return carried
+        }
+    }
+
+    static func carryLinks(from old: [ChatMessage], into fresh: [ChatMessage], now: Date = .now) -> [ChatMessage] {
+        let previous = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let validUntil = now.timeIntervalSince1970 + 86_400
+        return fresh.map { message in
+            guard let before = previous[message.id], !message.attachments.isEmpty else { return message }
+            var carried = message
+            for index in carried.attachments.indices {
+                let item = carried.attachments[index]
+                guard item.url != nil, let kept = before.attachments.first(where: { $0.id == item.id }), let url = kept.url, url != item.url,
+                      let expiry = SignedFileLink.expiry(of: url), expiry > validUntil else { continue }
+                var same = kept
+                same.url = item.url
+                if same == item {
+                    carried.attachments[index].url = url
+                }
             }
             return carried
         }

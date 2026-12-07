@@ -169,6 +169,16 @@ struct SignedFileLink: Equatable {
     var path: String
 
     init?(_ url: URL) {
+        guard let fields = Self.fields(of: url) else { return nil }
+        person = String(fields[0])
+        path = String(fields[2])
+    }
+
+    static func expiry(of url: URL) -> TimeInterval? {
+        fields(of: url).flatMap { TimeInterval(String($0[1])) }
+    }
+
+    private static func fields(of url: URL) -> [Substring]? {
         let parts = url.pathComponents
         guard let index = parts.indices.dropLast(2).first(where: { parts[$0] == "x" && parts[$0 + 1] == "f" }) else { return nil }
         let token = parts[index + 2]
@@ -178,8 +188,7 @@ struct SignedFileLink: Equatable {
         guard let data = Data(base64Encoded: base64), let payload = String(data: data, encoding: .utf8) else { return nil }
         let fields = payload.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
         guard fields.count == 3, !fields[2].isEmpty else { return nil }
-        person = String(fields[0])
-        path = String(fields[2])
+        return fields
     }
 }
 
