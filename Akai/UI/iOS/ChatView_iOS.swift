@@ -19,11 +19,7 @@ struct ChatView: View {
     var onNewConversationTap: () -> ()
     var projectStore = ProjectStore.shared
 
-    @State private var message = ""
-    @State private var isRecording = false
     @State private var editMessage: ChatMessage?
-    @FocusState private var isFocusedInput: Bool
-    @StateObject var speechRecognizer = SpeechRecognizer()
 
     @State private var showPhotoPicker = false
     @State private var photoItems: [PhotosPickerItem] = []
@@ -35,24 +31,6 @@ struct ChatView: View {
 
     private var conversationState: ConversationState {
         conversationStore.conversationState
-    }
-
-    private var canSend: Bool {
-        !conversationStore.draftIsUploading &&
-        (!message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || conversationStore.draft.contains(where: { $0.file != nil }))
-    }
-
-    private func onMessageSubmit() {
-        Haptics.shared.mediumTap()
-        guard conversationStore.send(text: message, editing: editMessage) else { return }
-        if speechRecognizer.isActive {
-            speechRecognizer.cancel()
-        }
-        withAnimation {
-            isFocusedInput = false
-            editMessage = nil
-            message = ""
-        }
     }
 
     var header: some View {
@@ -127,36 +105,13 @@ struct ChatView: View {
     }
 
     var composer: some View {
-        ComposerView(
+        ChatComposer(
             conversationStore: conversationStore,
             accountStore: accountStore,
-            canSend: canSend,
-            onSend: onMessageSubmit,
+            editMessage: $editMessage,
             onVoice: voiceAction,
-            showsMic: !isRecording,
-            recording: isRecording,
-            field: {
-                TextField("", text: $message, prompt: conversationStore.showsProject ? ComposerPrompt.project : ComposerPrompt.text, axis: .vertical)
-                    .focused($isFocusedInput)
-                    .accessibilityIdentifier(conversationStore.showsProject ? "project.newchat.field" : "")
-                    .lineLimit(message.isEmpty ? 1...1 : 1...8)
-                    .appFont(size: Metrics.composerSize)
-                    .foregroundStyle(Palette.text.opacity(isFocusedInput ? 1 : 0.88))
-                    .tint(Palette.accent)
-            },
-            attach: {
-                DictationLeading(speechRecognizer: speechRecognizer, isRecording: $isRecording.animation()) {
-                    attachMenu
-                }
-            },
-            mic: {
-                RecordingView(speechRecognizer: speechRecognizer, text: $message)
-            }
+            attachMenu: attachMenu
         )
-        .contentShape(Rectangle())
-        .onTapGesture {
-            isFocusedInput = true
-        }
     }
 
     var body: some View {
@@ -270,14 +225,78 @@ struct ChatView: View {
                 }
             }
         }
+        .fileViewerHost(resetOn: conversationStore.selectedConversation?.id)
+        .chatMenuDialogs(conversationStore, action: $chatAction)
+    }
+}
+
+private struct ChatComposer<AttachMenu: View>: View {
+    var conversationStore: ConversationStore
+    var accountStore: AccountStore
+    @Binding var editMessage: ChatMessage?
+    var onVoice: (() -> Void)?
+    var attachMenu: AttachMenu
+
+    @State private var message = ""
+    @State private var isRecording = false
+    @FocusState private var isFocusedInput: Bool
+    @StateObject private var speechRecognizer = SpeechRecognizer()
+
+    private var canSend: Bool {
+        !conversationStore.draftIsUploading &&
+        (!message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || conversationStore.draft.contains(where: { $0.file != nil }))
+    }
+
+    private func onMessageSubmit() {
+        Haptics.shared.mediumTap()
+        guard conversationStore.send(text: message, editing: editMessage) else { return }
+        if speechRecognizer.isActive {
+            speechRecognizer.cancel()
+        }
+        withAnimation {
+            isFocusedInput = false
+            editMessage = nil
+            message = ""
+        }
+    }
+
+    var body: some View {
+        ComposerView(
+            conversationStore: conversationStore,
+            accountStore: accountStore,
+            canSend: canSend,
+            onSend: onMessageSubmit,
+            onVoice: onVoice,
+            showsMic: !isRecording,
+            recording: isRecording,
+            field: {
+                TextField("", text: $message, prompt: conversationStore.showsProject ? ComposerPrompt.project : ComposerPrompt.text, axis: .vertical)
+                    .focused($isFocusedInput)
+                    .accessibilityIdentifier(conversationStore.showsProject ? "project.newchat.field" : "")
+                    .lineLimit(message.isEmpty ? 1...1 : 1...8)
+                    .appFont(size: Metrics.composerSize)
+                    .foregroundStyle(Palette.text.opacity(isFocusedInput ? 1 : 0.88))
+                    .tint(Palette.accent)
+            },
+            attach: {
+                DictationLeading(speechRecognizer: speechRecognizer, isRecording: $isRecording.animation()) {
+                    attachMenu
+                }
+            },
+            mic: {
+                RecordingView(speechRecognizer: speechRecognizer, text: $message)
+            }
+        )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            isFocusedInput = true
+        }
         .onChange(of: editMessage, initial: false) { _, newMessage in
             if let newMessage = newMessage {
                 message = newMessage.content
                 isFocusedInput = true
             }
         }
-        .fileViewerHost(resetOn: conversationStore.selectedConversation?.id)
-        .chatMenuDialogs(conversationStore, action: $chatAction)
     }
 }
 #endif
