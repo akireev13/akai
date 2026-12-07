@@ -35,6 +35,8 @@ final class BrowserSession {
         relay?.lastFailure
     }
 
+    private(set) var localPort: UInt16?
+
     func store(for route: Route) -> WKWebsiteDataStore {
         route == .hub ? persistentStore : directStore
     }
@@ -119,6 +121,7 @@ final class BrowserSession {
             configuration.applyCredential(username: username, password: proxy.password ?? "")
         }
         persistentStore.proxyConfigurations = [configuration]
+        localPort = port
         self.relay = relay
         server = client.baseURL
         route = .hub

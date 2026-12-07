@@ -202,7 +202,7 @@ enum BrowserHook {
             return
         }
         let failing = (nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString ?? webView.url?.absoluteString ?? ""
-        write(name, "route: \(describe(route))\nurl: \(failing)\nfailed: \(nsError.domain) \(nsError.code) \(nsError.localizedDescription)\nrelay: \(BrowserSession.shared.lastFailure ?? "-")\n")
+        write(name, "route: \(describe(route))\nurl: \(failing)\nfailed: \(nsError.domain) \(nsError.code) \(nsError.localizedDescription)\nrelay: \(BrowserSession.shared.lastFailure ?? "-")\nlocal port: \(BrowserSession.shared.localPort.map(String.init) ?? "-")\n")
         advance(webView)
     }
 
