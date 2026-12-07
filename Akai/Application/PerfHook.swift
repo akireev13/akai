@@ -36,6 +36,11 @@ final class PerfHook: NSObject {
     private var phases: [[String: Any]] = []
     private var info: [String: Any] = [:]
     private var mainThread: thread_act_t = 0
+#if os(macOS)
+    private weak var target: NSScrollView?
+#else
+    private weak var target: UIScrollView?
+#endif
     private var typing = false
     private var typed = 0
     private var typingStart: CFTimeInterval = 0
@@ -124,6 +129,7 @@ final class PerfHook: NSObject {
             startLink()
         }
         if phase.scroll {
+            target = scrollView()
             scrollStart = CACurrentMediaTime()
             scrolling = true
             startLink()
@@ -269,7 +275,7 @@ final class PerfHook: NSObject {
     }
 
     private func step(_ elapsed: Double) {
-        guard let scroll = scrollView(), let document = scroll.documentView else { return }
+        guard let scroll = target, let document = scroll.documentView else { return }
         let clip = scroll.contentView
         let range = max(0, document.frame.height - clip.bounds.height)
         let top = Self.fromTop(elapsed * speed, range: range)
@@ -339,7 +345,7 @@ final class PerfHook: NSObject {
     }
 
     private func step(_ elapsed: Double) {
-        guard let scroll = scrollView() else { return }
+        guard let scroll = target else { return }
         let inset = scroll.adjustedContentInset
         let range = max(0, scroll.contentSize.height + inset.top + inset.bottom - scroll.bounds.height)
         let top = Self.fromTop(elapsed * speed, range: range)
