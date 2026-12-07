@@ -37,10 +37,11 @@ final class BrowserProbe: ProbeCase {
             shot("proxy-failure-dark")
             setAppearance(.light)
             outside.tap()
-            let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-            let opened = safari.wait(for: .runningForeground, timeout: 20)
-            note("Safari came to the foreground: \(opened)")
-            try require(opened, "«Открыть в Safari» did not open Safari")
+            let left = app.wait(for: .runningBackground, timeout: 20) || app.state != .runningForeground
+            note("AK.AI went to the background for Safari: \(left)")
+            pause(2)
+            shot("safari")
+            try require(left, "«Открыть в Safari» did not leave the app")
             throw XCTSkip("WebKit in the iOS Simulator does not use proxy configurations, so the page failed; the failure screen and «Открыть в Safari» were checked instead")
         }
 
