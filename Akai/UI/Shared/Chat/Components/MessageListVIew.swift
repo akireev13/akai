@@ -58,7 +58,7 @@ struct MessageListView: View, Equatable {
         ZStack(alignment: .top) {
             ScrollViewReader { scrollViewProxy in
                 ScrollView {
-                    VStack(spacing: 0) {
+                    LazyVStack(spacing: 0) {
                         ForEach(messages) { message in
                             let contextMenu = ContextMenu(menuItems: {
                                 Button(action: { Clipboard.shared.setString(text(of: message)) }) {
