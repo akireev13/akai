@@ -100,6 +100,20 @@ final class LimitsProbe: ProbeCase {
         XCTAssertFalse(element("Ответ не получился").exists, "The generic failure caption is shown for a limit")
         darkShot("notice-live-dark")
 
+        card.tap()
+        let opened = window("five_hour").waitForExistence(timeout: 10)
+        pause(1)
+        note("after tapping the card: five-hour row «\(window("five_hour").exists ? plain(window("five_hour").label) : "-")»")
+        shot("notice-tap-limits")
+        XCTAssertTrue(opened, "Tapping the limit card did not open the Limits page")
+        if opened {
+            XCTAssertTrue(waitFor(10) { plain(window("five_hour").label).contains("Осталось 0 %") }, "The exhausted five-hour window should read «Осталось 0 %»: «\(plain(window("five_hour").label))»")
+            XCTAssertTrue(window("seven_day").exists && window("fable").exists, "The page opened from the card should list every window")
+        }
+        darkShot("notice-tap-limits-dark")
+        tap(button("Готово", exact: true))
+        XCTAssertTrue(waitGone(window("five_hour"), timeout: 10), "The Limits sheet did not close")
+
         launchHub(arguments: ["-AkaiOpenChat", chat])
         let again = notice(containing: "Лимит на 5 часов исчерпан")
         try require(again.waitForExistence(timeout: 30), "No limit card after reopening the chat")

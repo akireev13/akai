@@ -2,6 +2,7 @@ import SwiftUI
 
 struct LimitsView: View {
     @Environment(\.dismiss) private var dismiss
+    var onDone: (() -> Void)?
 
     private var account: AccountStore {
         AccountStore.shared
@@ -42,6 +43,13 @@ struct LimitsView: View {
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
+        .toolbar {
+            if let onDone {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", action: onDone)
+                }
+            }
+        }
 #else
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .windowToolbar)

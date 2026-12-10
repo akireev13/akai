@@ -247,7 +247,7 @@ struct SettingsView: View {
 
             if let claude = account.claude {
                 if claude.connected {
-                    if let window = account.mainLimit {
+                    if !account.shownLimits.isEmpty {
                         NavigationLink {
                             LimitsView()
                         } label: {
@@ -255,8 +255,10 @@ struct SettingsView: View {
                                 Label("Limits", systemImage: "gauge.with.dots.needle.33percent")
                                     .foregroundStyle(Color(.label))
                                 Spacer()
-                                Text(verbatim: UsageLimits.summary(window))
-                                    .foregroundStyle(Color(.systemGray))
+                                if let window = account.mainLimit {
+                                    Text(verbatim: UsageLimits.summary(window))
+                                        .foregroundStyle(Color(.systemGray))
+                                }
                             }
                         }
                         .accessibilityIdentifier("settings.limits")

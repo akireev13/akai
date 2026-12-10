@@ -1,18 +1,7 @@
 import SwiftUI
 
 extension LimitLevel {
-    var barTint: Color {
-        switch self {
-        case .normal:
-            return Palette.primary
-        case .warning:
-            return Palette.warning
-        case .exhausted:
-            return Palette.danger
-        }
-    }
-
-    var ringTint: Color {
+    var tint: Color {
         switch self {
         case .normal:
             return Palette.secondaryText
@@ -34,7 +23,7 @@ struct LimitBar: View {
                 GeometryReader { proxy in
                     let share = CGFloat(window.used) / 100
                     Capsule()
-                        .fill(UsageLimits.level(window).barTint)
+                        .fill(UsageLimits.level(window).tint)
                         .frame(width: window.used > 0 ? max(proxy.size.height, proxy.size.width * share) : 0)
                 }
             }
@@ -55,7 +44,7 @@ struct LimitRing: View {
                 .stroke(Palette.secondaryText.opacity(0.25), lineWidth: line)
             Circle()
                 .trim(from: 0, to: CGFloat(window.used) / 100)
-                .stroke(UsageLimits.level(window).ringTint, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                .stroke(UsageLimits.level(window).tint, style: StrokeStyle(lineWidth: line, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
         .padding(line / 2)
@@ -132,8 +121,44 @@ struct LimitsList: View {
 
 struct LimitNoticeCard: View {
     var notice: HubLimitNotice
+    @State private var showsLimits = false
+
+    private var canOpen: Bool {
+#if os(macOS)
+        AccountStore.shared.mainLimit != nil
+#else
+        !AccountStore.shared.shownLimits.isEmpty
+#endif
+    }
 
     var body: some View {
+        Button(action: open) {
+            card
+        }
+        .buttonStyle(PressStyle(scale: 0.98))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("limit-notice")
+#if os(iOS)
+        .sheet(isPresented: $showsLimits) {
+            NavigationStack {
+                LimitsView(onDone: { showsLimits = false })
+            }
+            .presentationDetents([.medium, .large])
+        }
+#endif
+    }
+
+    private func open() {
+        guard canOpen else { return }
+        Haptics.shared.mediumTap()
+#if os(macOS)
+        LimitsPanel.shared.open = true
+#else
+        showsLimits = true
+#endif
+    }
+
+    private var card: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "hourglass")
                 .appFont(size: Metrics.type(15), weight: .medium)
@@ -148,6 +173,11 @@ struct LimitNoticeCard: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+            if canOpen {
+                Image(systemName: "chevron.right")
+                    .appFont(size: Metrics.type(13), weight: .semibold)
+                    .foregroundStyle(Palette.tertiaryText)
+            }
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 13)
@@ -157,7 +187,6 @@ struct LimitNoticeCard: View {
                 .stroke(Color.gray4Custom.opacity(0.35), lineWidth: 1)
         }
         .frame(maxWidth: 520, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("limit-notice")
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }

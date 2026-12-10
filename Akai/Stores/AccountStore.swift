@@ -134,7 +134,7 @@ final class AccountStore {
         }
     }
 
-    func refresh() async {
+    func refresh(freshLimits: Bool = false) async {
         guard let client else { return }
         do {
             let me = try await client.me()
@@ -161,7 +161,9 @@ final class AccountStore {
             handle(error)
             return
         }
-        await refreshLimits()
+        Task {
+            await refreshLimits(fresh: freshLimits)
+        }
     }
 
     func refreshLimits(fresh: Bool = false) async {

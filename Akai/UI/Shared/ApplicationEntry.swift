@@ -40,7 +40,7 @@ struct ApplicationEntry: View {
             guard accountStore.isSignedIn else { return }
             let account = accountStore
             let chats = conversationStore
-            async let me: () = account.refresh()
+            async let me: () = account.refresh(freshLimits: true)
             async let list: () = chats.loadConversations()
             _ = await (me, list)
 #if DEBUG
@@ -64,7 +64,7 @@ struct ApplicationEntry: View {
             }
             guard phase == .active, accountStore.isSignedIn else { return }
             Task {
-                await accountStore.refresh()
+                await accountStore.refresh(freshLimits: true)
                 await accountStore.refreshClaude()
                 await conversationStore.loadConversations()
             }

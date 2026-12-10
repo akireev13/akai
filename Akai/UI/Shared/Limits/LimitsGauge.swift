@@ -1,17 +1,25 @@
 import SwiftUI
 
+@MainActor
+@Observable
+final class LimitsPanel {
+    static let shared = LimitsPanel()
+
+    var open = false
+}
+
 #if os(macOS)
 struct LimitsGauge: View {
     var accountStore: AccountStore
-    @State private var showsLimits = false
+    @State private var panel = LimitsPanel.shared
     @State private var hovering = false
 
     var body: some View {
         if let window = accountStore.mainLimit {
-            Button(action: { showsLimits.toggle() }) {
+            Button(action: { panel.open.toggle() }) {
                 LimitRing(window: window)
                     .scaledFrame(width: Metrics.type(30), height: Metrics.type(30))
-                    .background(Circle().fill(hovering || showsLimits ? Palette.selection : .clear))
+                    .background(Circle().fill(hovering || panel.open ? Palette.selection : .clear))
                     .scaledFrame(width: Metrics.control, height: Metrics.control)
                     .contentShape(Rectangle())
             }
@@ -21,10 +29,10 @@ struct LimitsGauge: View {
             .accessibilityLabel(Text("Limits"))
             .accessibilityValue(Text(verbatim: UsageLimits.left(window)))
             .accessibilityIdentifier("composer.limits")
-            .popover(isPresented: $showsLimits, arrowEdge: .top) {
+            .popover(isPresented: $panel.open, arrowEdge: .top) {
                 LimitsList(accountStore: accountStore)
             }
-            .onChange(of: showsLimits) { _, open in
+            .onChange(of: panel.open) { _, open in
                 guard open else { return }
                 Task {
                     await accountStore.refreshLimits(fresh: true)
@@ -33,7 +41,7 @@ struct LimitsGauge: View {
             .task {
                 guard SettingsDemo.opensLimitsPopover else { return }
                 try? await Task.sleep(for: .seconds(3.5))
-                showsLimits = true
+                panel.open = true
             }
             .transition(.opacity)
         }

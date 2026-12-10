@@ -27,8 +27,7 @@ enum UsageLimits {
     }
 
     static func main(_ limits: HubLimits?) -> HubLimitWindow? {
-        let windows = shown(limits)
-        return windows.filter { gaugeWindows.contains($0.id) }.max { $0.used < $1.used } ?? windows.first { $0.id == "fable" }
+        shown(limits).filter { gaugeWindows.contains($0.id) }.max { $0.used < $1.used }
     }
 
     static func level(_ window: HubLimitWindow) -> LimitLevel {
