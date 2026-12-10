@@ -912,7 +912,8 @@ def sidebar():
     row("Row min height", C(CT, "const double kConversationTileMinHeight = TouchTarget.minimum;"), "44", S(CHL, ".scaledFrame(minHeight: TextScale.isMac ? 0 : Metrics.control)", n=1, after=row_fn), "type(44); none on the Mac", DEVIATION + "Ilya: on the Mac sidebar rows take the height of their text.")
     row("Row radius", [C(CT, "borderRadius: BorderRadius.circular(AppBorderRadius.md),"), C(EXT, "static const double md = 12.0;")], "12",
         [S(CHL, "RoundedRectangle(cornerRadius: 12, style: .continuous)", n=1, after=row_fn), S(CHL, "RoundedRectangle(cornerRadius: 12, style: .continuous)", n=2, after=row_fn)], "12 continuous")
-    row("Row selected", C(CT, ": (theme.isDark ? 0.13 : 0.08);"), "8% / 13%", S(CHL, ".fill(Palette.selection)", n=1, after=row_fn), "`selection` 8% / 13%")
+    row("Row selected", C(CT, ": (theme.isDark ? 0.13 : 0.08);"), "8% / 13%", S(CHL, ".strokeBorder(Palette.brand, lineWidth: 1.5)", n=1, after=row_fn), "a 1.5 outline in `brand` 0x88355E / 0xC4669C, no fill",
+        DEVIATION + "Ilya: the open chat is outlined in the logo's purple instead of a grey fill.")
     row("Row pressed", C(CT, "? (theme.isDark ? 0.19 : 0.13)"), "13% / 19%", S(CHL, ".fill(Palette.pressed)"), "`pressed` 13% / 19%")
     row("Row title", [C(CT, "AppTypography.sidebarTitleStyle.copyWith(height: 1.4);"), C(EXT, "static TextStyle get sidebarTitleStyle => bodyLargeStyle;"),
                       C(CT, "fontWeight: unread ? FontWeight.w600 : FontWeight.w400,"), C(CT, "color: theme.textPrimary,", n=1, after="final textStyle = sidebarRowTitleLineStyle().copyWith(")],
@@ -927,8 +928,11 @@ def sidebar():
     row("Working chat", [C(CT, "} else if (isLoading || isGenerating) {"), C(CT, "child: AdaptiveProgressIndicator(", n=1, after="} else if (isLoading || isGenerating) {"),
                          C(CT, "width: IconSize.sm,", n=1, after="} else if (isLoading || isGenerating) {")],
         "a 16 spinner in place of the date while the server generates",
-        [S(CHL, "case .working:", n=1, after=row_fn), S(CHL, "ProgressView()", n=1, after=(row_fn, "case .working:")), S(CHL, ".scaledFrame(width: Metrics.sidebar(16), height: Metrics.sidebar(16))", n=1, after=(row_fn, "case .working:")), S(STORE, "func activity(for conversation: Conversation) -> Activity {")],
-        "a small `ProgressView` in a sidebar(16) box in place of the date while the chat has a running run (the server's `runs` or the device's own)")
+        [S(CHL, "let status: ChatStatus = state == .working ? .working : (unread ? .ready : .idle)"), S(CHL, 'Image("akai-mark")'),
+         S(CHL, ".opacity(reduceMotion ? 1 : 0.6 + 0.4 * cos(phase))"), S(CHL, "RowGlow(radius: 12)"), S(STORE, "func activity(for conversation: Conversation) -> Activity {")],
+        "the AK.AI mark before the title, blinking (opacity 0.2–1 over 1.2 s), and the answer glow running along the row's edge, while the chat has a running run "
+        "(the server's `runs` or the device's own); the date stays",
+        DEVIATION + "Ilya: a working chat shows the app's mark and the same glow as the window while it answers, instead of a spinner.")
     row("Chat waiting for an answer", [C(CT, "if (isAwaitingApproval && !isLoading) {"), C(CT, "Platform.isIOS", n=1, after="if (isAwaitingApproval && !isLoading) {"),
                                        C(CT, "color: theme.warning,", n=1, after="if (isAwaitingApproval && !isLoading) {"), C(CT, "size: IconSize.sm,", n=1, after="if (isAwaitingApproval && !isLoading) {")],
         "hand_raised_fill 16 in warning, in place of the spinner while a tool call waits for approval",
@@ -942,12 +946,14 @@ def sidebar():
     row("Working labels", [C(EN, '"chatWaitingForApproval": "Waiting for approval",'), C(RU, '"chatWaitingForApproval": "Ожидает подтверждения",')],
         "spoken and tooltip: “Waiting for approval” / «Ожидает подтверждения»",
         [S(CHL, '.accessibilityValue(state == .idle && unread ? Text("Unread") : activityLabel(state))'), xc("Claude is working", "Claude работает"), xc("Waiting for your answer", "Ждёт вашего ответа"), xc("Queued", "В очереди")],
-        "the row's value and tooltip: “Claude is working” / «Claude работает», “Waiting for your answer” / «Ждёт вашего ответа», “Queued” / «В очереди»",
+        "the row's value (and the tooltips of the waiting and queued glyphs): “Claude is working” / «Claude работает», “Waiting for your answer” / «Ждёт вашего ответа», “Queued” / «В очереди»",
         DEVIATION + "Claude's questions wait on the same mark, so the label names an answer, not an approval; the spinner gets a spoken label too.")
     row("Unread dot", [C(CT, "const double kSidebarUnreadDotDiameter = 8;"), C(CT, "color: theme.textPrimary,", n=1, after="key: const ValueKey<String>('conversation-unread-indicator'),"),
                        C(CT, "if (unread) ...[unreadDot, const SizedBox(width: Spacing.sm)],")],
-        "8, textPrimary, 8 before the title", [S(CHL, ".frame(width: 8, height: 8)"), S(CHL, ".fill(Palette.text)"), S(CHL, "HStack(spacing: 8) {", n=1, after=row_fn)],
-        "8, `text`, 8 before the title")
+        "8, textPrimary, 8 before the title", [S(CHL, ".fill(Palette.success)"), S(CHL, ".scaledFrame(width: Metrics.sidebar(10), height: Metrics.sidebar(10))"),
+                                              S(CHL, ".scaledFrame(width: Metrics.sidebar(20), height: Metrics.sidebar(20))"), S(CHL, "HStack(spacing: 8) {", n=1, after=row_fn)],
+        "sidebar(10) in `success` green, in a sidebar(20) column kept for every row, 8 before the title",
+        DEVIATION + "Ilya: a finished chat not yet read is marked green.")
     row("Pin", [C(CT, "Platform.isIOS ? CupertinoIcons.pin_fill : Icons.push_pin_rounded,"), C(CT, "size: IconSize.sm - 2,"), C(CT, "color: theme.textSecondary,", n=1, after="if (pinned) {"),
                 C(CD, "showPinnedIndicator: false,")],
         "pin_fill 14, textSecondary; left out on the rows of Pinned, whose header says it",

@@ -28,6 +28,7 @@ enum Palette {
     static let dangerContainer = dynamic(0xE21313, 0xEF4444, lightAlpha: 0.12, darkAlpha: 0.24)
     static let orange = dynamic(0xFF9800, 0xFF9800)
     static let selection = ink(0.08, 0.13)
+    static let brand = dynamic(0x88355E, 0xC4669C)
     static let pressed = ink(0.13, 0.19)
     static let treeGuide = ink(0.3, 0.3)
     static let inlineCode = ink(0.07, 0.14)

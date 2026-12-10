@@ -286,13 +286,10 @@ struct ConversationHistoryList: View {
         let selected = selectedConversation?.id == conversation.id
         let unread = conversation.unread && !selected
         let state = activity(conversation)
+        let status: ChatStatus = state == .working ? .working : (unread ? .ready : .idle)
         return Button(action: { onTap(conversation) }) {
             HStack(spacing: 8) {
-                if unread {
-                    Circle()
-                        .fill(Palette.text)
-                        .frame(width: 8, height: 8)
-                }
+                ChatStatusMark(status: status)
                 Text(conversation.name)
                     .lineLimit(1)
                     .appFont(size: Metrics.sidebar(17), weight: unread ? .semibold : .regular)
@@ -306,12 +303,6 @@ struct ConversationHistoryList: View {
                         .foregroundStyle(Palette.warning)
                         .scaledFrame(width: Metrics.sidebar(16), height: Metrics.sidebar(16))
                         .help(Text("Waiting for your answer"))
-                        .transition(.opacity)
-                case .working:
-                    ProgressView()
-                        .controlSize(.small)
-                        .scaledFrame(width: Metrics.sidebar(16), height: Metrics.sidebar(16))
-                        .help(Text("Claude is working"))
                         .transition(.opacity)
                 case .background:
                     Image(systemName: "terminal")
@@ -327,7 +318,7 @@ struct ConversationHistoryList: View {
                         .scaledFrame(width: Metrics.sidebar(16), height: Metrics.sidebar(16))
                         .help(Text("Queued"))
                         .transition(.opacity)
-                case .idle:
+                case .idle, .working:
                     Text(verbatim: RecencyStamp.text(conversation.updatedAt))
                         .appFont(size: Metrics.sidebar(15))
                         .monospacedDigit()
@@ -341,10 +332,17 @@ struct ConversationHistoryList: View {
             .padding(.vertical, TextScale.isMac ? 6 : 8)
             .scaledFrame(minHeight: TextScale.isMac ? 0 : Metrics.control)
             .background {
-                if selected {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Palette.selection)
+                ZStack {
+                    if status == .working {
+                        RowGlow(radius: 12)
+                            .transition(.opacity)
+                    }
+                    if selected {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(Palette.brand, lineWidth: 1.5)
+                    }
                 }
+                .animation(.easeInOut(duration: 0.6), value: status)
             }
             .contentShape(Rectangle())
             .animation(.easeOut(duration: 0.15), value: selectedConversation?.id)
@@ -507,5 +505,63 @@ private struct SidebarRowStyle: ButtonStyle {
                         .fill(Palette.pressed)
                 }
             }
+    }
+}
+
+enum ChatStatus {
+    case idle
+    case working
+    case ready
+}
+
+struct ChatStatusMark: View {
+    var status: ChatStatus
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            switch status {
+            case .working:
+                TimelineView(.animation(paused: reduceMotion)) { context in
+                    let phase = context.date.timeIntervalSinceReferenceDate * .pi * 2 / 1.2
+                    Image("akai-mark")
+                        .resizable()
+                        .scaledToFit()
+                        .opacity(reduceMotion ? 1 : 0.6 + 0.4 * cos(phase))
+                }
+            case .ready:
+                Circle()
+                    .fill(Palette.success)
+                    .scaledFrame(width: Metrics.sidebar(10), height: Metrics.sidebar(10))
+            case .idle:
+                Color.clear
+            }
+        }
+        .scaledFrame(width: Metrics.sidebar(20), height: Metrics.sidebar(20))
+        .accessibilityHidden(true)
+    }
+}
+
+struct RowGlow: View {
+    var radius: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            TimelineView(.animation(paused: reduceMotion)) { context in
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(Palette.glow, lineWidth: 8)
+                    .blur(radius: 5)
+                    .mask {
+                        AngularGradient(stops: Glow.spot, center: .center, angle: .radians(Glow.angle(at: context.date, still: reduceMotion)))
+                            .frame(width: 100, height: 100)
+                            .scaleEffect(x: max(proxy.size.width, 1) / 100, y: max(proxy.size.height, 1) / 100)
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                    }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
