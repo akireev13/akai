@@ -7,14 +7,15 @@ import AppKit
 
 enum Palette {
     static let background = dynamic(0xF8FAFC, 0x0D1119)
-    static let container = dynamic(0xF7F4EE, 0x0F0D0C)
+    static let container = dynamic(0xF1F5F9, 0x161E2C)
     static let containerHighest = dynamic(0xE8EEF5, 0x202B3C)
     static let sidebar = dynamic(0xEEF2F7, 0x141C29)
     static let userBubble = containerHighest
-    static let button = dynamic(0xF8F8F8, 0x1C1A17)
-    static let control = dynamic(0xE8E2D7, 0x2A2622)
-    static let border = dynamic(0xE3DCD0, 0x37332D)
-    static let divider = dynamic(0xEFEAE1, 0x2C2925)
+    static let control = dynamic(0xE2E8F0, 0x263246)
+    static let border = dynamic(0xD9E0EA, 0x2C3749)
+    static let divider = dynamic(0xE6EBF2, 0x1F2838)
+    static let groupedBackground = dynamic(0xEEF2F7, 0x111826)
+    static let groupedRow = dynamic(0xFFFFFF, 0x1B2434)
     static let text = dynamic(0x000000, 0xECECEC)
     static let secondaryText = dynamic(0x6E6E73, 0x98989F)
     static let tertiaryText = dynamic(0x929295, 0x636367)
