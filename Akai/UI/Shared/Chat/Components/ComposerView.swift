@@ -49,6 +49,9 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
                 HStack(spacing: 0) {
                     attach
                     Spacer(minLength: 4)
+#if os(macOS)
+                    LimitsGauge(accountStore: accountStore)
+#endif
                     ModelMenu(conversationStore: conversationStore, accountStore: accountStore)
                     if showsMic && conversationStore.conversationState != .loading {
                         mic

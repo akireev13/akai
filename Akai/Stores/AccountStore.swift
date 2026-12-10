@@ -16,6 +16,8 @@ final class AccountStore {
     var level: String = UserDefaults.standard.string(forKey: "level") ?? "opus"
     var efforts: [String: String] = UserDefaults.standard.dictionary(forKey: "efforts") as? [String: String] ?? [:]
     var fableBlockedUntil: Date?
+    var limits: HubLimits?
+    var limitsRefreshing = false
 
     init() {
         credentials = CredentialStore.load()
@@ -118,6 +120,7 @@ final class AccountStore {
             credentials = nil
             me = nil
             claude = nil
+            limits = nil
         }
         ConversationStore.shared.reset()
         WatchLink.shared.signedOut()
@@ -131,7 +134,7 @@ final class AccountStore {
         }
     }
 
-    func refresh() async {
+    func refresh(freshLimits: Bool = false) async {
         guard let client else { return }
         do {
             let me = try await client.me()
@@ -156,7 +159,49 @@ final class AccountStore {
             }
         } catch {
             handle(error)
+            return
         }
+        Task {
+            await refreshLimits(fresh: freshLimits)
+        }
+    }
+
+    func refreshLimits(fresh: Bool = false) async {
+        guard let client else { return }
+        await SpeechCapabilities.shared.refresh(client)
+        guard SpeechCapabilities.shared.flag("hub_limits") == true else {
+            limits = nil
+            return
+        }
+        if fresh {
+            limitsRefreshing = true
+        }
+        defer {
+            if fresh {
+                limitsRefreshing = false
+            }
+        }
+        do {
+            let fetched = try await client.limits(refresh: fresh)
+            apply(limits: fetched)
+        } catch {
+            handle(error)
+        }
+    }
+
+    func apply(limits: HubLimits) {
+        guard limits != self.limits else { return }
+        withAnimation(.easeOut(duration: 0.2)) {
+            self.limits = limits
+        }
+    }
+
+    var shownLimits: [HubLimitWindow] {
+        UsageLimits.shown(limits)
+    }
+
+    var mainLimit: HubLimitWindow? {
+        UsageLimits.main(limits)
     }
 
     func setDisplay(_ value: String) async throws {

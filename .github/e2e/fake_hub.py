@@ -426,6 +426,8 @@ class Run:
         self.background = None
         self.hold = False
         self.project = state.project_context(session_id)
+        self.refusal = None
+        self.limit = None
 
     @property
     def done(self):
@@ -479,8 +481,11 @@ class Run:
         if kind == "clarify.resolved":
             return dict(base, event="clarify.settled", prompt_id=data["id"], execution_generation=0)
         if kind in ("run.completed", "run.failed"):
-            return dict(base, event="run.completed", output=data.get("output") or "", usage=data.get("usage"), message_id=data.get("message_id"),
-                        files=[], background=data.get("background") or [])
+            frame = dict(base, event="run.completed", output=data.get("output") or "", usage=data.get("usage"), message_id=data.get("message_id"),
+                         files=[], background=data.get("background") or [])
+            if data.get("limit"):
+                frame.update(error="limit", limit=data["limit"])
+            return frame
         if kind == "run.cancelled":
             return dict(base, event="run.cancelled")
         if kind == "message.joined":
@@ -513,7 +518,7 @@ class Run:
             "created_at": self.created,
             "output": self.text_so_far() if self.done else None,
             "speech_text": plain(self.text_so_far()) if self.done else None,
-            "error": None,
+            "error": "limit" if self.limit else None,
             "usage": self.usage,
             "pending_controls": pending,
         }
@@ -741,7 +746,36 @@ def play_long(script):
     script.say(scroll_answer("Д", 1, 14), seconds=float(os.environ.get("FAKE_LONG_SECONDS") or 30))
 
 
-PLAYS = {"long": play_long, "hold": play_hold, "question": play_question, "approval": play_approval, "short": play_short, "background": play_background, "wake": play_wake}
+LIMIT_TEXT = {"five_hour": "Лимит Claude на 5 часов исчерпан.", "seven_day": "Недельный лимит Claude исчерпан.", "fable": "Лимит Fable исчерпан."}
+
+
+def limit_text(window, resets_at):
+    head = LIMIT_TEXT.get(window, "Лимит подписки Claude исчерпан.")
+    if not resets_at:
+        return head + " Попробуйте позже."
+    minutes = max(1, int((resets_at - time.time() + 59) // 60))
+    when = time.strftime("%H:%M", time.localtime(resets_at))
+    return f"{head} Claude снова ответит в {when} (через {minutes // 60} ч {minutes % 60} мин)."
+
+
+def play_limit(script):
+    run = script.run
+    refusal = run.refusal or {}
+    if refusal.get("partial"):
+        script.think("Сравню договоры по пунктам.")
+        script.say("Начал сравнивать: в первом договоре залог — два месячных платежа, во втором — один.", seconds=1.2)
+    resets_at = refusal.get("resets_at")
+    text = limit_text(refusal.get("window"), resets_at)
+    with COND:
+        script.check()
+        delta = ("\n\n" + text) if run.text_so_far() else text
+        run.add_text(delta)
+        run.publish("message.delta", {"delta": delta})
+        run.limit = {"window": refusal.get("window"), "resets_at": resets_at, "text": text}
+
+
+PLAYS = {"long": play_long, "hold": play_hold, "question": play_question, "approval": play_approval, "short": play_short, "background": play_background, "wake": play_wake,
+         "limit": play_limit}
 
 
 class State:
@@ -772,6 +806,11 @@ class State:
         self.requests = []
         self.connections = []
         self.connection_callbacks = []
+        self.limits = {"windows": [], "checked_at": None}
+        self.limits_enabled = True
+        self.limits_refreshes = 0
+        self.refuse = None
+        self.timezone = None
 
     def add_session(self, session_id=None, title=None, created=None, project_id=None):
         now = created or time.time()
@@ -961,6 +1000,17 @@ class State:
         self.display = display
         self.notify({"event": "me.updated", "display": display})
 
+    def set_limits(self, windows):
+        self.limits = {"windows": windows, "checked_at": time.time() if windows else None}
+        self.notify({"event": "limits.updated", "limits": json.loads(json.dumps(self.limits))})
+
+    def exhaust(self, limit):
+        windows = [dict(window) for window in self.limits["windows"]]
+        for window in windows:
+            if window["id"] == limit.get("window"):
+                window.update(used=100, status="rejected", resets_at=limit.get("resets_at"))
+        self.set_limits(windows)
+
     def drop_background(self, session_id, task_id=None):
         tasks = self.background.get(session_id, [])
         dropped = [task for task in tasks if task_id is None or task["task_id"] == task_id]
@@ -1112,6 +1162,8 @@ class State:
             }
             if data.get("wake"):
                 item["wake"] = True
+            if data.get("limit"):
+                item["limit"] = data["limit"]
             prompts = history_prompts(data)
             if prompts:
                 item["prompts"] = prompts
@@ -1143,6 +1195,8 @@ class State:
                     if not prompt.done:
                         prompt.done, prompt.value = True, None
         run = Run(self, session["id"], text, attachments or [], behaviour or behaviour_of(text), topic or topic_of(text), language)
+        if self.refuse and not behaviour:
+            run.behaviour, run.refusal, self.refuse = "limit", self.refuse, None
         run.level = level if level in LEVELS else session.get("model") or self.level
         run.effort = self.chat_effort(session, run.level, effort)
         run.ago = ago
@@ -1217,6 +1271,8 @@ class State:
             data = {"parts": run.parts, "files": [], "model": LEVELS.get(run.level), "status": status, "usage": run.usage}
             if run.kind == "wake" and not run.wake_row:
                 data["wake"] = True
+            if run.limit:
+                data["limit"] = run.limit
             self.add_message(run.message_id, run.session_id, "assistant", data, run_id=run.id)
             self.touch(run.session_id)
             session = self.sessions[run.session_id]
@@ -1229,9 +1285,11 @@ class State:
         run.status = status
         run.finished = time.time()
         run.background = list(self.background.get(run.session_id, []))
-        run.publish(f"run.{status}", {"message_id": run.message_id, "files": [], "output": run.text_so_far(), "usage": run.usage, "error": None,
-                                      "background": run.background})
+        run.publish(f"run.{status}", {"message_id": run.message_id, "files": [], "output": run.text_so_far(), "usage": run.usage,
+                                      "error": "limit" if run.limit else None, "limit": run.limit, "background": run.background})
         self.notify({"event": "run.finished", "session_id": run.session_id, "run_id": run.id, "kind": run.kind, "status": status})
+        if run.limit:
+            self.exhaust(run.limit)
 
     def stop(self, run):
         run.cancelled = True
@@ -1290,6 +1348,10 @@ class State:
             "start_delay": self.start_delay,
             "level": self.level,
             "efforts": dict(self.efforts),
+            "limits": json.loads(json.dumps(self.limits)),
+            "limits_enabled": self.limits_enabled,
+            "limits_refreshes": self.limits_refreshes,
+            "timezone": self.timezone,
             "connections": [dict(item) for item in self.connections],
             "connection_callbacks": list(self.connection_callbacks),
             "sessions": [dict(self.session_json(row), message_ids=[item["id"] for item in self.messages[row["id"]]],
@@ -1329,7 +1391,7 @@ def work(run):
         with COND:
             run.closed = True
             if not run.abandoned:
-                run.state.finish(run, "cancelled" if run.cancelled else "completed")
+                run.state.finish(run, "cancelled" if run.cancelled else "failed" if run.limit else "completed")
     except Cancelled:
         with COND:
             if not run.abandoned:
@@ -1884,6 +1946,9 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeDecodeError):
             return self.error(400, "bad_request", "Invalid JSON")
         self.logged = None
+        if self.headers.get("X-Timezone") and not path.startswith("/fake/"):
+            with COND:
+                HUB.state.timezone = self.headers.get("X-Timezone")
         if path.startswith("/x/f/") or (method not in ("GET", "HEAD") and path.startswith(("/x/projects", "/api/sessions", "/v1/runs"))
                                          and not path.endswith(("/approval", "/clarify"))):
             self.log_request_body(method, path, parts.query)
@@ -1947,6 +2012,7 @@ class Handler(BaseHTTPRequestHandler):
                 "hub_display_name": True,
                 "hub_chat_models": True,
                 "hub_projects": True,
+                "hub_limits": HUB.state.limits_enabled,
                 "hub_levels": list(LEVELS),
                 "hub_efforts": {key: {"efforts": list(EFFORTS), "default": DEFAULT_EFFORTS[key]} for key in LEVELS},
             },
@@ -2047,6 +2113,45 @@ class Handler(BaseHTTPRequestHandler):
 
     def claude(self):
         self.send_json(200, self.claude_record())
+
+    def limits(self):
+        with COND:
+            state = HUB.state
+            if not state.limits_enabled:
+                payload = None
+            else:
+                if self.query.get("refresh") == "1":
+                    state.limits_refreshes += 1
+                payload = json.loads(json.dumps(state.limits))
+        if payload is None:
+            return self.error(404, "not_found", "Not Found")
+        self.send_json(200, payload)
+
+    def fake_limits(self):
+        with COND:
+            state = HUB.state
+            if isinstance(self.data.get("enabled"), bool):
+                state.limits_enabled = self.data["enabled"]
+            windows = self.data.get("windows")
+            if isinstance(windows, list):
+                now = time.time()
+                shaped = []
+                for item in windows:
+                    if not isinstance(item, dict) or not item.get("id"):
+                        continue
+                    resets_in = item.get("resets_in")
+                    shaped.append({"id": item["id"], "used": int(item.get("used") or 0),
+                                   "resets_at": now + float(resets_in) if isinstance(resets_in, (int, float)) else item.get("resets_at"),
+                                   "status": item.get("status") or "allowed"})
+                state.set_limits(shaped)
+            refuse = self.data.get("refuse")
+            if isinstance(refuse, dict):
+                resets_in = refuse.get("resets_in")
+                state.refuse = {"window": refuse.get("window"), "partial": refuse.get("partial") is True,
+                                "resets_at": time.time() + float(resets_in) if isinstance(resets_in, (int, float)) else None}
+            payload = {"limits": json.loads(json.dumps(state.limits)), "enabled": state.limits_enabled, "refuse": state.refuse,
+                       "refreshes": state.limits_refreshes}
+        self.send_json(200, payload)
 
     def reconnect(self):
         self.error(503, "login_unavailable", "Could not start the Claude sign-in; try again later")
@@ -2959,6 +3064,7 @@ ROUTES = [
     route("PUT", r"/x/level", Handler.set_level),
     route("PUT", r"/x/effort", Handler.set_effort),
     route("GET", r"/x/claude", Handler.claude),
+    route("GET", r"/x/limits", Handler.limits),
     route("GET", r"/x/login", Handler.claude),
     route("POST", r"/x/claude/reconnect", Handler.reconnect),
     route("POST", r"/x/login", Handler.reconnect),
@@ -3006,6 +3112,7 @@ ROUTES = [
     route("POST", r"/fake/background", Handler.fake_background),
     route("POST", r"/fake/background/finish", Handler.fake_background_finish),
     route("POST", r"/fake/display", Handler.fake_display),
+    route("POST", r"/fake/limits", Handler.fake_limits),
     route("GET", r"/fake/state", Handler.fake_state),
     route("POST", r"/fake/connections", Handler.fake_connections),
     route("GET", r"/fake/oauth", Handler.fake_oauth),

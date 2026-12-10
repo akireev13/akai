@@ -563,6 +563,12 @@ final class ConversationStore {
             }
             return
         }
+        if event.event == "limits.updated" {
+            if let limits = event.limits {
+                account.apply(limits: limits)
+            }
+            return
+        }
         guard let sessionID = event.sessionID else { return }
         switch event.event {
         case "run.created":
@@ -714,7 +720,8 @@ final class ConversationStore {
                 let prompts = row.prompts.map { prompt in
                     ChatPrompt(id: prompt.id, kind: prompt.approval ? .approval : .clarify, text: prompt.text, choices: prompt.choices, multiSelect: prompt.multiSelect, runID: row.runID ?? "", state: prompt.answered ? .answered(prompt.answer ?? "") : .expired, anchor: prompt.anchor.map { characterOffset(row.text, scalars: $0) })
                 }
-                result.append(ChatMessage(id: row.id, role: "assistant", content: row.text, attachments: row.attachments.map { ChatAttachment($0) }, tools: tools, prompts: prompts, createdAt: row.createdAt ?? .now, runID: row.runID, wake: row.wake ? true : nil))
+                let content = row.limit.map { UsageLimits.strip(row.text, notice: $0) } ?? row.text
+                result.append(ChatMessage(id: row.id, role: "assistant", content: content, attachments: row.attachments.map { ChatAttachment($0) }, tools: tools, prompts: prompts, createdAt: row.createdAt ?? .now, runID: row.runID, wake: row.wake ? true : nil, limit: row.limit))
             case "tool":
                 guard row.toolFailed, let toolID = row.toolCallID, let index = result.lastIndex(where: { $0.role == "assistant" }) else { continue }
                 if let toolIndex = result[index].tools.firstIndex(where: { $0.id == toolID }) {
@@ -724,7 +731,7 @@ final class ConversationStore {
                 continue
             }
         }
-        return grouped(result.filter { !$0.content.isEmpty || !$0.attachments.isEmpty || !$0.tools.isEmpty || !$0.prompts.isEmpty })
+        return grouped(result.filter { !$0.content.isEmpty || !$0.attachments.isEmpty || !$0.tools.isEmpty || !$0.prompts.isEmpty || $0.limit != nil })
     }
 
     static func grouped(_ messages: [ChatMessage]) -> [ChatMessage] {
@@ -1515,13 +1522,13 @@ final class ConversationStore {
             if !event.files.isEmpty {
                 withAssistant(token) { $0.addFiles(event.files) }
             }
-            complete(token, output: event.output, status: "completed")
+            complete(token, output: event.output, status: "completed", limit: event.limit)
             return true
         case "run.cancelled", "run.canceled", "run.stopped":
             complete(token, output: nil, status: "cancelled")
             return true
         case "run.failed", "run.interrupted", "error":
-            complete(token, output: event.output, status: name == "run.interrupted" ? "interrupted" : "failed")
+            complete(token, output: event.output, status: name == "run.interrupted" ? "interrupted" : "failed", limit: event.limit)
             return true
         default:
             if name.contains("delta"), !name.contains("reasoning") {
@@ -1589,19 +1596,23 @@ final class ConversationStore {
         }
     }
 
-    private func complete(_ token: String, output: String?, status: String) {
+    private func complete(_ token: String, output: String?, status: String, limit: HubLimitNotice? = nil) {
         closeReasoning(token)
         flush(token)
         guard let run = liveRuns[token] else { return }
         let stopped = status == "cancelled" || status == "canceled" || status == "stopped"
         let hasOutput = !(output ?? "").isEmpty
-        withAssistant(token, create: hasOutput || status == "failed" || status == "interrupted") { message in
+        withAssistant(token, create: hasOutput || limit != nil || status == "failed" || status == "interrupted") { message in
             if let output, !output.isEmpty {
                 message.content = output
             }
+            if let limit {
+                message.content = UsageLimits.strip(message.content, notice: limit)
+                message.limit = limit
+            }
             message.done = true
             message.stopped = stopped
-            message.error = status == "failed" && message.content.isEmpty
+            message.error = status == "failed" && message.content.isEmpty && message.limit == nil
             for promptIndex in message.prompts.indices where message.prompts[promptIndex].isOpen {
                 message.prompts[promptIndex].state = .expired
             }

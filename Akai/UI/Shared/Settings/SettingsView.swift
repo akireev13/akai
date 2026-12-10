@@ -26,6 +26,7 @@ struct SettingsView: View {
     @State private var claudeError: String?
     @State private var showConnections = SettingsDemo.opensConnections
     @State private var showMacAccess = SettingsDemo.opensMacAccess
+    @State private var showLimits = SettingsDemo.opensLimits
     @State private var nameDraft = ""
     @State private var savingName = false
     @State private var nameError: String?
@@ -79,6 +80,9 @@ struct SettingsView: View {
 #endif
         .navigationDestination(isPresented: $showConnections) {
             ConnectionsView()
+        }
+        .navigationDestination(isPresented: $showLimits) {
+            LimitsView()
         }
 #if os(macOS)
         .navigationDestination(isPresented: $showMacAccess) {
@@ -247,6 +251,23 @@ struct SettingsView: View {
 
             if let claude = account.claude {
                 if claude.connected {
+                    if !account.shownLimits.isEmpty {
+                        NavigationLink {
+                            LimitsView()
+                        } label: {
+                            HStack {
+                                Label("Limits", systemImage: "gauge.with.dots.needle.33percent")
+                                    .foregroundStyle(Color(.label))
+                                Spacer()
+                                if let window = account.mainLimit {
+                                    Text(verbatim: UsageLimits.summary(window))
+                                        .foregroundStyle(Color(.systemGray))
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("settings.limits")
+                    }
+
                     Button(action: openConnect) {
                         Label("Reconnect Claude", systemImage: "arrow.clockwise")
                     }

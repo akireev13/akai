@@ -73,6 +73,7 @@ final class HubClient: @unchecked Sendable {
         request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(AppLanguage.code, forHTTPHeaderField: "Accept-Language")
+        request.setValue(TimeZone.current.identifier, forHTTPHeaderField: "X-Timezone")
         if let apiKey {
             request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         }
@@ -131,6 +132,10 @@ final class HubClient: @unchecked Sendable {
 
     func me() async throws -> HubMe {
         try await send("GET", "/x/me")
+    }
+
+    func limits(refresh: Bool = false) async throws -> HubLimits {
+        try await send("GET", "/x/limits", query: refresh ? [URLQueryItem(name: "refresh", value: "1")] : [], timeout: refresh ? 45 : 60)
     }
 
     func setDisplay(_ display: String) async throws -> String? {

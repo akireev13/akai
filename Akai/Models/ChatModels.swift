@@ -246,6 +246,7 @@ struct ChatMessage: Identifiable, Hashable, Codable {
     var runID: String?
     var joinedRunID: String?
     var wake: Bool?
+    var limit: HubLimitNotice?
 
     var isUser: Bool {
         role == "user"

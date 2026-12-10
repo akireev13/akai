@@ -356,6 +356,7 @@ struct HubHistoryRow: Decodable {
     let toolCallID: String?
     let toolFailed: Bool
     let prompts: [Prompt]
+    let limit: HubLimitNotice?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: DynamicKey.self)
@@ -400,6 +401,7 @@ struct HubHistoryRow: Decodable {
         let error = c.string("error")
         toolFailed = !(error ?? "").isEmpty
         prompts = c.decode("prompts", as: [Lenient<Prompt>].self)?.compactMap(\.value) ?? []
+        limit = c.decode("limit", as: HubLimitNotice.self)
     }
 }
 
@@ -485,6 +487,8 @@ struct HubRunEvent: Decodable {
     let display: String?
     let level: String?
     let effort: String?
+    let limit: HubLimitNotice?
+    let limits: HubLimits?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: DynamicKey.self)
@@ -532,6 +536,8 @@ struct HubRunEvent: Decodable {
         level = c.string("level")
         effort = c.string("effort")
         background = c.decode("background", as: [Lenient<HubBackgroundTask>].self)?.compactMap(\.value) ?? c.decode("tasks", as: [Lenient<HubBackgroundTask>].self)?.compactMap(\.value)
+        limit = c.string("error") == "limit" ? c.decode("limit", as: HubLimitNotice.self) : nil
+        limits = c.decode("limits", as: HubLimits.self)
     }
 }
 
@@ -711,6 +717,74 @@ struct HubMe: Decodable {
         self.levels = levels.isEmpty ? HubLevel.defaults : levels
         fableBlockedUntil = hubDate(c.double("fable_blocked_until"))
         claude = c.decode("claude", as: HubClaudeStatus.self)
+    }
+}
+
+struct HubLimitWindow: Decodable, Identifiable, Hashable {
+    let id: String
+    let used: Int
+    let resetsAt: Date?
+    let status: String
+
+    var left: Int {
+        max(0, 100 - used)
+    }
+
+    init(id: String, used: Int, resetsAt: Date?, status: String) {
+        self.id = id
+        self.used = min(max(used, 0), 100)
+        self.resetsAt = resetsAt
+        self.status = status
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: DynamicKey.self)
+        guard let id = c.string("id"), let used = c.int("used") else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "no limit window"))
+        }
+        self.init(id: id, used: used, resetsAt: hubDate(c.double("resets_at")), status: c.string("status") ?? "allowed")
+    }
+}
+
+struct HubLimits: Decodable, Hashable {
+    let windows: [HubLimitWindow]
+    let checkedAt: Date?
+
+    init(windows: [HubLimitWindow], checkedAt: Date?) {
+        self.windows = windows
+        self.checkedAt = checkedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: DynamicKey.self)
+        windows = c.decode("windows", as: [Lenient<HubLimitWindow>].self)?.compactMap(\.value) ?? []
+        checkedAt = hubDate(c.double("checked_at"))
+    }
+}
+
+struct HubLimitNotice: Codable, Hashable {
+    let window: String?
+    let resetsAt: Date?
+    let text: String
+
+    init(window: String?, resetsAt: Date?, text: String) {
+        self.window = window
+        self.resetsAt = resetsAt
+        self.text = text
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: DynamicKey.self)
+        window = c.string("window")
+        resetsAt = hubDate(c.double("resets_at"))
+        text = c.string("text") ?? ""
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: DynamicKey.self)
+        try c.encodeIfPresent(window, forKey: DynamicKey("window"))
+        try c.encodeIfPresent(resetsAt?.timeIntervalSince1970, forKey: DynamicKey("resets_at"))
+        try c.encode(text, forKey: DynamicKey("text"))
     }
 }
 

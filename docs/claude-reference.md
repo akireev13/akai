@@ -102,3 +102,19 @@ Claude's and ChatGPT's chat areas are dark grey, not black. Values from their pu
 - `sidebar` stays #000000.
 
 The fades over the chat, code blocks, tables and inline code are translucent ink or read `background`, so they follow it.
+
+## Usage limits
+
+Sources, read on 2026-12-10:
+
+- Claude's Settings → Usage («Your usage limits»): one row per limit, the name on the left with when it resets under it, a thin rounded bar filled with the used share and the share as a caption. Claude's help article «About limit resets» (https://support.claude.com/en/articles/17007452-about-limit-resets) names the limits (a five-hour session limit and a weekly usage limit), says their resets are listed in Settings → Usage and that a message in the chat says when a limit is reached. The iPhone app keeps the same page in its Settings.
+- Cursor's and Codex's composers: a small ring next to the model picker that fills as the context is used; hovering names the share, clicking opens the details.
+
+**What AK.AI uses.**
+
+- **Rows** (Mac popover and iPhone page): the title on the left («Текущая сессия» for the five-hour window, «Неделя · все модели», «Fable · неделя»), the reset in local time under it («Сброс в 14:20», «Сброс завтра в 09:00», «Сброс в пт, 12 дек., в 09:00»; no line when the hub does not know it); on the right a 100 × 6 rounded bar filled with the used share, as Claude draws it, and under it what is left («Осталось 77 %», Andrei's choice; Claude's caption gives the used share). Only the windows the hub reports, in its order: Andrei's own account has no five-hour window, so there is no row and no placeholder for it.
+- **Colours:** grey (`secondaryText`) fill; `warning` (orange) when 20 % or less is left (80 % used) or the hub says `allowed_warning`; `danger` (red) when the window is exhausted.
+- **Mac:** a ring in the composer's controls row right before the model name, as in Cursor and Codex: 16 across with a 2 line (both follow the interface size), in a 34 × 44 control with the model menu's hover fill. It shows the more-used of the five-hour and weekly windows (Fable is a row in the list but never drives the ring): a faint track, the fill coloured as above. The tooltip says «Лимиты Claude: осталось 77 %»; a click opens a 330-wide popover «Лимиты» with the rows and asks the hub for fresh numbers.
+- **iPhone:** nothing in the chat. Settings → Claude has «Лимиты» with «осталось 77 %» (the smaller share left of the five-hour and weekly windows), which opens a page with the rows, as Claude's iPhone app keeps usage in Settings.
+- **Limit reached:** under whatever Claude wrote before the limit, a card with an hourglass, the limit («Лимит на 5 часов исчерпан», «Недельный лимит исчерпан», «Лимит Fable исчерпан», «Лимит Claude исчерпан») and when Claude answers again («Claude снова ответит в 14:20», or «Лимит восстановится сам, попробуйте позже» when the time is unknown; for Fable, whose weekly window can run out mid-answer while the hub hands the chat to Opus, «Fable вернётся в 14:20, а пока отвечает Opus» or «Пока вместо Fable отвечает Opus»): a rounded box on the subtle card fill of the question cards, no red triangle and no «Ответ не получился». A tap opens the limits: on the iPhone the «Лимиты» page in a sheet, on the Mac the ring's popover.
+- **Not taken:** Claude's «Reset for free» offer and its plan upsell; nothing is shown when the hub has no limit data.
