@@ -7,6 +7,11 @@
 //
 
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 enum RecencyStamp {
     static func text(_ date: Date, now: Date = .now) -> String {
@@ -289,7 +294,10 @@ struct ConversationHistoryList: View {
         let status: ChatStatus = state == .working ? .working : (unread ? .ready : .idle)
         return Button(action: { onTap(conversation) }) {
             HStack(spacing: 8) {
-                ChatStatusMark(status: status)
+                if status != .idle {
+                    ChatStatusMark(status: status)
+                        .transition(.opacity)
+                }
                 Text(conversation.name)
                     .lineLimit(1)
                     .appFont(size: Metrics.sidebar(17), weight: unread ? .semibold : .regular)
@@ -332,21 +340,10 @@ struct ConversationHistoryList: View {
             .padding(.vertical, TextScale.isMac ? 6 : 8)
             .scaledFrame(minHeight: TextScale.isMac ? 0 : Metrics.control)
             .background {
-                ZStack {
-                    if selected {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Palette.containerHighest)
-                    }
-                    if status == .working {
-                        RowGlow(radius: 12)
-                            .transition(.opacity)
-                    }
-                    if selected {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Palette.brand, lineWidth: 1.5)
-                    }
+                if selected {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Palette.selection)
                 }
-                .animation(.easeInOut(duration: 0.6), value: status)
             }
             .contentShape(Rectangle())
             .animation(.easeOut(duration: 0.15), value: selectedConversation?.id)
@@ -523,49 +520,127 @@ struct ChatStatusMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            switch status {
-            case .working:
-                TimelineView(.animation(paused: reduceMotion)) { context in
-                    let phase = context.date.timeIntervalSinceReferenceDate * .pi * 2 / 1.2
-                    Image("akai-mark")
-                        .resizable()
-                        .scaledToFit()
-                        .opacity(reduceMotion ? 1 : 0.6 + 0.4 * cos(phase))
+        switch status {
+        case .working:
+            Color.clear
+                .scaledFrame(width: Metrics.sidebar(14), height: Metrics.sidebar(14))
+                .overlay {
+                    PulsingMark(pulsing: !reduceMotion)
+                        .allowsHitTesting(false)
                 }
-            case .ready:
-                Circle()
-                    .fill(Palette.success)
-                    .scaledFrame(width: Metrics.sidebar(10), height: Metrics.sidebar(10))
-            case .idle:
-                Color.clear
-            }
+                .contentShape(Rectangle())
+                .help(Text("Claude is working"))
+                .accessibilityHidden(true)
+        case .ready:
+            Circle()
+                .fill(Palette.success)
+                .scaledFrame(width: Metrics.sidebar(8), height: Metrics.sidebar(8))
+                .accessibilityHidden(true)
+        case .idle:
+            EmptyView()
         }
-        .scaledFrame(width: Metrics.sidebar(20), height: Metrics.sidebar(20))
-        .accessibilityHidden(true)
     }
 }
 
-struct RowGlow: View {
-    var radius: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+private enum MarkPulse {
+    static let key = "akai.pulse"
+    static let duration: CFTimeInterval = 0.6
 
-    var body: some View {
-        GeometryReader { proxy in
-            TimelineView(.animation(paused: reduceMotion)) { context in
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Palette.glow, lineWidth: 8)
-                    .blur(radius: 5)
-                    .mask {
-                        AngularGradient(stops: Glow.spot, center: .center, angle: .radians(Glow.angle(at: context.date, still: reduceMotion)))
-                            .frame(width: 100, height: 100)
-                            .scaleEffect(x: max(proxy.size.width, 1) / 100, y: max(proxy.size.height, 1) / 100)
-                            .frame(width: proxy.size.width, height: proxy.size.height)
-                    }
-            }
+    static func update(_ layer: CALayer?, pulsing: Bool, attached: Bool) {
+        guard let layer else { return }
+        guard pulsing else {
+            layer.removeAnimation(forKey: key)
+            return
         }
-        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        guard attached, layer.animation(forKey: key) == nil else { return }
+        let animation = CABasicAnimation(keyPath: "opacity")
+        animation.fromValue = 1.0
+        animation.toValue = 0.35
+        animation.duration = duration
+        animation.autoreverses = true
+        animation.repeatCount = .infinity
+        animation.isRemovedOnCompletion = false
+        animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        let now = layer.convertTime(CACurrentMediaTime(), from: nil)
+        animation.beginTime = now - now.truncatingRemainder(dividingBy: duration * 2)
+        layer.add(animation, forKey: key)
     }
 }
+
+#if canImport(UIKit)
+private final class PulsingImageView: UIImageView {
+    var pulsing = false {
+        didSet {
+            MarkPulse.update(layer, pulsing: pulsing, attached: window != nil)
+        }
+    }
+
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
+    }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        nil
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        MarkPulse.update(layer, pulsing: pulsing, attached: window != nil)
+    }
+}
+
+private struct PulsingMark: UIViewRepresentable {
+    var pulsing: Bool
+
+    func makeUIView(context: Context) -> PulsingImageView {
+        let view = PulsingImageView(image: UIImage(named: "akai-mark"))
+        view.contentMode = .scaleAspectFit
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        return view
+    }
+
+    func updateUIView(_ view: PulsingImageView, context: Context) {
+        view.pulsing = pulsing
+    }
+}
+#elseif canImport(AppKit)
+private final class PulsingImageView: NSImageView {
+    var pulsing = false {
+        didSet {
+            MarkPulse.update(layer, pulsing: pulsing, attached: window != nil)
+        }
+    }
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        nil
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        MarkPulse.update(layer, pulsing: pulsing, attached: window != nil)
+    }
+}
+
+private struct PulsingMark: NSViewRepresentable {
+    var pulsing: Bool
+
+    func makeNSView(context: Context) -> PulsingImageView {
+        let view = PulsingImageView(frame: .zero)
+        view.image = NSImage(named: "akai-mark")
+        view.imageScaling = .scaleProportionallyUpOrDown
+        view.isEditable = false
+        view.wantsLayer = true
+        view.setAccessibilityElement(false)
+        return view
+    }
+
+    func updateNSView(_ view: PulsingImageView, context: Context) {
+        view.pulsing = pulsing
+    }
+}
+#endif

@@ -17,8 +17,8 @@ final class NameProbe: ProbeCase {
         shot("settings-renamed")
 
         tap(button("Готово", exact: true))
-        try require(showsName("Аня Петрова"), "Settings did not keep the new name after closing: «\(value(nameField))»")
-        shot("name-renamed")
+        try require(waitFor(10) { greeting("Аня Петрова").exists }, "The greeting did not change after renaming in Settings")
+        shot("greeting-renamed")
     }
 
     func testEmptyNameKeepsTheOldOne() throws {
@@ -38,14 +38,19 @@ final class NameProbe: ProbeCase {
     func testClaudeRenames() throws {
         try start()
         fake("POST", "/fake/display", ["display": "Шеф"])
-        try require(showsName("Шеф"), "Settings did not follow Claude's rename, got «\(value(nameField))»")
+        try require(waitFor(10) { greeting("Шеф").exists }, "The greeting did not follow Claude's rename")
+        shot("greeting-live")
+        darkShot("greeting-live-dark")
+
+        openSettings()
         let field = nameField
-        darkShot("name-live-dark")
+        try require(field.waitForExistence(timeout: 10), "No name field in Settings")
+        try require(waitFor(10) { value(field) == "Шеф" }, "The field should show the new name, got «\(value(field))»")
         fake("POST", "/fake/display", ["display": "Андрей Киреев"])
         try require(waitFor(10) { value(field) == "Андрей Киреев" }, "The open Settings did not follow Claude's rename, got «\(value(field))»")
         shot("settings-live")
         tap(button("Готово", exact: true))
-        try require(showsName("Андрей Киреев"), "Settings should show the latest name after reopening, got «\(value(nameField))»")
+        try require(waitFor(10) { greeting("Андрей Киреев").exists }, "The greeting should show the latest name")
     }
 
     func testRenameWhileAway() throws {
@@ -54,8 +59,8 @@ final class NameProbe: ProbeCase {
         pause(2)
         fake("POST", "/fake/display", ["display": "Андрюха"])
         app.activate()
-        try require(showsName("Андрюха", timeout: 15), "The name should catch up with a rename made while the app was away, got «\(value(nameField))»")
-        shot("name-after-away")
+        try require(waitFor(15) { greeting("Андрюха").exists }, "The greeting should catch up with a rename made while the app was away")
+        shot("greeting-after-away")
     }
 
     private var nameField: XCUIElement {
@@ -66,18 +71,13 @@ final class NameProbe: ProbeCase {
         let state = fake("POST", "/fake/reset", ["scenario": "probe"])
         try require(state["display"] as? String == "Андрей", "Fake hub did not reset: \(state)")
         launchHub()
+        try require(waitFor(15) { greeting("Андрей").exists }, "No greeting with the hub's name")
         try require(waitFor(15) { (fake("GET", "/fake/state")["listeners"] as? Int ?? 0) > 0 }, "The app did not open /x/events")
-        shot("start")
-        try require(showsName("Андрей", timeout: 15), "Settings do not show the hub's name, got «\(value(nameField))»")
-        tap(button("Готово", exact: true))
-        pause(1)
+        shot("greeting")
     }
 
-    private func showsName(_ name: String, timeout: TimeInterval = 10) -> Bool {
-        if !nameField.exists {
-            openSettings()
-        }
-        return nameField.waitForExistence(timeout: timeout) && waitFor(timeout) { value(nameField) == name }
+    private func greeting(_ name: String) -> XCUIElement {
+        element("Привет, \(name)", exact: true)
     }
 
     private func display() -> String {

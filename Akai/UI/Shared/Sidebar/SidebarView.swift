@@ -128,7 +128,7 @@ struct SidebarView: View {
                 .padding(.leading, 14)
                 .padding(.trailing, 10)
                 .scaledFrame(height: Metrics.control)
-                .paperControl(Capsule())
+                .chromeSurface(Capsule())
 
                 Button(action: {
                     withAnimation(.easeOut(duration: 0.2)) {
@@ -139,7 +139,7 @@ struct SidebarView: View {
                     ToolbarGlyph(systemImage: "xmark")
                 }
                 .buttonStyle(.plain)
-                .paperControl(Circle())
+                .chromeSurface(Circle())
                 .accessibilityLabel(Text("Close"))
             } else {
                 Button(action: onSettingsTap) {
@@ -152,13 +152,13 @@ struct SidebarView: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .paperControl(Circle())
+                .chromeSurface(Circle())
                 .accessibilityLabel(Text("Settings"))
 
-                homeButton
+                newChatButton
 
                 searchButton
-                    .paperControl(Circle())
+                    .chromeSurface(Circle())
             }
         }
     }
@@ -176,21 +176,17 @@ struct SidebarView: View {
         .accessibilityLabel(Text("Search"))
     }
 
-    private var homeButton: some View {
+    private var newChatButton: some View {
         Button(action: onNewConversationTap) {
             HStack(spacing: 8) {
-                Image("akai-mark-white")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
+                Image(systemName: "square.and.pencil")
+                    .appFont(size: Metrics.sidebar(17), weight: .medium)
                     .scaledFrame(width: Metrics.sidebar(22), height: Metrics.sidebar(22))
-                Text("Home")
+                Text("New chat")
                     .appFont(size: Metrics.sidebar(16), weight: .semibold)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                Spacer(minLength: 4)
-                Image(systemName: "square.and.pencil")
-                    .appFont(size: Metrics.sidebar(17), weight: .medium)
+                Spacer(minLength: 0)
             }
             .foregroundStyle(.white)
             .padding(.leading, 14)
@@ -201,15 +197,13 @@ struct SidebarView: View {
             .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
             .contentShape(Capsule())
         }
-        .buttonStyle(HomeButtonStyle())
-        .accessibilityLabel(Text("Home"))
-        .accessibilityHint(Text("New chat"))
-        .accessibilityAddTraits(conversationStore.atHome ? .isSelected : [])
-        .accessibilityIdentifier("sidebar.home")
+        .buttonStyle(NewChatButtonStyle())
+        .accessibilityLabel(Text("New chat"))
+        .accessibilityIdentifier("sidebar.new-chat")
     }
 }
 
-private struct HomeButtonStyle: ButtonStyle {
+private struct NewChatButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .brightness(configuration.isPressed ? -0.08 : 0)
