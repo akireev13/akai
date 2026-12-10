@@ -126,6 +126,8 @@ def behaviour_of(text):
         return "background"
     if "долго" in low or "hold" in low:
         return "hold"
+    if "подробно" in low:
+        return "long"
     if "вопрос" in low:
         return "question"
     if "разреши" in low:
@@ -733,7 +735,13 @@ def wake_answer(description):
             "- **Предупреждения:** 2, оба про устаревшие зависимости.")
 
 
-PLAYS = {"hold": play_hold, "question": play_question, "approval": play_approval, "short": play_short, "background": play_background, "wake": play_wake}
+def play_long(script):
+    script.think("Отвечу подробно, по шагам.")
+    script.sleep(0.4)
+    script.say(scroll_answer("Д", 1, 14), seconds=float(os.environ.get("FAKE_LONG_SECONDS") or 30))
+
+
+PLAYS = {"long": play_long, "hold": play_hold, "question": play_question, "approval": play_approval, "short": play_short, "background": play_background, "wake": play_wake}
 
 
 class State:
@@ -1761,7 +1769,40 @@ def scenario_perf(state):
     scenario_probe(state)
 
 
-SCENARIOS = {"probe": scenario_probe, "shots": scenario_shots, "background": scenario_background, "projects": scenario_projects, "projects-shots": scenario_projects_shots, "perf": scenario_perf}
+SCROLL_SENTENCES = [
+    "Сначала соберите документы и проверьте сроки, иначе всё остальное придётся переделывать.",
+    "Бюджет лучше считать с запасом в пятнадцать процентов на непредвиденные расходы.",
+    "Если что-то непонятно, запишите вопрос и вернитесь к нему после основных шагов.",
+    "Для каждого пункта полезно указать ответственного и дату, к которой он должен быть готов.",
+    "Сравните два-три варианта, прежде чем выбирать: разница часто видна только рядом.",
+    "Итоговый список держите в одном месте, чтобы не искать его по перепискам.",
+]
+
+
+def scroll_answer(tag, number, paragraphs):
+    lines = []
+    for index in range(1, paragraphs + 1):
+        first = SCROLL_SENTENCES[(number + index) % len(SCROLL_SENTENCES)]
+        second = SCROLL_SENTENCES[(number + index * 2 + 1) % len(SCROLL_SENTENCES)]
+        lines.append(f"Абзац {tag}{number}.{index}: {first} {second}")
+    return "\n\n".join(lines)
+
+
+def seed_scroll_chat(state, session_id, title, minutes_ago, topic, turns):
+    turn_list = []
+    for number in range(1, turns + 1):
+        question = f"Вопрос {topic}-{number}: что делать на шаге {number}?"
+        turn_list.append((question, scroll_answer(topic, number, [1, 3, 6, 2, 9][number % 5])))
+    return seed_chat(state, session_id, title, minutes_ago, turn_list)
+
+
+def scenario_scroll(state):
+    scenario_probe(state)
+    seed_scroll_chat(state, "ses_scroll_b", "Ремонт кухни по шагам", 3, "Б", 12)
+    seed_scroll_chat(state, "ses_scroll_a", "Переезд в Лиссабон по шагам", 1, "А", 16)
+
+
+SCENARIOS = {"scroll": scenario_scroll, "probe": scenario_probe, "shots": scenario_shots, "background": scenario_background, "projects": scenario_projects, "projects-shots": scenario_projects_shots, "perf": scenario_perf}
 
 
 class Hub:

@@ -1,8 +1,13 @@
 import SwiftUI
 
 struct ToolActivityView: View {
+    var messageID: String
     var tools: [ToolActivity]
-    @State private var expanded = false
+
+    private var expanded: Bool {
+        get { MessageDisclosures.shared.isOpen("\(messageID).tools") }
+        nonmutating set { MessageDisclosures.shared.set("\(messageID).tools", open: newValue) }
+    }
 
     private var visible: [ToolActivity] {
         if expanded || tools.count <= 3 {

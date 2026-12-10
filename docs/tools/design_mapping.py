@@ -874,6 +874,43 @@ def message_list():
     row("Column width", None, "—", [S(MLV, ".frame(maxWidth: Metrics.column)"), S(MAC, ".frame(maxWidth: Metrics.column)", n=1)], "740",
         DEVIATION + "Message column max width 740 is AK.AI's own; the Mac composer shares it.")
 
+    section("Scroll to latest")
+    button = "Widget _buildScrollToBottomButton(BuildContext context) {"
+    row("Button size", C(CP, "const double _kScrollToLatestButtonSize = 40.0;"), "40",
+        S(MLV, ".scaledFrame(width: Metrics.type(40), height: Metrics.type(40))"), "`Metrics.type(40)`")
+    row("Glyph", [C(CP, "'chevron.down',", n=1, after=button), C(CP, "const iconSize = IconSize.medium;"), C(EXT, "static const double medium = 16.0;")],
+        "SF `chevron.down` 16 in textPrimary",
+        [S(MLV, 'Image(systemName: "chevron.down")'), S(MLV, ".appFont(size: Metrics.type(16))"), S(MLV, ".foregroundStyle(Palette.text)", n=1, after="private struct ScrollToLatestButton: View {")],
+        "`chevron.down` at `Metrics.type(16)` in `text`")
+    row("Surface", [C(CP, "return NativeGlassIconButton(", n=1, after=button), C(CP, "? AdaptiveButtonStyle.filled", n=1, after=button)],
+        "native glass circle; opaque surfaceContainerHighest fallback",
+        S(MLV, ".chromeSurface(Circle(), shadow: true)"), "`chromeSurface(Circle(), shadow: true)`: glass on iOS 26 / macOS 26, containerHighest with a border before")
+    row("Placement", [C("lib/features/chat/widgets/chat_scroll_to_latest_button.dart", "const double kChatScrollToLatestComposerGap = 12;"), C(CP, "bottom: _composerTopInset(context),")],
+        "centred, 12 above the composer",
+        [S(MLV, ".overlay(alignment: .bottom) {"), S(MLV, ".offset(y: 20)"), S(IOS, ".padding(.top, 32)"), S(MAC, ".padding(.top, 32)")],
+        "centred over the list, 12 above the composer stack (its safe-area inset starts 32 above it, so the button drops 20)")
+    row("Shown when", [C(CP, "static const double _scrollButtonShowThreshold = 48.0;"), C(CP, "static const double _scrollButtonHideThreshold = 12.0;"), C(CP, "bottomAnchorDetached: _bottomAnchorController.isUserDetachedFromBottom,")],
+        "the user detached from the bottom and is more than 48 from the latest (hides under 12)",
+        [S(MLV, "!following && !nearBottom"), S(MLV, "near: geometry.contentSize.height - bottom < 120")],
+        "the list stopped following the latest message and is more than 120 from the end; following resumes only at the very end",
+        DEVIATION + "AK.AI shows the button only past 120 from the end, so a short scroll up while reading the newest lines does not bring it up.")
+    row("Appear and hide", [C("lib/features/chat/widgets/chat_scroll_to_latest_button.dart", "stiffness: 380,"), C("lib/features/chat/widgets/chat_scroll_to_latest_button.dart", "static const double riseDistance = 10;")],
+        "critically damped spring (stiffness 380), fades and rises 10",
+        [S(MLV, ".interpolatingSpring(mass: 1, stiffness: 380, damping: 39)"), S(MLV, ".transition(.opacity.combined(with: .offset(y: 10)))")],
+        "same spring (damping 2√380), fades and rises 10")
+    row("Tap", [C(CP, "ConduitHaptics.selectionClick();", n=1, after="void _userScrollToBottom() {"), C(CP, "_scrollToBottom(smooth: true, explicitNavigation: true);", n=1, after="void _userScrollToBottom() {")],
+        "selection haptic, smooth scroll to the latest, following resumes",
+        [S(MLV, "Haptics.shared.selection()"), S(MLV, "withAnimation(nil) {", n=1, after="private func jumpToLatest(")],
+        "selection haptic, an instant jump to the latest message, following resumes",
+        DEVIATION + "AK.AI scrolls the list without animation: an animated programmatic scroll locks up SwiftUI's lazy stack (4 of 5 sends hung the iPhone app in 27.1).")
+    row("Label", [C(EN, '"scrollToBottom": "Scroll to Bottom",'), C(RU, '"scrollToBottom": "Прокрутить вниз",')], "Scroll to Bottom / Прокрутить вниз",
+        [S(MLV, '.help(Text("Scroll to bottom"))'), xc("Scroll to bottom", "Прокрутить вниз")], "tooltip and accessibility label «Scroll to bottom» / «Прокрутить вниз»")
+    row("Position per chat", [C(CP, "_savedScrollAnchors[id] = anchor;"), C(CP, "while (_savedScrollAnchors.length > 20) {"), C("lib/features/chat/widgets/chat_timeline_viewport.dart", "offsetWithinMessage: best.rect.top - insetY,")],
+        "top visible message and the offset into it, for the last 20 chats, in memory",
+        [S(MLV, "return ChatScrollMark(id: pick.id, offset: top - pick.frame.minY)"), S(STORE, "while scrollOrder.count > 20 {")],
+        "top visible message and the offset into it, for the last 20 chats, in memory",
+        DEVIATION + "A chat left at the bottom is not saved and reopens at the latest message (Andrei, 2026-12-10); Conduit restores the saved spot even then.")
+
 
 def sidebar():
     section("Sidebar")

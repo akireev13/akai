@@ -62,8 +62,11 @@ final class ConversationStore {
     private var failure: String?
     private var forking = false
     private var draftKey = ConversationStore.newDraftKey()
+    private(set) var listKey = UUID()
 
     @ObservationIgnored private var stash: [String: [ChatMessage]] = [:]
+    @ObservationIgnored private var scrollMarks: [String: ChatScrollMark] = [:]
+    @ObservationIgnored private var scrollOrder: [String] = []
     @ObservationIgnored private var followers: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var starts: [String: Task<HubRunStarted, Error>] = [:]
     @ObservationIgnored private var sequences: [String: Int] = [:]
@@ -306,6 +309,8 @@ final class ConversationStore {
         sequences = [:]
         buffers = [:]
         stash = [:]
+        scrollMarks = [:]
+        scrollOrder = []
         refreshTask?.cancel()
         refreshTask = nil
         liveRuns = [:]
@@ -377,6 +382,7 @@ final class ConversationStore {
             return
         }
         park()
+        listKey = UUID()
         selectedConversation = conversation
         draftProjectID = nil
         failure = nil
@@ -393,6 +399,20 @@ final class ConversationStore {
         await reloadMessages(conversation.id)
         reloading.remove(conversation.id)
         await attach(conversation.id)
+    }
+
+    func scrollMark(for key: String) -> ChatScrollMark? {
+        scrollMarks[key]
+    }
+
+    func remember(_ mark: ChatScrollMark?, for key: String) {
+        scrollOrder.removeAll { $0 == key }
+        scrollMarks[key] = mark
+        guard mark != nil else { return }
+        scrollOrder.append(key)
+        while scrollOrder.count > 20 {
+            scrollMarks[scrollOrder.removeFirst()] = nil
+        }
     }
 
     private func park() {
@@ -740,6 +760,7 @@ final class ConversationStore {
         park()
         withAnimation(.easeOut(duration: 0.3)) {
             draftKey = Self.newDraftKey()
+            listKey = UUID()
             selectedConversation = nil
             messages = []
             failure = nil

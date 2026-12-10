@@ -4027,6 +4027,16 @@
         }
       }
     },
+    "Scroll to bottom": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прокрутить вниз"
+          }
+        }
+      }
+    },
     "Search": {
       "localizations": {
         "ru": {
