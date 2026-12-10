@@ -2,6 +2,11 @@
 set -euo pipefail
 
 selection=${1:-all}
+iterations=""
+if [[ "$selection" == *--x[0-9]* ]]; then
+  iterations=${selection##*--x}
+  iterations=${iterations%%[!0-9]*}
+fi
 selection=${selection%%--*}
 root="$PWD"
 probe="$root/.github/uiprobe"
@@ -117,6 +122,16 @@ serve() {
           mkdir -p "$(dirname "$out/$argument")"
           xcrun simctl io "$device" screenshot "$out/$argument.png" >/dev/null 2>&1 || true
           ;;
+        sample)
+          mkdir -p "$(dirname "$out/$argument")"
+          app_pid=$(pgrep -f '/Akai\.app/Akai( |$)' | head -1 || true)
+          if [ -n "$app_pid" ]; then
+            ps -o pid=,%cpu=,state= -p "$app_pid" > "$out/$argument.txt" 2>&1 || true
+            sample "$app_pid" 3 -mayDie -file "$out/$argument-stack.txt" >> "$out/$argument.txt" 2>&1 || true
+          else
+            echo "no app process" > "$out/$argument.txt"
+          fi
+          ;;
       esac
       mv "$request" "${request%.req}.done"
     done
@@ -160,6 +175,8 @@ xcodebuild test-without-building \
   -derivedDataPath "$root/.build-probe" \
   -resultBundlePath "$results" \
   -parallel-testing-enabled NO \
+  -test-timeouts-enabled YES -default-test-execution-time-allowance 480 \
+  ${iterations:+-test-iterations "$iterations"} \
   ${only[@]+"${only[@]}"} 2>&1 | tee "$out/test.log" | xcbeautify --renderer github-actions
 status=${PIPESTATUS[0]}
 set -e
@@ -171,6 +188,10 @@ container=$(xcrun simctl get_app_container "$device" dev.kireyeu.akai data 2>/de
 if [ -n "$container" ] && ls "$container"/Documents/probe-browser-*.txt >/dev/null 2>&1; then
   mkdir -p "$out/BrowserProbe"
   cp "$container"/Documents/probe-browser-*.txt "$out/BrowserProbe/" || true
+fi
+if [ -n "$container" ] && [ -e "$container/Documents/probe-scroll.txt" ]; then
+  mkdir -p "$out/ScrollProbe"
+  cp "$container/Documents/probe-scroll.txt" "$out/ScrollProbe/" || true
 fi
 
 if [ -d "$results" ]; then

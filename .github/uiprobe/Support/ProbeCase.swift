@@ -211,6 +211,7 @@ class ProbeCase: XCTestCase {
     func require(_ condition: Bool, _ message: String) throws {
         guard condition else {
             note("STOP \(message)")
+            host("sample", "\(probeName)/stop-sample", timeout: 45)
             tree("stop")
             shot("stop")
             throw Stop(description: message)

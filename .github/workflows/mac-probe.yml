@@ -1,0 +1,48 @@
+name: Mac probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Run only one part (stream or quiet), or combo for steps 1–6 and then the quiet repeats
+        type: string
+        default: ''
+      repeat:
+        description: How many times the stream or quiet part runs
+        type: string
+        default: '3'
+  push:
+    branches: ['check/macprobe-*']
+
+concurrency:
+  group: mac-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: .spm
+          key: spm-${{ hashFiles('Akai.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
+      - name: Probe
+        env:
+          MAC_PROBE_ONLY: ${{ inputs.only }}
+          MAC_PROBE_REPEAT: ${{ inputs.repeat }}
+        run: .github/scripts/mac-probe.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macprobe
+          path: macprobe
+          if-no-files-found: warn
+          retention-days: 3
