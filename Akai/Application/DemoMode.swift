@@ -31,9 +31,12 @@ enum DemoMode {
         if UserDefaults.standard.string(forKey: "AkaiClaude") == "off" {
             let json = #"{"state":"not_connected","connected":false,"banner":{"state":"not_connected","title":"","text":"","action":""}}"#
             account.claude = try? JSONDecoder().decode(HubClaudeStatus.self, from: Data(json.utf8))
-        } else if screen == "connections" {
+        } else if screen == "connections" || SettingsDemo.opensLimits {
             let json = #"{"state":"connected","connected":true,"email":"andrei@example.org","plan":"max"}"#
             account.claude = try? JSONDecoder().decode(HubClaudeStatus.self, from: Data(json.utf8))
+        }
+        if UserDefaults.standard.string(forKey: "AkaiLimits") != "off" {
+            account.limits = limits(now: Date(), weekly: screen.hasSuffix("weekly"))
         }
 
         let chats = ConversationStore.shared
@@ -90,6 +93,8 @@ enum DemoMode {
                 chats.messages = messages + approvalMessages
             } else if screen == "approval-mac" {
                 chats.messages = messages + macApprovalMessages
+            } else if screen.hasPrefix("limit-card") {
+                chats.messages = messages + limitMessages(now: Date(), weekly: screen.hasSuffix("weekly"))
             } else {
                 chats.messages = messages
             }
@@ -196,6 +201,22 @@ enum DemoMode {
             lastActive: now - 6 * 24 * hour
         )
         return [shop, app, moving]
+    }
+
+    private static func limits(now: Date, weekly: Bool) -> HubLimits {
+        let hour: TimeInterval = 3600
+        let session = HubLimitWindow(id: "five_hour", used: 23, resetsAt: now + 2 * hour + 1200, status: "allowed")
+        let week = HubLimitWindow(id: "seven_day", used: weekly ? 64 : 51, resetsAt: now + 3 * 24 * hour, status: "allowed")
+        let fable = HubLimitWindow(id: "fable", used: weekly ? 12 : 86, resetsAt: now + 5 * 24 * hour, status: weekly ? "allowed" : "allowed_warning")
+        return HubLimits(windows: weekly ? [week, fable] : [session, week, fable], checkedAt: now)
+    }
+
+    private static func limitMessages(now: Date, weekly: Bool) -> [ChatMessage] {
+        let notice = HubLimitNotice(window: weekly ? "seven_day" : "five_hour", resetsAt: now + (weekly ? 2 * 24 * 3600 : 6780), text: "")
+        return [
+            ChatMessage(id: "m5", role: "user", content: "Сравни эти два договора аренды и выпиши, чем они отличаются."),
+            ChatMessage(id: "m6", role: "assistant", content: "Начал сравнивать: в первом договоре залог — два месячных платежа, во втором — один.", limit: notice),
+        ]
     }
 
     private static let projectMessages: [ChatMessage] = [

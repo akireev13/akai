@@ -41,6 +41,16 @@
         }
       }
     },
+    "%@ left": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Осталось %@"
+          }
+        }
+      }
+    },
     "%@ of %@": {
       "localizations": {
         "ru": {
@@ -191,6 +201,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "5-hour limit reached": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимит на 5 часов исчерпан"
           }
         }
       }
@@ -1075,6 +1095,26 @@
         }
       }
     },
+    "Claude limit reached": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимит Claude исчерпан"
+          }
+        }
+      }
+    },
+    "Claude limits: %@ left": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимиты Claude: осталось %@"
+          }
+        }
+      }
+    },
     "Claude on your AK.AI server can work with the folders below and run commands while AK.AI is open on this Mac. Only your own Claude reaches it. Commands and changes to files ask you in the chat first; you can change that in Connections.": {
       "localizations": {
         "ru": {
@@ -1141,6 +1181,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Это имя Claude использует во всех чатах. Можно и просто попросить Claude в чате называть вас иначе."
+          }
+        }
+      }
+    },
+    "Claude will answer again %@ at %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude will answer again %1$@ at %2$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude снова ответит в %1$@, в %2$@"
+          }
+        }
+      }
+    },
+    "Claude will answer again at %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude снова ответит в %@"
+          }
+        }
+      }
+    },
+    "Claude will answer again tomorrow at %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude снова ответит завтра в %@"
           }
         }
       }
@@ -1655,6 +1731,16 @@
         }
       }
     },
+    "Current session": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текущая сессия"
+          }
+        }
+      }
+    },
     "Dark": {
       "localizations": {
         "ru": {
@@ -2157,6 +2243,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fable недоступен до %@ — пока отвечает Opus"
+          }
+        }
+      }
+    },
+    "Fable limit reached": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимит Fable исчерпан"
+          }
+        }
+      }
+    },
+    "Fable · weekly": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fable · неделя"
           }
         }
       }
@@ -2683,6 +2789,32 @@
           "stringUnit": {
             "state": "translated",
             "value": "Светлое"
+          }
+        }
+      }
+    },
+    "Limits": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимиты"
+          }
+        }
+      }
+    },
+    "Limits summary: %@ left": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ left"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "осталось %@"
           }
         }
       }
@@ -3937,6 +4069,42 @@
         }
       }
     },
+    "Resets %@ at %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resets %1$@ at %2$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сброс в %1$@, в %2$@"
+          }
+        }
+      }
+    },
+    "Resets at %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сброс в %@"
+          }
+        }
+      }
+    },
+    "Resets tomorrow at %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сброс завтра в %@"
+          }
+        }
+      }
+    },
     "Running %lld commands": {
       "localizations": {
         "en": {
@@ -4769,6 +4937,16 @@
         }
       }
     },
+    "The limit resets by itself, try again later": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимит восстановится сам, попробуйте позже"
+          }
+        }
+      }
+    },
     "The monthly speech limit is used up. AK.AI reads answers with the device voice.": {
       "localizations": {
         "ru": {
@@ -5515,6 +5693,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ждёт вашего ответа"
+          }
+        }
+      }
+    },
+    "Weekly limit reached": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Недельный лимит исчерпан"
+          }
+        }
+      }
+    },
+    "Weekly · all models": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неделя · все модели"
           }
         }
       }

@@ -96,6 +96,12 @@ print(fallback)
   shot iphone-approval-dark dark approval on
   shot iphone-approval-mac light approval-mac on
   shot iphone-approval-mac-dark dark approval-mac on
+  shot iphone-limits light limits on
+  shot iphone-limits-dark dark limits on
+  shot iphone-limits-weekly light limits-weekly on
+  shot iphone-limit-card light limit-card on
+  shot iphone-limit-card-dark dark limit-card on
+  shot iphone-limit-card-weekly light limit-card-weekly on
   browsershot() {
     local name=$1 appearance=$2 url=$3
     xcrun simctl ui "$device" appearance "$appearance"
@@ -258,6 +264,12 @@ macshot mac-folder-draft folder-draft fit Light on
 macshot mac-folder-draft-dark folder-draft fit Dark on
 macshot mac-approval-mac approval-mac fit Light on
 macshot mac-approval-mac-dark approval-mac fit Dark on
+macshot mac-limits-popover limits-popover fit Light on
+macshot mac-limits-popover-dark limits-popover fit Dark on
+macshot mac-limits-popover-weekly limits-popover-weekly fit Light on
+macshot mac-limits limits fit Light on
+macshot mac-limit-card limit-card fit Light on
+macshot mac-limit-card-dark limit-card fit Dark on
 macshot mac-access mac-access fit Light on
 macshot mac-access-dark mac-access fit Dark on
 macshot mac-access-commands mac-access-commands fit Light on

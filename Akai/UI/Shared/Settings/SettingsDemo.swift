@@ -8,7 +8,7 @@ import UIKit
 enum SettingsDemo {
     static var opensSettings: Bool {
 #if DEBUG
-        if DemoMode.screen == "settings-top" || DemoMode.screen == "connections" || DemoMode.screen == "mac-access" || DemoMode.screen == "mac-access-bottom" || DemoMode.screen == "mac-access-commands" {
+        if DemoMode.screen == "settings-top" || DemoMode.screen == "connections" || DemoMode.screen == "mac-access" || DemoMode.screen == "mac-access-bottom" || DemoMode.screen == "mac-access-commands" || opensLimits {
             return true
         }
         guard DemoMode.screen == "settings" else { return false }
@@ -22,6 +22,22 @@ enum SettingsDemo {
     static var opensConnections: Bool {
 #if DEBUG
         DemoMode.screen == "connections"
+#else
+        false
+#endif
+    }
+
+    static var opensLimits: Bool {
+#if DEBUG
+        DemoMode.screen == "limits" || DemoMode.screen == "limits-weekly"
+#else
+        false
+#endif
+    }
+
+    static var opensLimitsPopover: Bool {
+#if DEBUG
+        DemoMode.screen?.hasPrefix("limits-popover") == true
 #else
         false
 #endif

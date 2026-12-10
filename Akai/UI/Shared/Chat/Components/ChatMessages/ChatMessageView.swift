@@ -137,6 +137,11 @@ struct ChatMessageView: View {
                 MessageAttachmentsView(attachments: attachments)
             }
 
+            if let limit = message.limit {
+                LimitNoticeCard(notice: limit)
+                    .transition(.opacity)
+            }
+
             if message.error {
                 Label("The answer failed. Try again.", systemImage: "exclamationmark.triangle.fill")
                     .appFont(size: 14)
