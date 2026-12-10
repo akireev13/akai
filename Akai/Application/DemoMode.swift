@@ -51,6 +51,7 @@ enum DemoMode {
         if let title = UserDefaults.standard.string(forKey: "AkaiTitle") {
             chats.conversations[0].title = title
         }
+        chats.conversations[1].runs = [HubRunRef(runID: "demo-c2", status: .running)]
         let pinned = (UserDefaults.standard.string(forKey: "AkaiPinned") ?? "").split(separator: ",").map(String.init)
         for index in chats.conversations.indices where pinned.contains(chats.conversations[index].id) {
             chats.conversations[index].pinned = true
