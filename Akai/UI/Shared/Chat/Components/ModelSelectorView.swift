@@ -22,22 +22,24 @@ enum Effort {
 }
 
 struct EffortMenuContent: View {
+    var conversationStore: ConversationStore
     var accountStore: AccountStore
 
     var body: some View {
-        ForEach(accountStore.effortOptions, id: \.self) { effort in
+        let choice = conversationStore.modelChoice
+        ForEach(accountStore.effortOptions(choice), id: \.self) { effort in
             Button(action: {
                 withAnimation(.easeOut) {
-                    accountStore.selectEffort(effort)
+                    conversationStore.selectEffort(effort)
                 }
                 Haptics.shared.mediumTap()
             }) {
-                if accountStore.effort == effort {
+                if accountStore.effort(choice) == effort {
                     Label(Effort.title(effort), systemImage: "checkmark")
                 } else {
                     Text(Effort.title(effort))
                 }
-                if effort == accountStore.defaultEffort {
+                if effort == accountStore.defaultEffort(choice) {
                     Text("Default effort")
                 }
             }
@@ -46,6 +48,7 @@ struct EffortMenuContent: View {
 }
 
 struct ModelMenuContent: View {
+    var conversationStore: ConversationStore
     var accountStore: AccountStore
 
     private func blockedText(_ level: HubLevel) -> String? {
@@ -54,27 +57,28 @@ struct ModelMenuContent: View {
     }
 
     var body: some View {
+        let choice = conversationStore.modelChoice
         ForEach(accountStore.levels) { level in
             Button(action: {
                 withAnimation(.easeOut) {
-                    accountStore.selectLevel(level.id)
+                    conversationStore.selectLevel(level.id)
                 }
                 Haptics.shared.mediumTap()
             }) {
                 if let note = blockedText(level) {
-                    Label(level.title, systemImage: accountStore.level == level.id ? "checkmark" : "clock")
+                    Label(level.title, systemImage: choice.level == level.id ? "checkmark" : "clock")
                     Text(note)
-                } else if accountStore.level == level.id {
+                } else if choice.level == level.id {
                     Label(level.title, systemImage: "checkmark")
                 } else {
                     Text(level.title)
                 }
             }
         }
-        if let effort = accountStore.effort {
+        if let effort = accountStore.effort(choice) {
             Divider()
             Menu {
-                EffortMenuContent(accountStore: accountStore)
+                EffortMenuContent(conversationStore: conversationStore, accountStore: accountStore)
             } label: {
                 Text("Effort")
 #if !os(macOS)
@@ -86,15 +90,16 @@ struct ModelMenuContent: View {
 }
 
 struct ModelMenu: View {
+    var conversationStore: ConversationStore
     var accountStore: AccountStore
     @State private var hovering = false
 
     var body: some View {
         Menu {
-            ModelMenuContent(accountStore: accountStore)
+            ModelMenuContent(conversationStore: conversationStore, accountStore: accountStore)
         } label: {
             HStack(spacing: 4) {
-                Text(accountStore.menuTitle)
+                Text(accountStore.menuTitle(conversationStore.modelChoice))
                     .appFont(size: Metrics.type(15))
                     .lineLimit(1)
                 Image(systemName: "chevron.down")
@@ -119,6 +124,6 @@ struct ModelMenu: View {
 #endif
         .help(Text("Model"))
         .accessibilityLabel(Text("Model"))
-        .accessibilityValue(Text(accountStore.menuTitle))
+        .accessibilityValue(Text(accountStore.menuTitle(conversationStore.modelChoice)))
     }
 }

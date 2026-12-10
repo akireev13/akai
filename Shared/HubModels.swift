@@ -185,8 +185,10 @@ struct HubSession: Decodable, Identifiable, Hashable {
     var runs: [HubRunRef]
     var background: [HubBackgroundTask]
     var projectID: String?
+    var level: String?
+    var effort: String?
 
-    init(id: String, title: String, preview: String = "", updatedAt: Date = .now, pinned: Bool = false, unread: Bool = false, runs: [HubRunRef] = [], background: [HubBackgroundTask] = [], projectID: String? = nil) {
+    init(id: String, title: String, preview: String = "", updatedAt: Date = .now, pinned: Bool = false, unread: Bool = false, runs: [HubRunRef] = [], background: [HubBackgroundTask] = [], projectID: String? = nil, level: String? = nil, effort: String? = nil) {
         self.id = id
         self.title = title
         self.preview = preview
@@ -198,6 +200,8 @@ struct HubSession: Decodable, Identifiable, Hashable {
         self.runs = runs
         self.background = background
         self.projectID = projectID
+        self.level = level
+        self.effort = effort
     }
 
     init(from decoder: Decoder) throws {
@@ -217,6 +221,8 @@ struct HubSession: Decodable, Identifiable, Hashable {
         background = c.decode("background", as: [Lenient<HubBackgroundTask>].self)?.compactMap(\.value) ?? []
         let project = c.string("project_id") ?? ""
         projectID = project.isEmpty ? nil : project
+        level = c.string("level")
+        effort = c.string("effort")
     }
 }
 
@@ -477,6 +483,8 @@ struct HubRunEvent: Decodable {
     let kind: String?
     let background: [HubBackgroundTask]?
     let display: String?
+    let level: String?
+    let effort: String?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: DynamicKey.self)
@@ -521,6 +529,8 @@ struct HubRunEvent: Decodable {
         runID = c.string("run_id")
         kind = c.string("kind")
         display = c.string("display")
+        level = c.string("level")
+        effort = c.string("effort")
         background = c.decode("background", as: [Lenient<HubBackgroundTask>].self)?.compactMap(\.value) ?? c.decode("tasks", as: [Lenient<HubBackgroundTask>].self)?.compactMap(\.value)
     }
 }

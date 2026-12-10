@@ -770,7 +770,7 @@ class State:
         session_id = session_id or new_id("ses")
         self.sessions[session_id] = {"id": session_id, "title": title, "created": now, "updated": now, "pinned": False, "archived": False,
                                      "hidden": False, "unread": False, "deleted": False, "title_by_user": False, "level": None,
-                                     "project_id": project_id}
+                                     "project_id": project_id, "model": self.level, "effort": self.efforts.get(self.level)}
         self.messages[session_id] = []
         return self.sessions[session_id]
 
@@ -785,6 +785,29 @@ class State:
             self.efforts.pop(level, None)
         else:
             self.efforts[level] = effort
+
+    def chat_effort(self, row, level, requested=None):
+        if row.get("model") != level:
+            return self.effort_of(level, requested)
+        for choice in (requested, row.get("effort")):
+            if choice in EFFORTS:
+                return choice
+        return DEFAULT_EFFORTS[level]
+
+    def choose(self, row, model=None, effort=None):
+        current = row.get("model") or self.level
+        level = model if model in LEVELS else current
+        if level != current and level != self.level:
+            self.level = level
+        before = row.get("effort") if level == current else self.efforts.get(level)
+        chosen = before
+        if effort == "default" or effort in EFFORTS:
+            chosen = None if effort == "default" else effort
+            if chosen != before:
+                self.choose_effort(level, chosen)
+        if (row.get("model"), row.get("effort")) != (level, chosen):
+            row["model"], row["effort"] = level, chosen
+            self.notify({"event": "session.updated", "session_id": row["id"], "level": level, "effort": chosen})
 
     def levels_json(self):
         return [{"id": key, "title": title, "efforts": list(EFFORTS), "default_effort": DEFAULT_EFFORTS[key], "effort": self.efforts.get(key)}
@@ -1043,6 +1066,8 @@ class State:
             "unread": row["unread"],
             "message_count": len(self.messages[row["id"]]),
             "model": LEVELS.get(row.get("level") or ""),
+            "level": row.get("model"),
+            "effort": row.get("effort"),
             "background": list(self.background.get(row["id"], [])),
             "project_id": row.get("project_id"),
         }
@@ -1110,8 +1135,8 @@ class State:
                     if not prompt.done:
                         prompt.done, prompt.value = True, None
         run = Run(self, session["id"], text, attachments or [], behaviour or behaviour_of(text), topic or topic_of(text), language)
-        run.level = level if level in LEVELS else self.level
-        run.effort = self.effort_of(run.level, effort)
+        run.level = level if level in LEVELS else session.get("model") or self.level
+        run.effort = self.chat_effort(session, run.level, effort)
         run.ago = ago
         run.created = time.time() - ago
         run.user_message_id = new_id("msg")
@@ -1879,6 +1904,7 @@ class Handler(BaseHTTPRequestHandler):
                 "hub_background": True,
                 "hub_events": True,
                 "hub_display_name": True,
+                "hub_chat_models": True,
                 "hub_projects": True,
                 "hub_levels": list(LEVELS),
                 "hub_efforts": {key: {"efforts": list(EFFORTS), "default": DEFAULT_EFFORTS[key]} for key in LEVELS},
@@ -2437,6 +2463,15 @@ class Handler(BaseHTTPRequestHandler):
                 for flag in ("pinned", "archived", "hidden", "unread"):
                     if flag in self.data:
                         row[flag] = self.data[flag] in (True, 1, "1", "true")
+                if "model" in self.data or "effort" in self.data:
+                    if "model" in self.data and self.data["model"] not in LEVELS:
+                        return self.error(400, "invalid_params", "Unknown model")
+                    effort = None
+                    if "effort" in self.data:
+                        effort = "default" if self.data["effort"] in (None, "default") else self.data["effort"]
+                        if effort != "default" and effort not in EFFORTS:
+                            return self.error(400, "invalid_params", "Unknown effort")
+                    state.choose(row, self.data.get("model"), effort)
                 payload = state.session_json(row, runs=False)
         if not row:
             return self.error(404, "not_found", "Not Found")
@@ -2487,6 +2522,7 @@ class Handler(BaseHTTPRequestHandler):
             child = state.add_session(title=(title or "")[:128] or None, project_id=row.get("project_id"))
             child["title_by_user"] = True
             child["level"] = row.get("level")
+            child["model"], child["effort"] = row.get("model"), row.get("effort")
             for item in kept:
                 state.add_message(new_id("msg"), child["id"], item["role"], json.loads(json.dumps(item["data"])), run_id=item["run_id"], created=item["created"])
             payload = state.session_json(child, runs=False)
@@ -2526,16 +2562,20 @@ class Handler(BaseHTTPRequestHandler):
                     return self.error(404, "project_not_found", "Project not found")
             if not text.strip() and not files:
                 return self.error(400, "bad_request", "Empty input")
-            if self.data.get("model") in LEVELS:
-                state.level = self.data["model"]
-            level = self.data.get("level") if self.data.get("level") in LEVELS else state.level
-            if self.data.get("effort") == "default" or self.data.get("effort") in EFFORTS:
-                state.choose_effort(level, self.data["effort"])
             options = self.data.get("model_options")
             reasoning = options.get("reasoning") if isinstance(options, dict) else None
             requested = reasoning.get("effort") if isinstance(reasoning, dict) else None
             if session is None:
                 session = state.add_session(project_id=project_id)
+            model = self.data.get("model") if self.data.get("model") in LEVELS else None
+            level = self.data.get("level") if self.data.get("level") in LEVELS else None
+            effort = self.data.get("effort") if self.data.get("effort") == "default" or self.data.get("effort") in EFFORTS else None
+            if level and level != (model or session.get("model") or state.level):
+                state.choose(session, model)
+                if effort:
+                    state.choose_effort(level, effort)
+            else:
+                state.choose(session, model, effort)
             joinable = state.join and self.data.get("join") is True and not re.match(r"^/(sonnet|opus|fable|status|login|logout)\b", text, re.IGNORECASE)
             target = state.join_target(session["id"]) if joinable else None
             if target:

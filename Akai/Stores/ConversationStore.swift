@@ -79,6 +79,8 @@ final class ConversationStore {
     @ObservationIgnored private var flushScheduled = false
     @ObservationIgnored private var lastFlush = Date.distantPast
     @ObservationIgnored private var replaying = false
+    @ObservationIgnored private var choosing: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var meSoon: Task<Void, Never>?
 
     private static let reasoningEvents: Set<String> = ["reasoning.delta", "response.reasoning.delta", "response.reasoning_text.delta"]
 
@@ -184,6 +186,70 @@ final class ConversationStore {
 
     private var joinSupported: Bool {
         SpeechCapabilities.shared.flag("hub_join") == true
+    }
+
+    private var chatModels: Bool {
+        SpeechCapabilities.shared.flag("hub_chat_models") == true
+    }
+
+    var modelChoice: ModelChoice {
+        if let conversation = selectedConversation, let level = conversation.level {
+            return ModelChoice(level: level, effort: conversation.effort)
+        }
+        return account.choice
+    }
+
+    private var chosenChat: Conversation? {
+        guard let conversation = selectedConversation, conversation.level != nil || chatModels else { return nil }
+        return conversation
+    }
+
+    func selectLevel(_ id: String) {
+        guard let conversation = chosenChat else {
+            account.selectLevel(id)
+            return
+        }
+        guard modelChoice.level != id else { return }
+        let choice = ModelChoice(level: id, effort: account.chosenEffort(ModelChoice(level: id, effort: account.efforts[id])))
+        update(conversation.id) { $0.level = choice.level; $0.effort = choice.effort }
+        account.remember(choice)
+        choose(conversation.id, choice)
+    }
+
+    func selectEffort(_ id: String) {
+        guard let conversation = chosenChat else {
+            account.selectEffort(id)
+            return
+        }
+        let current = modelChoice
+        guard account.effortOptions(current).contains(id) else { return }
+        let choice = ModelChoice(level: current.level, effort: account.chosenEffort(ModelChoice(level: current.level, effort: id)))
+        update(conversation.id) { $0.level = choice.level; $0.effort = choice.effort }
+        account.remember(choice)
+        choose(conversation.id, choice)
+    }
+
+    private func choose(_ id: String, _ choice: ModelChoice) {
+        guard let client else { return }
+        let previous = choosing[id]
+        choosing[id] = Task { @MainActor [weak self] in
+            await previous?.value
+            do {
+                try await client.updateSession(id, fields: ["model": choice.level, "effort": choice.effort ?? "default"])
+            } catch {
+                self?.account.handle(error)
+            }
+        }
+    }
+
+    private func refreshMe() {
+        meSoon?.cancel()
+        meSoon = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, let self else { return }
+            self.meSoon = nil
+            await self.account.refresh()
+        }
     }
 
     var background: [HubBackgroundTask] {
@@ -496,6 +562,12 @@ final class ConversationStore {
         case "session.background":
             let tasks = event.background ?? []
             update(sessionID, save: false) { $0.background = tasks }
+        case "session.updated":
+            if let level = event.level {
+                let effort = event.effort
+                update(sessionID) { $0.level = level; $0.effort = effort }
+            }
+            refreshMe()
         default:
             break
         }
@@ -878,6 +950,7 @@ final class ConversationStore {
             .map { ["role": $0.isUser ? "user" : "assistant", "content": $0.visibleContent] }
         let previous = selectedConversation
         let project = previous == nil ? draftProjectID : previous?.projectID
+        let choice = modelChoice
         guard let client else { return }
         messages = before
         failure = nil
@@ -898,7 +971,11 @@ final class ConversationStore {
                 } else {
                     id = try await client.createSession(title: previous?.title, projectID: project)
                 }
-                let conversation = Conversation(id: id, title: previous?.title ?? "", preview: text, updatedAt: .now, projectID: project)
+                var conversation = Conversation(id: id, title: previous?.title ?? "", preview: text, updatedAt: .now, projectID: project)
+                if chatModels {
+                    conversation.level = choice.level
+                    conversation.effort = account.chosenEffort(choice)
+                }
                 withAnimation {
                     if let previous {
                         conversations.removeAll { $0.id == previous.id }
@@ -952,8 +1029,9 @@ final class ConversationStore {
             liveRuns[token] = LiveRun(token: token, order: nextOrder(), runID: nil, key: key, userMessageID: user.id, assistantID: assistantID, status: busy ? (join ? .joining : .queued) : .starting)
         }
         Haptics.shared.mediumTap()
-        let level = account.level
-        let effort = account.runEffort
+        let choice = modelChoice
+        let level = choice.level
+        let effort = account.runEffort(choice)
         followers[token] = Task { @MainActor [weak self] in
             guard let self else { return }
             do {
@@ -978,7 +1056,7 @@ final class ConversationStore {
                 guard self.liveRuns[token] != nil else { return }
                 self.liveRuns[token]?.runID = started.runID
                 if let session = started.sessionID ?? chat {
-                    self.adopt(token, session: session, firstMessage: text, project: chat == nil ? project : nil)
+                    self.adopt(token, session: session, firstMessage: text, project: chat == nil ? project : nil, choice: choice)
                 }
                 if let run = self.liveRuns[token] {
                     self.edit(run.key) { list in
@@ -1021,7 +1099,7 @@ final class ConversationStore {
         return nil
     }
 
-    private func adopt(_ token: String, session: String, firstMessage: String, project: String? = nil) {
+    private func adopt(_ token: String, session: String, firstMessage: String, project: String? = nil, choice: ModelChoice? = nil) {
         guard let run = liveRuns[token] else { return }
         let old = run.key
         let wasCurrent = old == currentKey
@@ -1044,6 +1122,10 @@ final class ConversationStore {
             }
         } else {
             conversation = Conversation(id: session, title: "", preview: firstMessage, updatedAt: .now, projectID: project)
+            if chatModels, let choice {
+                conversation.level = choice.level
+                conversation.effort = account.chosenEffort(choice)
+            }
             withAnimation {
                 conversations.insert(conversation, at: 0)
             }

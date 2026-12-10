@@ -35,7 +35,7 @@ What Claude's own apps show, measured from public screenshots on 2026-12-05, and
 - right: the model name in regular text with a small chevron («Sonnet 4.5 ⌄»), a 32-tall rounded fill only while hovered or open, then 8, then the 32 send button;
 - about 15 from the shell edges to the controls.
 
-The model menu lists the models with a checkmark on the current one. Below them «Effort» opens the current model's effort levels (Low, Medium, High, Extra high, Max; not every model has every level, and some have none), with the model's recommended level marked «Default»; the composer shows the chosen model and effort next to the send button (Claude's help article «Change the model, effort, and thinking settings», https://support.claude.com/en/articles/8664678, read 2026-12-06).
+The model menu lists the models with a checkmark on the current one. Below them «Effort» opens the current model's effort levels (Low, Medium, High, Extra high, Max; not every model has every level, and some have none), with the model's recommended level marked «Default»; the composer shows the chosen model and effort next to the send button. The choice belongs to the open chat: picking in one chat leaves the others as they are, and a new chat starts with the last model and effort picked (Claude's help article «Change the model, effort, and thinking settings», https://support.claude.com/en/articles/8664678, read 2026-12-06).
 
 ## What AK.AI uses
 

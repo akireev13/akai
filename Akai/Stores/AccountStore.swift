@@ -203,40 +203,44 @@ final class AccountStore {
         }
     }
 
-    var levelTitle: String {
-        levels.first(where: { $0.id == level })?.title ?? level.capitalized
+    var choice: ModelChoice {
+        ModelChoice(level: level, effort: efforts[level])
     }
 
-    var currentLevel: HubLevel? {
-        levels.first { $0.id == level }
+    func hubLevel(_ id: String) -> HubLevel? {
+        levels.first { $0.id == id }
     }
 
-    var effortOptions: [String] {
-        currentLevel?.efforts ?? []
+    func title(of id: String) -> String {
+        hubLevel(id)?.title ?? id.capitalized
     }
 
-    var defaultEffort: String? {
-        currentLevel?.defaultEffort
+    func effortOptions(_ choice: ModelChoice) -> [String] {
+        hubLevel(choice.level)?.efforts ?? []
     }
 
-    var chosenEffort: String? {
-        guard let current = currentLevel, let chosen = efforts[current.id], current.efforts.contains(chosen), chosen != current.defaultEffort else { return nil }
+    func defaultEffort(_ choice: ModelChoice) -> String? {
+        hubLevel(choice.level)?.defaultEffort
+    }
+
+    func chosenEffort(_ choice: ModelChoice) -> String? {
+        guard let current = hubLevel(choice.level), let chosen = choice.effort, current.efforts.contains(chosen), chosen != current.defaultEffort else { return nil }
         return chosen
     }
 
-    var effort: String? {
-        guard !effortOptions.isEmpty else { return nil }
-        return chosenEffort ?? defaultEffort
+    func effort(_ choice: ModelChoice) -> String? {
+        guard !effortOptions(choice).isEmpty else { return nil }
+        return chosenEffort(choice) ?? defaultEffort(choice)
     }
 
-    var runEffort: String? {
-        guard !effortOptions.isEmpty else { return nil }
-        return chosenEffort ?? "default"
+    func runEffort(_ choice: ModelChoice) -> String? {
+        guard !effortOptions(choice).isEmpty else { return nil }
+        return chosenEffort(choice) ?? "default"
     }
 
-    var menuTitle: String {
-        guard let chosen = chosenEffort else { return levelTitle }
-        return "\(levelTitle) · \(Effort.title(chosen))"
+    func menuTitle(_ choice: ModelChoice) -> String {
+        guard let chosen = chosenEffort(choice) else { return title(of: choice.level) }
+        return "\(title(of: choice.level)) · \(Effort.title(chosen))"
     }
 
     private func setLocalEfforts(_ choices: [String: String]) {
@@ -244,8 +248,15 @@ final class AccountStore {
         UserDefaults.standard.set(choices, forKey: "efforts")
     }
 
+    func remember(_ choice: ModelChoice) {
+        setLocalLevel(choice.level)
+        var choices = efforts
+        choices[choice.level] = chosenEffort(choice)
+        setLocalEfforts(choices)
+    }
+
     func selectEffort(_ id: String) {
-        guard let current = currentLevel, current.efforts.contains(id) else { return }
+        guard let current = hubLevel(level), current.efforts.contains(id) else { return }
         var choices = efforts
         choices[current.id] = id == current.defaultEffort ? nil : id
         setLocalEfforts(choices)
@@ -263,4 +274,9 @@ final class AccountStore {
         guard level.id == "fable", let until = fableBlockedUntil else { return false }
         return until > .now
     }
+}
+
+struct ModelChoice: Equatable {
+    var level: String
+    var effort: String?
 }
