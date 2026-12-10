@@ -102,11 +102,8 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     private var rows: [NativeListRow] = []
     private var heights: [String: CGFloat] = [:]
     private var measured: [String: NativeRowState] = [:]
-    private var reports: Set<String> = []
+    private var pending: [String: CGFloat] = [:]
     private var flushing = false
-    private var stamps: [String: TimeInterval] = [:]
-    private var held: [String: CGFloat] = [:]
-    private var holding = false
     private var environment = EnvironmentValues()
     private var insets = NSEdgeInsets()
     private var width: CGFloat = 0
@@ -365,63 +362,40 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     }
 
     private func reported(_ id: String, _ value: CGFloat) {
-        let value = max(1, ceil(value))
-        if let stamp = stamps[id], Date.now.timeIntervalSinceReferenceDate - stamp < 0.4 {
-            held[id] = value
-#if DEBUG
-            ScrollLog.note("native held \(id) \(heights[id] ?? -1) vs \(value)")
-#endif
-            hold()
-            return
-        }
-        if let known = heights[id], abs(known - value) <= 0.5 {
-            return
-        }
-#if DEBUG
-        ScrollLog.note("native reported \(id) \(heights[id] ?? -1) -> \(value)")
-#endif
-        heights[id] = value
-        reports.insert(id)
-        flush()
-    }
-
-    private func hold() {
-        guard !holding else { return }
-        holding = true
+        pending[id] = max(1, ceil(value))
+        guard !flushing else { return }
+        flushing = true
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(450))
-            guard let self else { return }
-            self.holding = false
-            let items = self.held
-            self.held.removeAll()
-            for (id, value) in items {
-                self.reported(id, value)
-            }
+            try? await Task.sleep(for: .milliseconds(120))
+            self?.flush()
         }
     }
 
     private func flush() {
-        guard !flushing else { return }
-        flushing = true
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            self.flushing = false
-            let ids = self.reports
-            self.reports.removeAll()
-            var indexes = IndexSet()
-            for (index, row) in self.rows.enumerated() where ids.contains(row.id) {
-                indexes.insert(index)
+        flushing = false
+        let values = pending
+        pending.removeAll()
+        var indexes = IndexSet()
+        for (index, row) in rows.enumerated() {
+            guard let value = values[row.id] else { continue }
+            if let known = heights[row.id], abs(known - value) <= 0.5 {
+                continue
             }
-            guard !indexes.isEmpty else { return }
-            let anchor = self.following ? nil : self.topAnchor()
-            self.quietly {
-                self.noteHeights(indexes)
-                if !self.jumping {
-                    self.settle(anchor)
-                }
-            }
-            self.report()
+#if DEBUG
+            ScrollLog.note("native reported \(row.id) \(heights[row.id] ?? -1) -> \(value)")
+#endif
+            heights[row.id] = value
+            indexes.insert(index)
         }
+        guard !indexes.isEmpty else { return }
+        let anchor = following ? nil : topAnchor()
+        quietly {
+            noteHeights(indexes)
+            if !jumping {
+                settle(anchor)
+            }
+        }
+        report()
     }
 
     private func settle(_ anchor: (id: String, offset: CGFloat)?) {
@@ -528,13 +502,14 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     private func measure(_ index: Int) -> Bool {
         let row = rows[index]
         guard measured[row.id] != row.state else { return false }
+        if row.state.message.done, heights[row.id] != nil, table.view(atColumn: 0, row: index, makeIfNecessary: false) != nil {
+            measured[row.id] = row.state
+            return false
+        }
         let before = height(index)
         sizer.rootView = content(row)
         let fitted = sizer.sizeThatFits(in: CGSize(width: width, height: 100_000)).height
         let value = max(1, ceil(fitted))
-        if measured[row.id] != nil {
-            stamps[row.id] = Date.now.timeIntervalSinceReferenceDate
-        }
         measured[row.id] = row.state
         heights[row.id] = value
 #if DEBUG
