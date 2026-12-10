@@ -128,7 +128,7 @@ struct SidebarView: View {
                 .padding(.leading, 14)
                 .padding(.trailing, 10)
                 .scaledFrame(height: Metrics.control)
-                .chromeSurface(Capsule())
+                .paperControl(Capsule())
 
                 Button(action: {
                     withAnimation(.easeOut(duration: 0.2)) {
@@ -139,7 +139,7 @@ struct SidebarView: View {
                     ToolbarGlyph(systemImage: "xmark")
                 }
                 .buttonStyle(.plain)
-                .chromeSurface(Circle())
+                .paperControl(Circle())
                 .accessibilityLabel(Text("Close"))
             } else {
                 Button(action: onSettingsTap) {
@@ -152,7 +152,7 @@ struct SidebarView: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .chromeSurface(Circle())
+                .paperControl(Circle())
                 .accessibilityLabel(Text("Settings"))
 
                 Spacer(minLength: 8)
@@ -162,12 +162,12 @@ struct SidebarView: View {
                         searchButton
                         newChatButton
                     }
-                    .chromeSurface(Capsule())
+                    .paperControl(Capsule())
                 } else {
                     searchButton
-                        .chromeSurface(Circle())
+                        .paperControl(Circle())
                     newChatButton
-                        .chromeSurface(Circle())
+                        .paperControl(Circle())
                 }
             }
         }

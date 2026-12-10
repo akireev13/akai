@@ -164,7 +164,7 @@ struct ChatView: View {
                     }
                 }
             }
-            .toolbarBackground(Palette.background, for: .windowToolbar)
+            .toolbarBackground(.hidden, for: .windowToolbar)
             .fileViewerHost(resetOn: conversationStore.selectedConversation?.id)
             .chatMenuDialogs(conversationStore, action: $chatAction)
         }

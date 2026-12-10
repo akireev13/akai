@@ -115,6 +115,7 @@ RU = "lib/l10n/app_ru.arb"
 
 APP = "Akai/Application/AkaiApp.swift"
 PAL = "Akai/UI/Shared/Theme/Palette.swift"
+ZON = "Akai/UI/Shared/Theme/Zones.swift"
 SCALE = "Akai/UI/Shared/Components/TextScale.swift"
 COMP = "Akai/UI/Shared/Chat/Components/ComposerView.swift"
 MSV = "Akai/UI/Shared/Chat/Components/ModelSelectorView.swift"
@@ -201,46 +202,45 @@ def palette():
     section("Palette")
     palette_pair("`background` ← `surfaceBackground`",
                  reg("background", "FFFFFFFF"), reg("background", "FF000000", True), "0xFFFFFFFF", "0xFF000000",
-                 "static let background = dynamic(0xFFFFFF, 0x111111)", "0xFFFFFF", "0x111111",
-                 extra=(C(EXT, "Color get surfaceBackground => surfaces.background;"),),
-                 dark_note=DEVIATION + "Andrei: dark grey like Claude's and ChatGPT's chat areas (ChatGPT `--color-surface` #212121, "
-                 "Claude `--bg-100` hsl(60 6.5% 12.2%) ≈ #21211D), set halfway to black; sources in docs/claude-reference.md.")
+                 "static let background = dynamic(0xFBF9F5, 0x1C1A17)", "0xFBF9F5", "0x1C1A17",
+                 DEVIATION + "Ilya: warm paper palette; the chat area is the lightest sheet.",
+                 extra=(C(EXT, "Color get surfaceBackground => surfaces.background;"),))
     palette_pair("`container` ← `surfaceContainer`",
                  reg("card", "FFF4F4F4"), reg("card", "FF141414", True),
                  "lerp(background, card 0xFFF4F4F4, 0.5) = 0xFFFAFAFA", "lerp(background, card 0xFF141414, 0.5) = 0xFF0A0A0A",
-                 "static let container = dynamic(0xFAFAFA, 0x0A0A0A)", "0xFAFAFA", "0x0A0A0A",
+                 "static let container = dynamic(0xF7F4EE, 0x0F0D0C)", "0xF7F4EE", "0x0F0D0C",
+                 DEVIATION + "Ilya: warm paper palette.",
                  extra=(C(EXT, "container: Color.lerp(variant.background, variant.card, 0.5)!,"),))
     palette_pair("`containerHighest` ← `surfaceContainerHighest`",
                  reg("card", "FFF4F4F4"), reg("card", "FF141414", True), "card 0xFFF4F4F4", "card 0xFF141414",
-                 "static let containerHighest = dynamic(0xF4F4F4, 0x222222)", "0xF4F4F4", "0x222222",
-                 extra=(C(EXT, "containerHighest: variant.card,"),),
-                 dark_note=DEVIATION + GREY_CHAT + "0x141414 and ChatGPT's `--color-surface-secondary` #303030.")
+                 "static let containerHighest = dynamic(0xEFEAE1, 0x2A2723)", "0xEFEAE1", "0x2A2723",
+                 DEVIATION + "Ilya: warm paper palette.",
+                 extra=(C(EXT, "containerHighest: variant.card,"),))
     palette_pair("`sidebar` ← `surfaceBackground`",
                  reg("background", "FFFFFFFF"), reg("background", "FF000000", True), "0xFFFFFFFF", "0xFF000000",
-                 "static let sidebar = dynamic(0xFFFFFF, 0x000000)", "0xFFFFFF", "0x000000",
-                 "Conduit's sidebar draws `surfaceBackground`, not the palette's `sidebarBackground` (0xFFF4F4F4 light). "
-                 "AK.AI's sidebar keeps these values while its dark chat surface is grey.",
+                 "static let sidebar = dynamic(0xF5F1EA, 0x13110F)", "0xF5F1EA", "0x13110F",
+                 DEVIATION + "Ilya: warm paper palette; the sidebar, the composer and the file panel are paper sheets a shade darker than the chat.",
                  extra=(C(SP, "final surface = theme.surfaceBackground;"),))
     palette_pair("`userBubble` ← `chatBubbleUser`",
                  gen("neutralTone20", "FFF4F4F4"), gen("neutralTone40", "FF1A1A1A", True),
                  "neutralTone20 0xFFF4F4F4", "neutralTone40 0xFF1A1A1A",
-                 "static let userBubble = dynamic(0xF4F4F4, 0x252525)", "0xF4F4F4", "0x252525",
-                 extra=(C(EXT, "isDark ? tokens.neutralTone40 : tokens.neutralTone20;", n=1, after="Color get chatBubbleUser =>"),),
-                 dark_note=DEVIATION + GREY_CHAT + "0x1A1A1A and ChatGPT's `--color-surface-secondary` #303030.")
+                 "static let userBubble = dynamic(0xF5F1EA, 0x13110F)", "0xF5F1EA", "0x13110F",
+                 DEVIATION + "Ilya: warm paper palette; the bubble is a paper sheet like the sidebar.",
+                 extra=(C(EXT, "isDark ? tokens.neutralTone40 : tokens.neutralTone20;", n=1, after="Color get chatBubbleUser =>"),))
     palette_pair("`control` ← palette `accent`",
                  reg("accent", "FFECECEC"), reg("accent", "FF232323", True), "0xFFECECEC", "0xFF232323",
-                 "static let control = dynamic(0xECECEC, 0x232323)", "0xECECEC", "0x232323")
+                 "static let control = dynamic(0xE8E2D7, 0x2A2622)", "0xE8E2D7", "0x2A2622", DEVIATION + "Ilya: warm paper palette.")
     palette_pair("`border` ← `border` / `cardBorder`",
                  reg("border", "FFE5E5E5"), reg("border", "FF1E1E1E", True), "0xFFE5E5E5", "0xFF1E1E1E",
-                 "static let border = dynamic(0xE5E5E5, 0x303030)", "0xE5E5E5", "0x303030",
-                 extra=(C(EXT, "Color get cardBorder => surfaces.border;"),),
-                 dark_note=DEVIATION + GREY_CHAT + "0x1E1E1E and ChatGPT's `--color-border` (#FFFFFF26, #424242 over #212121).")
+                 "static let border = dynamic(0xE3DCD0, 0x37332D)", "0xE3DCD0", "0x37332D",
+                 DEVIATION + "Ilya: warm paper palette.",
+                 extra=(C(EXT, "Color get cardBorder => surfaces.border;"),))
     palette_pair("`divider` ← `dividerColor`",
                  gen("neutralTone20", "FFF4F4F4"), gen("neutralTone40", "FF1A1A1A", True),
                  "neutralTone20 0xFFF4F4F4", "neutralTone40 0xFF1A1A1A",
-                 "static let divider = dynamic(0xF4F4F4, 0x252525)", "0xF4F4F4", "0x252525",
-                 extra=(C(EXT, "isDark ? tokens.neutralTone40 : tokens.neutralTone20;", n=1, after="Color get dividerColor =>"),),
-                 dark_note=DEVIATION + GREY_CHAT + "0x1A1A1A and ChatGPT's `--color-surface-secondary` #303030.")
+                 "static let divider = dynamic(0xEFEAE1, 0x2C2925)", "0xEFEAE1", "0x2C2925",
+                 DEVIATION + "Ilya: warm paper palette.",
+                 extra=(C(EXT, "isDark ? tokens.neutralTone40 : tokens.neutralTone20;", n=1, after="Color get dividerColor =>"),))
     palette_pair("`text` ← `textPrimary`",
                  gen("neutralOnSurface", "FF000000"), gen("neutralOnSurface", "FFECECEC", True),
                  "neutralOnSurface 0xFF000000", "neutralOnSurface 0xFFECECEC",
@@ -343,8 +343,10 @@ def chrome():
                             C(EXT, "static const double thin = 0.5;")],
         "cardBorder, 0.5", S(PAL, ".overlay(shape.stroke(Palette.border, lineWidth: 0.5))"), "`border`, 0.5")
     row("Shadows: light mode, composer only", [C(MCI, shadow[0]), C(MCI, "if (!isLight || !_isRouteVisible) return child;")], "light only, on the composer shell",
-        [S(PAL, "if shadow && colorScheme == .light {"), S(PAL, "func chromeSurface(_ shape: some Shape, shadow: Bool = false) -> some View {"), S(COMP, ".chromeSurface(ComposerShape(), shadow: true)")],
-        "light only, where `shadow: true`: the composer shell",
+        [S(PAL, "if shadow && colorScheme == .light {"), S(PAL, "func chromeSurface(_ shape: some Shape, shadow: Bool = false) -> some View {"), S(COMP, ".paperSurface(ComposerShape())"),
+         S(ZON, "shadow(color: Palette.paperShadow, radius: Zones.shadowRadius, y: Zones.shadowY)"), S(ZON, "static let paperShadow = dynamic(0x000000, 0x000000, lightAlpha: 0.12, darkAlpha: 0.5)")],
+        "`chromeSurface` keeps the light-only shadow pair below; the composer shell is a paper sheet with one paper shadow in both modes: black 12% / 50%, radius 8, y 3",
+        DEVIATION + "Ilya: the composer, the sidebar, the user bubble and the Mac file panel are paper sheets with the same soft shadow. "
         "Toolbar pills (`buildConduitAdaptiveToolbarPillSurface`, `FloatingAppBarPill`) have none in either app.")
     row("Shadow 1 colour", C(MCI, "color: Color(0x18000000),", n=1, after=shadow), "0x18000000 (24/255 black)",
         S(PAL, ".fill(Color(white: 0, opacity: 24.0 / 255))"), "black, 24/255")
@@ -389,7 +391,8 @@ def composer():
     mic = "Widget _buildInlineMicAction(bool voiceAvailable, {double? size}) {"
     composer_line = rx(r"^\s*composer$")
     row("Shell surface", C(MCI, "if (conduitSupportsNativeGlass() && _isRouteVisible) {"), "glass, or the fallback shell",
-        S(COMP, ".chromeSurface(ComposerShape(), shadow: true)"), "`chromeSurface(ComposerShape(), shadow: true)`")
+        [S(COMP, ".paperSurface(ComposerShape())"), S(ZON, ".background(shape.fill(Palette.sidebar).paperShadow())", n=1, after="struct PaperSurface: ViewModifier {")],
+        "`paperSurface(ComposerShape())`: `sidebar` fill, `border` 0.5, paper shadow", DEVIATION + "Ilya: the composer is a paper sheet, not glass.")
     row("Inner horizontal inset", C(MCI, "static const double _composerHorizontalInset = Spacing.sm;"), "Spacing.sm 8",
         S(COMP, ".padding(.horizontal, 8)", n=1), "8")
     row("Control size", C(MCI, "static const double _composerControlSize = TouchTarget.minimum;"), "44",
@@ -569,9 +572,10 @@ def user_bubble():
     section("User bubble")
     surface = "key: const Key('user-message-bubble-surface'),"
     row("Corner radius", [C(UMB, "Radius.circular(AppBorderRadius.chatBubble),"), C(EXT, "static const double chatBubble = 20.0;")], "20",
-        S(CMV, ".background(Palette.userBubble, in: RoundedRectangle(cornerRadius: 20, style: .continuous))"), "20 continuous")
+        S(CMV, ".background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.userBubble).paperShadow())"), "20 continuous")
     row("Fill", C(UMB, "color: theme.chatBubbleUser,"), "chatBubbleUser",
-        S(CMV, ".background(Palette.userBubble, in: RoundedRectangle(cornerRadius: 20, style: .continuous))"), "`userBubble`")
+        S(CMV, ".background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.userBubble).paperShadow())"), "`userBubble` with the paper shadow",
+        DEVIATION + "Ilya: the bubble lies on the chat as a paper sheet.")
     row("Padding", [C(UMB, "horizontal: Spacing.md,", n=1, after=surface), C(UMB, "vertical: Spacing.sm + Spacing.xxs,")], "16 × 10",
         [S(CMV, ".padding(.horizontal, 16)"), S(CMV, ".padding(.vertical, 10)")], "16 × 10")
     row("Max width", [C(UMB, "MediaQuery.sizeOf(context).width * 0.78,"), C(UMB, "640.0,", n=1, after="final bubbleMaxWidth = math.min(")],
@@ -858,7 +862,8 @@ def sidebar():
     pinned_header = 'SidebarSectionHeader(title: String(localized: "Pinned"), first: !showsProjects, expanded: $showPinned)'
     recent_header = 'SidebarSectionHeader(title: String(localized: "Recent"), first: pinned.isEmpty && !showsProjects, expanded: $showRecent)'
     row("Background", [C(SP, "final surface = theme.surfaceBackground;"), C(SP, "final backgroundColor = context.conduitTheme.surfaceBackground;")],
-        "surfaceBackground", S(SBV, ".background(Palette.sidebar.ignoresSafeArea())"), "`sidebar` = `background`")
+        "surfaceBackground", S(SBV, ".background(Palette.sidebar.ignoresSafeArea())"), "`sidebar`, a shade darker than `background`",
+        DEVIATION + "Ilya: the sidebar is a paper sheet beside the chat.")
     row("Header side insets", C(TB, "left: safePadding.left + Spacing.inputPadding,"), "16", S(SBV, ".padding(.horizontal, 16)", n=1, after=header), "16")
     row("Header vertical inset", [C(TB, "const double kConduitCupertinoToolbarHeight = 44;"), C(TB, "top: safePadding.top,")], "none: a 44 row from the safe-area top",
         [S(SBV, ".padding(.horizontal, 16)", n=1, after=header), S(SBV, "ScrollView {", n=1, after=header)], "none: the type(44) header row, then the list")
@@ -867,18 +872,20 @@ def sidebar():
     row("Profile button", [C(SUP, "const double _sidebarProfileAvatarSize = 36;"), C(SUP, "dimension: TouchTarget.minimum,"), C(SUP, "style: CNButtonStyle.glass,")],
         "avatar 36 in a 44 glass circle",
         [S(SBV, ".scaledFrame(width: Metrics.type(36), height: Metrics.type(36))"), S(SBV, ".scaledFrame(width: Metrics.control, height: Metrics.control)", n=1, after=settings),
-         S(SBV, ".chromeSurface(Circle())", n=1, after=settings)], "type(36) in type(44), `chromeSurface(Circle())`")
+         S(SBV, ".paperControl(Circle())", n=1, after=settings)], "type(36) in type(44), `paperControl(Circle())`: `background` fill, `border` 0.5",
+        DEVIATION + "Ilya: header buttons are paper controls, not glass.")
     row("Monogram gradient", [C(SMA, "begin: Alignment.topCenter,"), C(SMA, "end: Alignment.bottomCenter,")], "top → bottom, monogramTop → monogramBottom",
         S(SBV, ".background(Circle().fill(LinearGradient(colors: [Palette.monogramTop, Palette.monogramBottom], startPoint: .top, endPoint: .bottom)))"), "top → bottom")
     row("Monogram text", [C(SMA, "fontSize: rect.height * 0.4,"), C(SMA, "fontWeight: FontWeight.w600,"), C(SMA, "foreground: Color(0xFFFFFFFF),", n=1)],
         "0.4 × diameter, w600, white", [S(SBV, ".appFont(size: Metrics.type(36 * 0.4), weight: .semibold)"), S(SBV, ".foregroundStyle(.white)")], "0.4 × 36, semibold, white")
     row("Search and new chat buttons", [C(SIS, "key: const ValueKey<String>('sidebar-toolbar-actions'),"), C(SIS, "? ConduitToolbarActionCluster(")],
         "one glass capsule holding both (iOS 26)",
-        [S(SBV, glass), S(SBV, ".chromeSurface(Capsule())", n=1, after=glass),
-         S(SBV, ".chromeSurface(Circle())", n=1, after=(glass, "} else {")), S(SBV, ".chromeSurface(Circle())", n=2, after=(glass, "} else {"))],
-        "one glass capsule holding both on iOS/macOS 26; two circles before")
+        [S(SBV, glass), S(SBV, ".paperControl(Capsule())", n=1, after=glass),
+         S(SBV, ".paperControl(Circle())", n=1, after=(glass, "} else {")), S(SBV, ".paperControl(Circle())", n=2, after=(glass, "} else {"))],
+        "one paper capsule holding both on iOS/macOS 26; two circles before", DEVIATION + "Ilya: paper controls, not glass.")
     row("Search field", [C(CC, "return AdaptiveNativeSearchBar("), C(CC, "height: TouchTarget.minimum,", n=1, after=native_search)],
-        "system search bar, 44 tall (iOS 26)", [S(SBV, ".scaledFrame(height: Metrics.control)"), S(SBV, ".chromeSurface(Capsule())", n=1, after=searching)], "type(44) glass capsule")
+        "system search bar, 44 tall (iOS 26)", [S(SBV, ".scaledFrame(height: Metrics.control)"), S(SBV, ".paperControl(Capsule())", n=1, after=searching)], "type(44) paper capsule",
+        DEVIATION + "Ilya: paper controls, not glass.")
     row("Search icon and text", [C(CC, "prefixIcon: Icon(CupertinoIcons.search, color: hintColor, size: 16),"), C(CC, "style: AppTypography.standard.copyWith(color: textColor),", n=1),
                                  apple("bodyMediumStyle", 16)],
         "icon 16 in iconSecondary, text 16 (Flutter field)", [S(SBV, ".appFont(size: Metrics.type(16))", n=1, after=searching), S(SBV, ".appFont(size: Metrics.type(16))", n=2, after=searching)],
@@ -1195,12 +1202,12 @@ def message_files():
     user = S(CMV, "MessageAttachmentsView(attachments: attachments, trailing: true)")
     single = [S(MAV, "trailing ? CGSize(width: 280, height: 350) : CGSize(width: 500, height: 400)"),
               S(MAV, ".frame(maxWidth: singleLimit.width)"), S(MAV, ".frame(height: singleLimit.height)"),
-              S(MAV, ".scaledToFill()", n=1, after="private func singleImage(_ image: ChatAttachment) -> some View {")]
+              S(MAV, "ChatImage(file: image, size: singleLimit)", n=1, after="private func singleImage(_ image: ChatAttachment) -> some View {")]
     grid = S(MAV, "AttachmentFlow(spacing: trailing ? 4 : 8, maxItemWidth: .infinity, trailing: trailing) {")
     fill = S(FC, ".background(Palette.containerHighest, in: RoundedRectangle(cornerRadius: 12, style: .continuous))")
     row("Card padding", C(EA, "padding: const EdgeInsets.all(Spacing.md),", n=1, after=card), "Spacing.md 16", S(FC, ".padding(16)"), "16")
     row("Card fill", [C(EA, "color: context.conduitTheme.cardBackground,"), C(EXT, "Color get cardBackground => surfaces.card;")],
-        "cardBackground = card 0xFFF4F4F4 / 0xFF141414", fill, "`containerHighest` 0xF4F4F4 / 0x141414")
+        "cardBackground = card 0xFFF4F4F4 / 0xFF141414", fill, "`containerHighest` 0xEFEAE1 / 0x2A2723")
     row("Card radius", [C(EA, "borderRadius: BorderRadius.circular(AppBorderRadius.md),", n=1, after=card), C(EXT, "static const double md = 12.0;")], "12",
         fill, "12 continuous")
     row("Card border", [C(EA, "color: context.conduitTheme.textPrimary.withValues(alpha: 0.12),"), C(EA, "width: BorderWidth.regular,", n=1, after=card),
@@ -1360,8 +1367,10 @@ def file_viewer():
         "AK.AI's own viewer, in Conduit's code and body sizes.")
     row("Mac side panel", None, "— (phone and tablet sheets only)",
         [S(FVH, "static let minPanel: CGFloat = 320"), S(FVH, "static let minChat: CGFloat = 360"), S(FVH, "static let defaultPanel: Double = 440"),
-         S(FVH, ".fill(Palette.border)"), S(FVH, ".frame(width: 9)")],
-        "a resizable panel beside the chat: 320 minimum, the chat keeps 360, 440 by default and remembered; a 1 pt `border` divider with a 9 pt drag area",
+         S(FVH, ".fill(Palette.background)"), S(FVH, ".frame(width: 9)"), S(FVH, ".sidePanel()"),
+         S(ZON, "let shape = RoundedRectangle(cornerRadius: Zones.panelRadius, style: .continuous)", n=1, after="func sidePanel() -> some View {")],
+        "a resizable panel beside the chat: 320 minimum, the chat keeps 360, 440 by default and remembered; a rounded paper sheet (radius 12, `sidebar` fill, paper shadow, 8 gap) "
+        "with a 9 pt drag area over a 1 pt divider in `background`",
         DEVIATION + "AK.AI's Mac layout.")
 
 
