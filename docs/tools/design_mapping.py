@@ -115,6 +115,7 @@ RU = "lib/l10n/app_ru.arb"
 
 APP = "Akai/Application/AkaiApp.swift"
 PAL = "Akai/UI/Shared/Theme/Palette.swift"
+GLOW = "Akai/UI/Shared/Theme/Glow.swift"
 ZON = "Akai/UI/Shared/Theme/Zones.swift"
 SCALE = "Akai/UI/Shared/Components/TextScale.swift"
 COMP = "Akai/UI/Shared/Chat/Components/ComposerView.swift"
@@ -202,9 +203,10 @@ def palette():
     section("Palette")
     palette_pair("`background` ← `surfaceBackground`",
                  reg("background", "FFFFFFFF"), reg("background", "FF000000", True), "0xFFFFFFFF", "0xFF000000",
-                 "static let background = dynamic(0xFBF9F5, 0x1C1A17)", "0xFBF9F5", "0x1C1A17",
-                 DEVIATION + "Ilya: warm paper palette; the chat area is the lightest sheet.",
-                 extra=(C(EXT, "Color get surfaceBackground => surfaces.background;"),))
+                 "static let background = dynamic(0xF8F8F8, 0x1C1A17)", "0xF8F8F8", "0x1C1A17",
+                 DEVIATION + "Ilya: the assistant's space is almost white with a touch of grey; the paper sheets lie on it and the answer glow runs along its edges.",
+                 extra=(C(EXT, "Color get surfaceBackground => surfaces.background;"),),
+                 dark_note=DEVIATION + "Ilya: warm paper palette; the chat area is the lightest sheet.")
     palette_pair("`container` ← `surfaceContainer`",
                  reg("card", "FFF4F4F4"), reg("card", "FF141414", True),
                  "lerp(background, card 0xFFF4F4F4, 0.5) = 0xFFFAFAFA", "lerp(background, card 0xFF141414, 0.5) = 0xFF0A0A0A",
@@ -344,8 +346,9 @@ def chrome():
         "cardBorder, 0.5", S(PAL, ".overlay(shape.stroke(Palette.border, lineWidth: 0.5))"), "`border`, 0.5")
     row("Shadows: light mode, composer only", [C(MCI, shadow[0]), C(MCI, "if (!isLight || !_isRouteVisible) return child;")], "light only, on the composer shell",
         [S(PAL, "if shadow && colorScheme == .light {"), S(PAL, "func chromeSurface(_ shape: some Shape, shadow: Bool = false) -> some View {"), S(COMP, ".paperSurface(ComposerShape())"),
-         S(ZON, "shadow(color: Palette.paperShadow, radius: Zones.shadowRadius, y: Zones.shadowY)"), S(ZON, "static let paperShadow = dynamic(0x000000, 0x000000, lightAlpha: 0.12, darkAlpha: 0.5)")],
-        "`chromeSurface` keeps the light-only shadow pair below; the composer shell is a paper sheet with one paper shadow in both modes: black 12% / 50%, radius 8, y 3",
+         S(GLOW, ".shadow(color: Palette.paperShadow, radius: Zones.shadowRadius, x: offset.width, y: offset.height)"), S(ZON, "static let paperShadow = dynamic(0x000000, 0x000000, lightAlpha: 0.12, darkAlpha: 0.5)")],
+        "`chromeSurface` keeps the light-only shadow pair below; the composer shell is a paper sheet with one paper shadow in both modes: black 12% / 50%, radius 8, y 3; "
+        "while the assistant answers, the shadow turns away from the moving glow",
         DEVIATION + "Ilya: the composer, the sidebar, the user bubble and the Mac file panel are paper sheets with the same soft shadow. "
         "Toolbar pills (`buildConduitAdaptiveToolbarPillSurface`, `FloatingAppBarPill`) have none in either app.")
     row("Shadow 1 colour", C(MCI, "color: Color(0x18000000),", n=1, after=shadow), "0x18000000 (24/255 black)",
@@ -373,7 +376,7 @@ def chrome():
     row("`ChromeFade` top alphas", top, "0.92, 0.72, 0.28, 0", alphas, "0.92, 0.72, 0.28, 0")
     row("`ChromeFade` bottom alphas", bottom, "0, 0.28, 0.72, 0.92", alphas, "0, 0.28, 0.72, 0.92")
     row("`ChromeFade` stops", C(FADE, "stops: const [0.0, 0.3, 0.65, 1.0],"), "0, 0.3, 0.65, 1",
-        S(PAL, "stops: zip(alphas, [0, 0.3, 0.65, 1])"), "0, 0.3, 0.65, 1")
+        S(PAL, "let steps = Array(zip(alphas, [0, 0.3, 0.65, 1]))"), "0, 0.3, 0.65, 1")
     row("`ChromeFade` ignores touches", C(FADE, "return IgnorePointer("), "IgnorePointer",
         S(PAL, ".allowsHitTesting(false)", n=1, after="struct ChromeFade: View {"), "no hit testing")
     row("Top fade height", C(FADE, "const double kConduitChromeFadeHeight = 30.0;"), "30 below the bar",

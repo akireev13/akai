@@ -92,6 +92,9 @@ enum DemoMode {
             } else {
                 chats.messages = messages
             }
+            if screen == "thinking" {
+                chats.demoThinking()
+            }
         }
 
         if screen.hasPrefix("voice") {

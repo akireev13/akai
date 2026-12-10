@@ -1701,6 +1701,11 @@ final class ConversationStore {
 
 #if DEBUG
 extension ConversationStore {
+    func demoThinking() {
+        let token = "demo-thinking"
+        liveRuns[token] = LiveRun(token: token, order: nextOrder(), runID: nil, key: currentKey, userMessageID: nil, assistantID: nil, status: .running)
+    }
+
     private static let demoAnswer = """
 Если в субботу весь день дождь, план почти не ломается: Хельсинки хорошо приспособлен к плохой погоде, и многие места даже уютнее в серый день.
 

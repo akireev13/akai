@@ -23,7 +23,7 @@ struct PaperSurface: ViewModifier {
 
 extension View {
     func paperShadow() -> some View {
-        shadow(color: Palette.paperShadow, radius: Zones.shadowRadius, y: Zones.shadowY)
+        modifier(PaperShadow())
     }
 
     func paperSurface(_ shape: some Shape) -> some View {
@@ -40,6 +40,5 @@ extension View {
         return clipShape(shape)
             .background(shape.fill(Palette.sidebar).paperShadow())
             .padding([.trailing, .bottom], Zones.gap)
-            .background(Palette.background)
     }
 }

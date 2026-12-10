@@ -6,7 +6,7 @@ import AppKit
 #endif
 
 enum Palette {
-    static let background = dynamic(0xFBF9F5, 0x1C1A17)
+    static let background = dynamic(0xF8F8F8, 0x1C1A17)
     static let container = dynamic(0xF7F4EE, 0x0F0D0C)
     static let containerHighest = dynamic(0xEFEAE1, 0x2A2723)
     static let sidebar = dynamic(0xF5F1EA, 0x13110F)
@@ -129,11 +129,18 @@ struct ChromeFade: View {
 
     var body: some View {
         let alphas: [Double] = edge == .top ? [0.92, 0.72, 0.28, 0] : [0, 0.28, 0.72, 0.92]
+        let steps = Array(zip(alphas, [0, 0.3, 0.65, 1]))
         LinearGradient(
-            stops: zip(alphas, [0, 0.3, 0.65, 1]).map { Gradient.Stop(color: Palette.background.opacity($0), location: $1) },
+            stops: steps.map { Gradient.Stop(color: Palette.background.opacity($0), location: $1) },
             startPoint: .top,
             endPoint: .bottom
         )
+        .overlay {
+            ThinkingGlow()
+                .mask {
+                    LinearGradient(stops: steps.map { Gradient.Stop(color: .black.opacity($0), location: $1) }, startPoint: .top, endPoint: .bottom)
+                }
+        }
         .allowsHitTesting(false)
     }
 }
