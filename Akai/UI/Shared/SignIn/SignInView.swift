@@ -48,6 +48,7 @@ struct SignInView: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
         }
+        .background(Palette.background.ignoresSafeArea())
         .onAppear {
             for index in methods.indices {
                 DispatchQueue.main.async {
@@ -151,10 +152,10 @@ struct SignInView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(15)
-        .background(Color.gray5Custom, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Palette.container, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.gray4Custom.opacity(0.35), lineWidth: 1)
+                .stroke(Palette.border, lineWidth: 1)
         }
         .opacity(busy != nil && busy != method ? 0.6 : 1)
         .opacity(visibleItems.contains(index) ? 1 : 0)
@@ -178,10 +179,10 @@ struct SignInView: View {
             .onSubmit(submitCode)
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
-            .background(Color.bgCustom, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(Palette.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(Color.gray4Custom.opacity(0.35), lineWidth: 1)
+                    .stroke(Palette.border, lineWidth: 1)
             }
 
             Button(action: submitCode) {
@@ -240,10 +241,10 @@ struct SignInView: View {
                             .onSubmit(saveServer)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
-                            .background(Color.gray5Custom, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .background(Palette.container, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .overlay {
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .stroke(Color.gray4Custom.opacity(0.35), lineWidth: 1)
+                                    .stroke(Palette.border, lineWidth: 1)
                             }
 
                         Button(action: saveServer) {

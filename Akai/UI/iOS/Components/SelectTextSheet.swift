@@ -48,6 +48,7 @@ struct SelectTextSheet: View {
             
         }
         .textSelection(.enabled)
+        .groupedSheet()
         .onAppear {
             isTextEditorFocused = true
         }

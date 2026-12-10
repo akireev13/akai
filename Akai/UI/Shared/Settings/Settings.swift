@@ -44,6 +44,7 @@ struct Settings: View {
                 signOut: { await signOut() }
             )
         }
+        .groupedSheet()
         .environment(\.locale, LanguageRefresh.shared.locale)
         .frame(maxWidth: 700)
 #if os(macOS)

@@ -217,7 +217,7 @@ struct ProjectSkillEditor: View {
                 }
             }
         }
-        .background(ConnectionsLook.page.ignoresSafeArea())
+        .groupedSheet()
         .confirmationDialog(String(localized: "Delete this skill?"), isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 delete()

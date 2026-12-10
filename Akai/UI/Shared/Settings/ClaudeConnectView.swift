@@ -57,6 +57,7 @@ struct ClaudeConnectView: View {
                 break
             }
         }
+        .groupedSheet()
 #if os(iOS)
         .interactiveDismissDisabled(submitting)
 #endif
@@ -105,6 +106,7 @@ struct ClaudeConnectView: View {
                 .padding(.bottom, 12)
 
                 Divider()
+                    .overlay(Palette.border)
 
                 ClaudeLoginWebView(url: reconnect.url, proxy: webProxy, store: webStore, controller: controller, onLoadError: { error in
                     withAnimation {
@@ -126,6 +128,7 @@ struct ClaudeConnectView: View {
                 }
 
                 Divider()
+                    .overlay(Palette.border)
 
                 if let failure {
                     failureBanner(failure)
@@ -163,10 +166,10 @@ struct ClaudeConnectView: View {
                 .foregroundStyle(Color(.label))
         }
         .padding(20)
-        .background(Color.gray5Custom, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Palette.groupedRow, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.gray4Custom.opacity(0.35), lineWidth: 1)
+                .stroke(Palette.border, lineWidth: 1)
         }
         .transition(.opacity)
     }
@@ -240,7 +243,7 @@ struct ClaudeConnectView: View {
                 .padding(.vertical, 8)
                 .overlay(
                     RoundedRectangle(cornerRadius: 20)
-                        .strokeBorder(Color.gray2Custom, style: StrokeStyle(lineWidth: 0.5))
+                        .strokeBorder(Palette.border, style: StrokeStyle(lineWidth: 0.5))
                 )
 
             Button(action: { submit(manualCode) }) {

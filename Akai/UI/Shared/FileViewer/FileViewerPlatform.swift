@@ -113,7 +113,7 @@ struct PDFDocumentView: UIViewRepresentable {
         view.autoScales = true
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
-        view.backgroundColor = .secondarySystemBackground
+        view.backgroundColor = UIColor(Palette.sidebar)
         view.document = PDFDocument(url: url)
         return view
     }
@@ -312,7 +312,7 @@ struct PDFDocumentView: NSViewRepresentable {
         view.autoScales = true
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
-        view.backgroundColor = .windowBackgroundColor
+        view.backgroundColor = NSColor(Palette.sidebar)
         view.document = PDFDocument(url: url)
         return view
     }

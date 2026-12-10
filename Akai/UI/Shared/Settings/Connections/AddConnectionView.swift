@@ -48,7 +48,7 @@ struct AddConnectionView: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(ConnectionsLook.page.ignoresSafeArea())
+        .groupedSheet()
         .onAppear {
             focus = .address
         }

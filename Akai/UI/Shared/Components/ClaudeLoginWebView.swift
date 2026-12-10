@@ -59,7 +59,6 @@ struct ClaudeLoginWebView: View {
     @State private var progress: Double = 0
     @State private var isLoading = true
     @State private var popup: WKWebView?
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ClaudeLoginWebContainer(
@@ -113,9 +112,10 @@ struct ClaudeLoginWebView: View {
             }
             .padding(.horizontal, 6)
             Divider()
+                .overlay(Palette.border)
             ClaudeLoginPopupHost(webView: webView)
         }
-        .background(colorScheme == .dark ? Color(hex: "1C1C1E") : Color.white)
+        .background(Palette.groupedBackground)
     }
 
     private func closePopup() {

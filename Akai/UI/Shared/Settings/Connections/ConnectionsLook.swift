@@ -1,8 +1,8 @@
 import SwiftUI
 
 enum ConnectionsLook {
-    static let page = Palette.dynamic(0xF4F4F4, 0x000000)
-    static let card = Palette.dynamic(0xFFFFFF, 0x141414)
+    static let card = Palette.groupedRow
+    static let separator = Palette.border
     static let sectionGap: CGFloat = 24
     static let maxWidth: CGFloat = 640
     static let pageInset: CGFloat = 16
@@ -37,12 +37,6 @@ enum ConnectionsLook {
 
     static var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
-    }
-
-    static var separator: Color {
-        nativeIOS26
-            ? Palette.dynamic(0x3C3C43, 0x545458, lightAlpha: 0.12, darkAlpha: 0.5)
-            : Palette.dynamic(0x3C3C43, 0x545458, lightAlpha: 0.29, darkAlpha: 0.6)
     }
 }
 

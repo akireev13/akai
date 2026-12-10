@@ -35,12 +35,12 @@ struct AttachmentTrayView: View {
                                     ProgressView()
                                         .controlSize(.small)
                                         .padding(6)
-                                        .background(.regularMaterial, in: Circle())
+                                        .background(Palette.containerHighest, in: Circle())
                                 case .failed:
                                     Image(systemName: "exclamationmark.triangle.fill")
                                         .foregroundStyle(Color(.systemRed))
                                         .padding(6)
-                                        .background(.regularMaterial, in: Circle())
+                                        .background(Palette.containerHighest, in: Circle())
                                 case .ready:
                                     EmptyView()
                                 }
@@ -88,7 +88,7 @@ struct AttachmentTrayView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(Color.gray4Custom.opacity(0.35), lineWidth: 1)
+                        .stroke(Palette.border, lineWidth: 1)
                 }
         } else {
             FileChip(

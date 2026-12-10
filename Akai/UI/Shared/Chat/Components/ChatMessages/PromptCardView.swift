@@ -115,10 +115,10 @@ struct PromptCardView: View {
             .opacity(prompt.state == .sending ? 0.5 : 1)
         }
         .padding(15)
-        .background(Color.gray5Custom, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Palette.container, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.gray4Custom.opacity(0.35), lineWidth: 1)
+                .stroke(Palette.border, lineWidth: 1)
         }
         .frame(maxWidth: 520, alignment: .leading)
     }
@@ -212,7 +212,7 @@ struct PromptCardView: View {
                     .padding(.vertical, 8)
                     .overlay(
                         RoundedRectangle(cornerRadius: 20)
-                            .strokeBorder(Color.gray2Custom, style: StrokeStyle(lineWidth: 0.5))
+                            .strokeBorder(Palette.border, style: StrokeStyle(lineWidth: 0.5))
                     )
                     .onSubmit(submitFree)
 
@@ -249,7 +249,7 @@ struct PromptCardView: View {
                 .foregroundStyle(primary ? Palette.onPrimary : (destructive ? Color(.systemRed) : Color.labelCustom))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(primary ? Palette.primary : Color.gray4Custom.opacity(0.5), in: Capsule())
+                .background(primary ? Palette.primary : Palette.control, in: Capsule())
         }
         .buttonStyle(GrowingButton())
     }

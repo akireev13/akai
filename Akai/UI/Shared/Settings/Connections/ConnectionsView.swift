@@ -17,7 +17,7 @@ struct ConnectionsView: View {
 
             content
         }
-        .background(ConnectionsLook.page.ignoresSafeArea())
+        .groupedSurface()
         .navigationTitle("Connections")
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
