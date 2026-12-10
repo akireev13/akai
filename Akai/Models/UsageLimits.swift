@@ -138,6 +138,8 @@ enum UsageLimits {
     }
 
     private static func weekday(_ date: Date) -> String {
-        date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppLanguage.locale))
+        let text = date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppLanguage.locale))
+        guard AppLanguage.code == "ru" else { return text }
+        return text.prefix(1).lowercased() + text.dropFirst()
     }
 }

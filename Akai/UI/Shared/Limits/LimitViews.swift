@@ -27,7 +27,7 @@ struct LimitBar: View {
                         .frame(width: window.used > 0 ? max(proxy.size.height, proxy.size.width * share) : 0)
                 }
             }
-            .scaledFrame(width: Metrics.type(120), height: Metrics.type(6))
+            .scaledFrame(width: Metrics.type(100), height: Metrics.type(6))
             .animation(.easeOut(duration: 0.3), value: window.used)
             .accessibilityHidden(true)
     }
@@ -115,7 +115,7 @@ struct LimitsList: View {
             }
         }
         .padding(16)
-        .frame(width: 300)
+        .scaledFrame(width: Metrics.type(330))
     }
 }
 

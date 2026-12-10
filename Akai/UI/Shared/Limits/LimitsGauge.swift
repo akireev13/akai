@@ -20,7 +20,7 @@ struct LimitsGauge: View {
                 LimitRing(window: window)
                     .scaledFrame(width: Metrics.type(30), height: Metrics.type(30))
                     .background(Circle().fill(hovering || panel.open ? Palette.selection : .clear))
-                    .scaledFrame(width: Metrics.control, height: Metrics.control)
+                    .scaledFrame(width: Metrics.type(34), height: Metrics.control)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
