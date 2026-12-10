@@ -11,6 +11,8 @@ import SwiftUI
 
 struct ChatView: View {
     @State private var columnVisibility = NavigationSplitViewVisibility.doubleColumn
+    @State private var sidebarFrame: CGRect?
+    @State private var contentFrame: CGRect = .zero
     var accountStore: AccountStore
     var conversationStore: ConversationStore
     var appStore: AppStore
@@ -44,6 +46,12 @@ struct ChatView: View {
         .help(Text("Chats"))
     }
 
+    private var glow: GlowField {
+        let window = CGRect(x: 0, y: 0, width: contentFrame.maxX, height: contentFrame.maxY)
+        let panel = columnVisibility == .detailOnly ? nil : sidebarFrame.map { Glow.panel($0, in: window) }
+        return GlowField(on: conversationStore.conversationState == .loading, window: window, panel: panel)
+    }
+
     private var hasConversation: Bool {
         conversationStore.selectedConversation != nil || !conversationStore.messages.isEmpty
     }
@@ -57,6 +65,11 @@ struct ChatView: View {
                 onNewConversationTap: onNewConversationTap,
                 onProjectTap: onProjectTap
             )
+            .onGeometryChange(for: CGRect.self) { proxy in
+                proxy.frame(in: .global)
+            } action: { frame in
+                sidebarFrame = frame
+            }
             .toolbar(removing: .sidebarToggle)
             .toolbar {
                 ToolbarItem {
@@ -148,7 +161,6 @@ struct ChatView: View {
             } action: { width in
                 detailWidth = width
             }
-            .background(Palette.background)
             .background {
                 Button("New Chat", action: onNewConversationTap)
                     .keyboardShortcut(KeyEquivalent("n"), modifiers: .command)
@@ -166,7 +178,20 @@ struct ChatView: View {
             }
             .toolbarBackground(.hidden, for: .windowToolbar)
             .fileViewerHost(resetOn: conversationStore.selectedConversation?.id)
+            .thinkingGlow(glow.on, window: glow.window)
             .chatMenuDialogs(conversationStore, action: $chatAction)
+        }
+        .background {
+            GlowMargins(field: glow)
+        }
+        .background {
+            Color.clear
+                .ignoresSafeArea()
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .global)
+                } action: { frame in
+                    contentFrame = frame
+                }
         }
         .navigationTitle("")
     }
