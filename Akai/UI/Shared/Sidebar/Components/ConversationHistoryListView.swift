@@ -333,6 +333,10 @@ struct ConversationHistoryList: View {
             .scaledFrame(minHeight: TextScale.isMac ? 0 : Metrics.control)
             .background {
                 ZStack {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Palette.containerHighest)
+                    }
                     if status == .working {
                         RowGlow(radius: 12)
                             .transition(.opacity)
