@@ -70,6 +70,8 @@ struct ConversationHistoryList: View {
     @AppStorage("sidebar.showProjects") private var showProjects = true
     @AppStorage("sidebar.openProjects") private var openProjects = ""
 
+    static let projectChats = 5
+
     private var projectIDs: Set<String> {
         Set(projects.projects.map(\.id))
     }
@@ -197,9 +199,14 @@ struct ConversationHistoryList: View {
             ForEach(list) { project in
                 projectRow(project)
                 if isOpen(project) && !isSearching {
-                    let items = chats(of: project)
+                    let all = chats(of: project)
+                    let items = shown(of: all)
+                    let more = all.count > items.count
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, conversation in
-                        row(conversation, group: project.id, guide: index == items.count - 1)
+                        row(conversation, group: project.id, guide: !more && index == items.count - 1)
+                    }
+                    if more {
+                        allChatsRow(project, count: all.count)
                     }
                     if !items.isEmpty {
                         Color.clear
@@ -208,6 +215,50 @@ struct ConversationHistoryList: View {
                 }
             }
         }
+    }
+
+    private func shown(of all: [Conversation]) -> [Conversation] {
+        var items = Array(all.prefix(Self.projectChats))
+        if let selected = selectedConversation, !items.contains(where: { $0.id == selected.id }), let open = all.first(where: { $0.id == selected.id }) {
+            items.append(open)
+        }
+        return items
+    }
+
+    private func allChatsRow(_ project: HubProject, count: Int) -> some View {
+        Button(action: { projects.onOpen(project) }) {
+            HStack(spacing: 8) {
+                Text("All chats")
+                    .lineLimit(1)
+                    .appFont(size: Metrics.sidebar(17))
+                    .foregroundStyle(Palette.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(verbatim: "\(count)")
+                    .appFont(size: Metrics.sidebar(15))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, TextScale.isMac ? 6 : 8)
+            .scaledFrame(minHeight: TextScale.isMac ? 0 : Metrics.control)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SidebarRowStyle())
+        .accessibilityLabel(Text("All chats"))
+        .accessibilityValue(Text(verbatim: "\(count)"))
+        .accessibilityIdentifier("sidebar.project.all")
+        .padding(.horizontal, 8)
+        .padding(.vertical, 1)
+        .padding(.leading, ProjectTreeGuide.width)
+        .background(alignment: .leading) {
+            ProjectTreeGuide(last: true)
+                .stroke(Palette.treeGuide, style: StrokeStyle(lineWidth: ProjectTreeGuide.lineWidth, lineCap: .square, lineJoin: .miter))
+                .frame(width: ProjectTreeGuide.width)
+                .padding(.leading, 8)
+                .accessibilityHidden(true)
+        }
+        .id("all|\(project.id)")
     }
 
     private func projectRow(_ project: HubProject) -> some View {

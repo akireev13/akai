@@ -981,7 +981,7 @@ def sidebar():
     row("Row date", [C(CT, "style: AppTypography.titleMediumStyle.copyWith(", n=1, after="semanticsLabel: stamp.spoken,"), apple("titleMediumStyle", 15),
                      C(CT, "color: context.conduitTheme.textSecondary,"), C(CT, "fontFeatures: const [FontFeature.tabularFigures()],")],
         "15 textSecondary, tabular figures",
-        [S(CHL, ".appFont(size: Metrics.sidebar(15))", n=1, after="Text(verbatim: RecencyStamp.text(conversation.updatedAt))"), S(CHL, ".monospacedDigit()")],
+        [S(CHL, ".appFont(size: Metrics.sidebar(15))", n=1, after="Text(verbatim: RecencyStamp.text(conversation.updatedAt))"), S(CHL, ".monospacedDigit()", n=1, after="Text(verbatim: RecencyStamp.text(conversation.updatedAt))")],
         "sidebar(15) `secondaryText`, monospaced digits")
     row("Working chat", [C(CT, "} else if (isLoading || isGenerating) {"), C(CT, "child: AdaptiveProgressIndicator(", n=1, after="} else if (isLoading || isGenerating) {"),
                          C(CT, "width: IconSize.sm,", n=1, after="} else if (isLoading || isGenerating) {")],
@@ -1066,7 +1066,8 @@ def sidebar_projects():
     folder_fn = "Widget _buildFolderHeader({"
     plus = 'Image(systemName: "plus")'
     disclosure = "icon: sidebarSectionDisclosureIcon(isExpanded),"
-    guide = "row(conversation, group: project.id, guide: index == items.count - 1)"
+    guide = "row(conversation, group: project.id, guide: !more && index == items.count - 1)"
+    chat_fn = "private func row(_ conversation: Conversation, group: String, guide last: Bool? = nil) -> some View {"
     section_header = "struct SidebarSectionHeader<Trailing: View>: View {"
     row("Section", [C(CD, "title: l10n.folders,"), C(CD, "isExpanded: collapsible ? ref.watch(showFoldersProvider) : null,"), C(EN, '"folders": "Folders",')],
         "Folders, with New Folder at the trailing end; no chevron while there are no folders",
@@ -1118,8 +1119,13 @@ def sidebar_projects():
                         C(CD, "guideInset: kConversationTileHorizontalGutter,", n=1, after=folder_fn)],
         "segments of 15, stroke 1.25 with a square cap in foreground 30%, 8 in from the edge; each chat: down from the top to its middle, across to the row, on down while more chats follow",
         [S(CHL, "static let segment: CGFloat = 15"), S(CHL, "static let lineWidth: CGFloat = 1.25"), S(PAL, "static let treeGuide = ink(0.3, 0.3)"),
-         S(CHL, "lineCap: .square"), S(CHL, "let x = rect.minX + Self.segment + Self.segment / 2"), S(CHL, ".padding(.leading, 8)", n=1, after=guide), S(CHL, "if !last {")],
+         S(CHL, "lineCap: .square", n=1, after=chat_fn), S(CHL, "let x = rect.minX + Self.segment + Self.segment / 2"), S(CHL, ".padding(.leading, 8)", n=1, after=chat_fn), S(CHL, "if !last {")],
         "a 30 column (two segments of 15), stroke 1.25 with a square cap in `treeGuide` (`text` 30%), 8 in from the edge; the same branch at 22.5")
+    row("Chats under a project", None, "— (every chat of the folder)",
+        [S(CHL, "static let projectChats = 5"), S(CHL, "var items = Array(all.prefix(Self.projectChats))"), S(CHL, 'Text("All chats")', n=1, after="private func allChatsRow(_ project: HubProject, count: Int) -> some View {"), S(CHL, "Button(action: { projects.onOpen(project) }) {", n=1, after="private func allChatsRow(_ project: HubProject, count: Int) -> some View {"),
+         xc("All chats", "Все чаты")],
+        "the 5 latest, plus the open chat when it is older; below them “All chats” / «Все чаты» with the project's chat count in `secondaryText`, on the last branch of the tree, opens the project's screen with the full list",
+        DEVIATION + "Andrei: as in ChatGPT's sidebar projects.")
     row("Tree spacing", [C(CD, "slivers.add(const SliverToBoxAdapter(child: SizedBox(height: Spacing.xs)));"),
                          C(CD, "const SliverToBoxAdapter(child: SizedBox(height: Spacing.sm)),", n=1, after="} else if (conversations.isNotEmpty) {")],
         "4 under the folder row, 8 after its chats",

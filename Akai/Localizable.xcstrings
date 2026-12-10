@@ -535,6 +535,16 @@
         }
       }
     },
+    "All chats": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все чаты"
+          }
+        }
+      }
+    },
     "All chats of the project, its instructions, skills and files will be deleted on all your devices. Folders on your Mac stay as they are.": {
       "localizations": {
         "ru": {

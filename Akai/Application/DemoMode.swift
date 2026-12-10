@@ -64,6 +64,11 @@ enum DemoMode {
             Conversation(id: "p1c1", title: "Отчёт по продажам за ноябрь", preview: "Сделай отчёт за ноябрь по выгрузке склада", updatedAt: now - 0.5 * hour, projectID: shopProject),
             Conversation(id: "p1c2", title: "Карточка для серёг «Луна»", preview: "Напиши описание для новой карточки", updatedAt: now - 5 * hour, projectID: shopProject),
             Conversation(id: "p1c3", title: "Ошибка оплаты на сайте", preview: "Покупатели жалуются, что оплата не проходит", updatedAt: now - 2 * 24 * hour, projectID: shopProject),
+            Conversation(id: "p1c4", title: "Цены на зимнюю коллекцию", preview: "Пересчитай цены по новому прайсу", updatedAt: now - 3 * 24 * hour, projectID: shopProject),
+            Conversation(id: "p1c5", title: "Ответ покупательнице про возврат", preview: "Как вежливо отказать в возврате серёг", updatedAt: now - 4 * 24 * hour, projectID: shopProject),
+            Conversation(id: "p1c6", title: "Рассылка к Новому году", preview: "Напиши текст новогодней рассылки", updatedAt: now - 5 * 24 * hour, projectID: shopProject),
+            Conversation(id: "p1c7", title: "Список кадров для каталога", preview: "Какие фото нужны для каталога", updatedAt: now - 8 * 24 * hour, projectID: shopProject),
+            Conversation(id: "p1c8", title: "Новый поставщик застёжек", preview: "Сравни условия двух поставщиков", updatedAt: now - 12 * 24 * hour, projectID: shopProject),
             Conversation(id: "p2c1", title: "Экран проектов", preview: "Добавь проекты в сайдбар", updatedAt: now - 3 * hour, projectID: appProject),
             Conversation(id: "p2c2", title: "Сборка падает на часах", preview: "Watch не собирается после обновления", updatedAt: now - 4 * 24 * hour, projectID: appProject),
             Conversation(id: "p3c1", title: "Документы для визы D8", preview: "Какие документы нужны для D8?", updatedAt: now - 6 * 24 * hour, projectID: movingProject),
@@ -169,7 +174,7 @@ enum DemoMode {
                 HubProjectFile(name: "Договор поставки.pdf", path: ".projects/prj_demo_shop/Договор поставки.pdf", size: 412_000, mime: "application/pdf", modified: (now - 80 * hour).timeIntervalSince1970),
                 HubProjectFile(name: "Логотип.png", path: ".projects/prj_demo_shop/Логотип.png", size: 96_400, mime: "image/png", modified: (now - 200 * hour).timeIntervalSince1970),
             ],
-            chats: 3,
+            chats: 8,
             lastActive: now - 0.5 * hour
         )
         let app = HubProject(
