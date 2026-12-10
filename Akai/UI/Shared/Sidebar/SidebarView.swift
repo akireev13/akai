@@ -108,11 +108,11 @@ struct SidebarView: View {
             if searching {
                 HStack(spacing: 0) {
                     Image(systemName: "magnifyingglass")
-                        .appFont(size: Metrics.type(16))
+                        .appFont(size: Metrics.sidebar(16))
                         .foregroundStyle(Palette.secondaryText)
                         .padding(.trailing, 9)
                     TextField("", text: $searchText, prompt: Text("Search").foregroundStyle(Palette.secondaryText.opacity(0.5)))
-                        .appFont(size: Metrics.type(16))
+                        .appFont(size: Metrics.sidebar(16))
                         .foregroundStyle(Palette.text)
                         .textFieldStyle(.plain)
                         .autocorrectionDisabled()
