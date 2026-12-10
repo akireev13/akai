@@ -168,7 +168,9 @@ struct MessageListView: View, Equatable {
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .opacity(restoring ? 0 : 1)
-                .modifier(FollowTracker(following: $following, tracker: tracker) {
+                .modifier(FollowTracker(following: $following, tracker: tracker, onDrift: {
+                    stick(scrollViewProxy)
+                }) {
                     jumpToLatest(scrollViewProxy)
                 })
                 .onAppear {
@@ -416,6 +418,13 @@ extension MessageListView {
         }
     }
 
+    private func stick(_ proxy: ScrollViewProxy) {
+#if DEBUG
+        ScrollLog.note("stick top \(tracker.top) viewport \(tracker.viewport)")
+#endif
+        pin(proxy, messages.last?.id)
+    }
+
     private func settleAtEnd(_ proxy: ScrollViewProxy) {
         let target = messages.last?.id
         Task { @MainActor in
@@ -462,9 +471,11 @@ private struct MessageRow: View, Equatable {
 private struct FollowTracker: ViewModifier {
     @Binding var following: Bool
     let tracker: ChatScrollTracker
+    let onDrift: () -> Void
     let onJump: () -> Void
     @State private var nearBottom = true
     @State private var userScrolled = false
+    @State private var drifting = false
 
     private struct Position: Equatable {
         static func == (lhs: Position, rhs: Position) -> Bool {
@@ -509,6 +520,15 @@ private struct FollowTracker: ViewModifier {
             ScrollLog.note("follow: at the end")
 #endif
         }
+        if following, !tracker.end, !userScrolled, !tracker.restoring, !drifting {
+            drifting = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(200))
+                drifting = false
+                guard following, !tracker.end, !userScrolled, !tracker.restoring else { return }
+                onDrift()
+            }
+        }
     }
 
     func body(content: Content) -> some View {
@@ -541,7 +561,7 @@ private struct FollowTracker: ViewModifier {
                     tracker.end = position.end
                     return position
                 } action: { _, new in
-                    guard !tracker.settling, nearBottom != new.near || (new.end && !following && !userScrolled) else { return }
+                    guard !tracker.settling, nearBottom != new.near || (new.end && !following && !userScrolled) || (!new.end && following && !userScrolled) else { return }
 #if DEBUG
                     ScrollLog.note("geometry: \(new.text)")
 #endif
