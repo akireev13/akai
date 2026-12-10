@@ -42,7 +42,7 @@ struct NativeMessageList: View {
     var body: some View {
         ZStack {
             NativeMessageTable(rows: rows, savedMark: savedMark, insets: insets, model: model)
-                .ignoresSafeArea()
+                .ignoresSafeArea(edges: .vertical)
                 .onGeometryChange(for: EdgeInsets.self) { proxy in
                     proxy.safeAreaInsets
                 } action: { value in
@@ -62,6 +62,9 @@ struct NativeMessageList: View {
             .animation(.interpolatingSpring(mass: 1, stiffness: 380, damping: 39), value: showsJump)
         }
         .onDisappear {
+#if DEBUG
+            ScrollLog.note("native leave \(chatKey) following \(model.following) mark \(model.mark.map { "\($0)" } ?? "none")")
+#endif
             onLeave(model.following ? nil : model.mark, chatKey)
         }
     }
@@ -101,6 +104,9 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     private var measured: [String: NativeRowState] = [:]
     private var reports: Set<String> = []
     private var flushing = false
+    private var stamps: [String: TimeInterval] = [:]
+    private var held: [String: CGFloat] = [:]
+    private var holding = false
     private var environment = EnvironmentValues()
     private var insets = NSEdgeInsets()
     private var width: CGFloat = 0
@@ -109,6 +115,8 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     private var following = true
     private var adjusting = false
     private var jumping = false
+    private var attached = false
+    private var userMoved = false
 
     private var clip: NSClipView {
         scroll.contentView
@@ -153,6 +161,9 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
         scroll.contentView.postsBoundsChangedNotifications = true
         scroll.onLayout = { [weak self] in
             self?.resized()
+        }
+        scroll.onWindow = { [weak self] window in
+            self?.attached = window != nil
         }
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
     }
@@ -256,6 +267,10 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
                 move(to: table.rect(ofRow: index).minY + mark.offset - insets.top)
                 noteHeights(measureAround())
                 move(to: table.rect(ofRow: index).minY + mark.offset - insets.top)
+#if DEBUG
+                ScrollLog.note("native position \(mark.id) offset \(mark.offset) row \(index) minY \(table.rect(ofRow: index).minY) clip \(clip.bounds.minY) height \(clip.bounds.height) table \(table.frame.height) content \(contentHeight)")
+#endif
+                restore(mark)
             } else {
                 following = true
                 scrollToEnd()
@@ -265,6 +280,23 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
         }
         scroll.alphaValue = 1
         report()
+    }
+
+    private func restore(_ mark: ChatScrollMark) {
+        Task { @MainActor [weak self] in
+            for delay in [50, 150, 300] {
+                try? await Task.sleep(for: .milliseconds(delay))
+                guard let self, !self.userMoved, !self.following, let index = self.rows.firstIndex(where: { $0.id == mark.id }) else { return }
+                self.quietly {
+                    self.noteHeights(self.measureAround())
+                    self.move(to: self.table.rect(ofRow: index).minY + mark.offset - self.insets.top)
+                }
+#if DEBUG
+                ScrollLog.note("native restore pass \(delay) clip \(self.clip.bounds.minY) minY \(self.table.rect(ofRow: index).minY)")
+#endif
+                self.report()
+            }
+        }
     }
 
     private func resized() {
@@ -306,10 +338,14 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     }
 
     @objc private func scrolled() {
-        guard positioned, !adjusting else { return }
+        guard positioned, !adjusting, attached else { return }
         let now = clip.bounds
+        guard now.height > 40, now.width > 40 else { return }
         let moved = abs(now.minY - bounds.minY) > 0.25 && abs(now.height - bounds.height) < 0.5
         bounds = now
+        if moved {
+            userMoved = true
+        }
         if jumping {
             report()
             return
@@ -330,12 +366,38 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
 
     private func reported(_ id: String, _ value: CGFloat) {
         let value = max(1, ceil(value))
+        if let stamp = stamps[id], Date.now.timeIntervalSinceReferenceDate - stamp < 0.4 {
+            held[id] = value
+#if DEBUG
+            ScrollLog.note("native held \(id) \(heights[id] ?? -1) vs \(value)")
+#endif
+            hold()
+            return
+        }
         if let known = heights[id], abs(known - value) <= 0.5 {
             return
         }
+#if DEBUG
+        ScrollLog.note("native reported \(id) \(heights[id] ?? -1) -> \(value)")
+#endif
         heights[id] = value
         reports.insert(id)
         flush()
+    }
+
+    private func hold() {
+        guard !holding else { return }
+        holding = true
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(450))
+            guard let self else { return }
+            self.holding = false
+            let items = self.held
+            self.held.removeAll()
+            for (id, value) in items {
+                self.reported(id, value)
+            }
+        }
     }
 
     private func flush() {
@@ -368,6 +430,9 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
         } else if let anchor, let index = rows.firstIndex(where: { $0.id == anchor.id }) {
             move(to: table.rect(ofRow: index).minY + anchor.offset - insets.top)
         }
+#if DEBUG
+        ScrollLog.note("native settle following \(following) clip \(clip.bounds.minY) height \(clip.bounds.height) content \(contentHeight) table \(table.frame.height) insets \(insets.top)/\(insets.bottom) distance \(distanceToEnd)")
+#endif
         report()
     }
 
@@ -400,9 +465,10 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     }
 
     private func report() {
+        guard attached, clip.bounds.height > 40 else { return }
         let distance = distanceToEnd
         let near = distance < 120
-        if let anchor = topAnchor() {
+        if scroll.alphaValue > 0, let anchor = topAnchor() {
             model.mark = ChatScrollMark(id: anchor.id, offset: anchor.offset)
         }
         let following = following
@@ -466,8 +532,16 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
         sizer.rootView = content(row)
         let fitted = sizer.sizeThatFits(in: CGSize(width: width, height: 100_000)).height
         let value = max(1, ceil(fitted))
+        if measured[row.id] != nil {
+            stamps[row.id] = Date.now.timeIntervalSinceReferenceDate
+        }
         measured[row.id] = row.state
         heights[row.id] = value
+#if DEBUG
+        if index == rows.count - 1 {
+            ScrollLog.note("native measure last \(row.id) \(before) -> \(value) width \(width)")
+        }
+#endif
         return abs(value - before) > 0.5
     }
 
@@ -573,6 +647,12 @@ final class NativeHostedCell: NSTableCellView {
 
 final class NativeChatScrollView: NSScrollView {
     var onLayout: (() -> Void)?
+    var onWindow: ((NSWindow?) -> Void)?
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        onWindow?(newWindow)
+    }
 
     override func tile() {
         super.tile()
