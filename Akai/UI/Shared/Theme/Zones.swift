@@ -23,16 +23,11 @@ struct PaperSurface: ViewModifier {
 
 extension View {
     func paperShadow() -> some View {
-        modifier(PaperShadow())
+        shadow(color: Palette.paperShadow, radius: Zones.shadowRadius, x: 0, y: Zones.shadowY)
     }
 
     func paperSurface(_ shape: some Shape) -> some View {
         modifier(PaperSurface(shape: AnyShape(shape)))
-    }
-
-    func paperControl(_ shape: some Shape) -> some View {
-        background(shape.fill(Palette.button))
-            .overlay(shape.stroke(Palette.border, lineWidth: 0.5))
     }
 
     func sidePanel() -> some View {

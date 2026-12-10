@@ -144,12 +144,6 @@ struct ChromeFade: View {
             startPoint: .top,
             endPoint: .bottom
         )
-        .overlay {
-            ThinkingGlow()
-                .mask {
-                    LinearGradient(stops: steps.map { Gradient.Stop(color: .black.opacity($0), location: $1) }, startPoint: .top, endPoint: .bottom)
-                }
-        }
         .allowsHitTesting(false)
     }
 }

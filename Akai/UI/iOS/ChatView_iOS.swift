@@ -133,7 +133,7 @@ struct ChatView: View {
                     ProgressView()
                 }
             } else {
-                StartScreen(conversationStore: conversationStore)
+                StartScreen(name: accountStore.displayName)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -179,6 +179,7 @@ struct ChatView: View {
             }
             .padding(.top, 32)
         }
+        .background(Palette.background.ignoresSafeArea())
         .thinkingGlow(conversationState == .loading)
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.safeAreaInsets.bottom
