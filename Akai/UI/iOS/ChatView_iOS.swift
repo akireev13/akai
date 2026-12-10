@@ -133,7 +133,7 @@ struct ChatView: View {
                     ProgressView()
                 }
             } else {
-                EmptyConversaitonView(name: accountStore.displayName)
+                StartScreen(conversationStore: conversationStore)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
