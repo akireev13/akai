@@ -158,88 +158,38 @@ struct MessageListView: View, Equatable {
         }
     }
 
+#if os(macOS)
+    private var nativeRows: [NativeListRow] {
+        let width = windowWidth > 0 ? min(windowWidth * 0.78, 640) : 640
+        let lastAssistant = lastAssistantID
+        return messages.map { message in
+            NativeListRow(
+                id: message.id,
+                state: NativeRowState(
+                    message: message,
+                    queued: queued.contains(message.id),
+                    joining: joining.contains(message.id),
+                    canRegenerate: !message.isWake && message.id == lastAssistant && conversationState != .loading,
+                    editing: editMessage?.id == message.id,
+                    width: width
+                ),
+                view: AnyView(row(message))
+            )
+        }
+    }
+#endif
+
     var body: some View {
         ZStack(alignment: .top) {
-            ScrollViewReader { scrollViewProxy in
-                ScrollView {
-                    stack
-                        .padding(.top, 16)
-                        .coordinateSpace(.named(ChatScrollTracker.space))
-                }
-                .scrollDismissesKeyboard(.interactively)
-                .opacity(restoring ? 0 : 1)
-                .modifier(FollowTracker(following: $following, tracker: tracker, quiet: live == nil && held == nil, onResize: { stick(scrollViewProxy) }) {
-                    jumpToLatest(scrollViewProxy)
-                })
-                .onAppear {
-                    position(scrollViewProxy)
-                }
-                .onDisappear {
-                    let mark = following ? nil : tracker.last
-#if DEBUG
-                    ScrollLog.note("leave \(chatKey) following \(following) top \(tracker.top) viewport \(tracker.viewport) mark \(mark.map { "\($0)" } ?? "none")")
-#endif
-                    onLeave(mark, chatKey)
-                }
-                .onChange(of: messages.count) { old, new in
-#if DEBUG
-                    ScrollLog.note("count \(old) -> \(new) positioned \(positioned) following \(following)")
-#endif
-                    guard positioned else {
-                        position(scrollViewProxy)
-                        return
-                    }
-                    let sent = messages.suffix(max(0, new - old)).contains { $0.isUser && $0.id.hasPrefix("local-") }
-                    guard following || sent || new < old else { return }
-                    following = true
-                    let target = messages.last?.id
-                    withAnimation(nil) {
-                        scrollViewProxy.scrollTo(target, anchor: .bottom)
-                    }
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(400))
-                        guard following else { return }
-                        pin(scrollViewProxy, target)
-                    }
-                }
-                .onChange(of: live, initial: true) { _, new in
-                    guard held != nil else {
-                        held = new
-                        return
-                    }
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(400))
-                        var transaction = Transaction(animation: nil)
-                        transaction.disablesAnimations = true
-                        withTransaction(transaction) {
-                            held = new
-                        }
-                    }
-                }
-                .onChange(of: streamingProgress) {
-                    guard following else { return }
-                    guard !streamingProgress.isEmpty else {
-                        pin(scrollViewProxy, messages.last?.id)
-                        return
-                    }
-                    withAnimation(nil) {
-                        scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
-                    }
-                }
-                .onChange(of: messages.last?.prompts.count) {
-                    following = true
-                    settleAtEnd(scrollViewProxy)
-                }
-                .onChange(of: messages.last?.prompts.map(\.state)) {
-                    guard following else { return }
-                    settleAtEnd(scrollViewProxy)
-                }
-#if os(iOS) || os(visionOS)
-                .sheet(item: $messageSelected) { message in
-                    SelectTextSheet(text: text(of: message))
-                }
-#endif
+#if os(macOS)
+            if NativeMessageList.enabled {
+                NativeMessageList(chatKey: chatKey, savedMark: savedMark, onLeave: onLeave, rows: nativeRows)
+            } else {
+                lazyList
             }
+#else
+            lazyList
+#endif
 
             ReadingAloudView(onStopTap: stopReadingAloud)
                 .frame(maxWidth: 400)
@@ -248,6 +198,89 @@ struct MessageListView: View, Equatable {
                     insertion: AnyTransition.opacity.combined(with: .scale(scale: 0.7, anchor: .top)),
                     removal: AnyTransition.opacity.combined(with: .scale(scale: 0.7, anchor: .top)))
                 )
+        }
+    }
+
+    private var lazyList: some View {
+        ScrollViewReader { scrollViewProxy in
+            ScrollView {
+                stack
+                    .padding(.top, 16)
+                    .coordinateSpace(.named(ChatScrollTracker.space))
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .opacity(restoring ? 0 : 1)
+            .modifier(FollowTracker(following: $following, tracker: tracker, quiet: live == nil && held == nil, onResize: { stick(scrollViewProxy) }) {
+                jumpToLatest(scrollViewProxy)
+            })
+            .onAppear {
+                position(scrollViewProxy)
+            }
+            .onDisappear {
+                let mark = following ? nil : tracker.last
+#if DEBUG
+                ScrollLog.note("leave \(chatKey) following \(following) top \(tracker.top) viewport \(tracker.viewport) mark \(mark.map { "\($0)" } ?? "none")")
+#endif
+                onLeave(mark, chatKey)
+            }
+            .onChange(of: messages.count) { old, new in
+#if DEBUG
+                ScrollLog.note("count \(old) -> \(new) positioned \(positioned) following \(following)")
+#endif
+                guard positioned else {
+                    position(scrollViewProxy)
+                    return
+                }
+                let sent = messages.suffix(max(0, new - old)).contains { $0.isUser && $0.id.hasPrefix("local-") }
+                guard following || sent || new < old else { return }
+                following = true
+                let target = messages.last?.id
+                withAnimation(nil) {
+                    scrollViewProxy.scrollTo(target, anchor: .bottom)
+                }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(400))
+                    guard following else { return }
+                    pin(scrollViewProxy, target)
+                }
+            }
+            .onChange(of: live, initial: true) { _, new in
+                guard held != nil else {
+                    held = new
+                    return
+                }
+                Task {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    var transaction = Transaction(animation: nil)
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) {
+                        held = new
+                    }
+                }
+            }
+            .onChange(of: streamingProgress) {
+                guard following else { return }
+                guard !streamingProgress.isEmpty else {
+                    pin(scrollViewProxy, messages.last?.id)
+                    return
+                }
+                withAnimation(nil) {
+                    scrollViewProxy.scrollTo(messages.last?.id, anchor: .bottom)
+                }
+            }
+            .onChange(of: messages.last?.prompts.count) {
+                following = true
+                settleAtEnd(scrollViewProxy)
+            }
+            .onChange(of: messages.last?.prompts.map(\.state)) {
+                guard following else { return }
+                settleAtEnd(scrollViewProxy)
+            }
+#if os(iOS) || os(visionOS)
+            .sheet(item: $messageSelected) { message in
+                SelectTextSheet(text: text(of: message))
+            }
+#endif
         }
     }
 }
@@ -632,7 +665,7 @@ private struct FollowTracker: ViewModifier {
     }
 }
 
-private struct ScrollToLatestButton: View {
+struct ScrollToLatestButton: View {
     var action: () -> Void
 
     var body: some View {
