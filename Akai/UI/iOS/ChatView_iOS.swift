@@ -120,6 +120,9 @@ struct ChatView: View {
                 ProjectScreen(conversationStore: conversationStore, accountStore: accountStore)
             } else if conversationStore.selectedConversation != nil || !conversationStore.messages.isEmpty {
                 MessageListView(
+                    chatKey: conversationStore.currentKey,
+                    savedMark: conversationStore.scrollMark(for: conversationStore.currentKey),
+                    onLeave: conversationStore.remember,
                     messages: conversationStore.messages,
                     conversationState: conversationState,
                     queued: conversationStore.queuedMessageIDs,
@@ -129,6 +132,7 @@ struct ChatView: View {
                     onRegenerate: conversationStore.regenerate
                 )
                 .equatable()
+                .id(conversationStore.listKey)
                 if conversationStore.isLoadingMessages && conversationStore.messages.isEmpty {
                     ProgressView()
                 }

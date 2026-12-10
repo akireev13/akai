@@ -25,8 +25,12 @@ struct ChatMessageView: View {
     var onAnswer: (ChatPrompt, String) -> Void = { _, _ in }
     var onRegenerate: (ChatMessage) -> Void = { _ in }
     @State private var isSpeaking = false
-    @State private var showThink = false
     @State private var copied = false
+
+    private var showThink: Bool {
+        get { MessageDisclosures.shared.isOpen("\(message.id).think") }
+        nonmutating set { MessageDisclosures.shared.set("\(message.id).think", open: newValue) }
+    }
 
     private var codeHighlightColorScheme: Splash.Theme {
         switch colorScheme {
@@ -108,7 +112,7 @@ struct ChatMessageView: View {
             }
 
             if !message.tools.isEmpty {
-                ToolActivityView(tools: message.tools)
+                ToolActivityView(messageID: message.id, tools: message.tools)
             }
 
             let textBlocks = blocks
@@ -147,13 +151,14 @@ struct ChatMessageView: View {
                     .foregroundStyle(Palette.secondaryText)
             }
 
-            if showLoader {
-                if !message.prompts.contains(where: \.isOpen) && (waitingForText || message.tools.contains(where: { !$0.done })) {
-                    ThinkingRow(label: content.isEmpty && message.reasoning.isEmpty && message.tools.isEmpty && message.prompts.isEmpty && attachments.isEmpty)
-                        .transition(.opacity)
-                }
+            if showLoader, !message.prompts.contains(where: \.isOpen), waitingForText || message.tools.contains(where: { !$0.done }) {
+                ThinkingRow(label: content.isEmpty && message.reasoning.isEmpty && message.tools.isEmpty && message.prompts.isEmpty && attachments.isEmpty)
+                    .transition(.opacity)
             } else if !content.isEmpty {
                 actions
+                    .opacity(showLoader ? 0 : 1)
+                    .allowsHitTesting(!showLoader)
+                    .accessibilityHidden(showLoader)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
