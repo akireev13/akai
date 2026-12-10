@@ -845,7 +845,7 @@ def empty_state():
     section("Empty state")
     row("Greeting size", C(CP, "static const double _emptyStateGreetingFontSize = 28;"), "28",
         [S(ECV, ".appFont(size: Metrics.type(28), weight: .bold)"), S(START, ".appFont(size: Metrics.type(28), weight: .bold)"), S(START, "let largest: CGFloat = wide ? 150 : 120"), S(START, "ProjectPlate(project: project, compact: !wide) {")],
-        "type(28); a new chat shows it under the AK.AI logo (150, 120 when narrower than 560, down to 64 when the height is short) with up to 4 recent project cards below (2 columns from 560, 1 compact column below); cards that do not fit above the composer are left out; the project screen shows the greeting alone",
+        "type(28); a new chat shows it under the AK.AI logo (150, 120 when narrower than 560, down to 64 when the height is short) with up to 4 recent project cards below (2 columns from 560, 1 compact column below); cards that do not fit above the composer are left out, all of them when even one row does not fit; the project screen shows the greeting alone",
         DEVIATION + "Ilya: a new chat outside a project opens the start screen: the AK.AI logo and wordmark, this greeting and the recent projects as engraved cards.")
     row("Greeting line height", C(CP, "static const double _emptyStateGreetingLineHeight = 34;"), "34",
         S(ECV, ".appFont(size: Metrics.type(28), weight: .bold)"), "system (≈ 33.4 for SF 28)", "One line in practice.")

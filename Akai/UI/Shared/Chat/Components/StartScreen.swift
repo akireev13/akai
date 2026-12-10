@@ -54,7 +54,7 @@ struct StartScreen: View {
             rows == 0 ? 0 : cardsGap + header + CGFloat(rows) * plate + CGFloat(rows - 1) * 12
         }
         var rows = (count + columns - 1) / columns
-        while rows > 1 && padding + block(smallest) + gap(smallest) + text + cards(rows) > height {
+        while rows > 0 && padding + block(smallest) + gap(smallest) + text + cards(rows) > height {
             rows -= 1
         }
         let rest = height - padding - text - cards(rows)
