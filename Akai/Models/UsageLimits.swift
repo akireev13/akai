@@ -86,6 +86,9 @@ enum UsageLimits {
     }
 
     static func noticeText(_ notice: HubLimitNotice, calendar: Calendar = .current) -> String {
+        if notice.window == "fable" {
+            return fableText(notice.resetsAt, calendar: calendar)
+        }
         guard let date = notice.resetsAt else {
             return String(localized: "The limit resets by itself, try again later")
         }
@@ -98,6 +101,21 @@ enum UsageLimits {
         }
         let day = weekday(date)
         return String(localized: "Claude will answer again \(day) at \(time)")
+    }
+
+    private static func fableText(_ date: Date?, calendar: Calendar) -> String {
+        guard let date else {
+            return String(localized: "Opus answers instead of Fable for now")
+        }
+        let time = clock(date)
+        if calendar.isDateInToday(date) {
+            return String(localized: "Fable is back at \(time); Opus answers until then")
+        }
+        if calendar.isDateInTomorrow(date) {
+            return String(localized: "Fable is back tomorrow at \(time); Opus answers until then")
+        }
+        let day = weekday(date)
+        return String(localized: "Fable is back \(day) at \(time); Opus answers until then")
     }
 
     static func strip(_ content: String, notice: HubLimitNotice) -> String {

@@ -148,8 +148,17 @@ final class LimitsProbe: ProbeCase {
         shot("notice-unknown")
         checkCard(unknown, title: "Лимит Claude исчерпан", text: "Лимит восстановится сам, попробуйте позже")
 
+        let fableReset = refuse(["window": "fable", "resets_in": 3600])
+        try send("Ответь как Fable")
+        let fable = notice(containing: "Лимит Fable исчерпан")
+        try require(fable.waitForExistence(timeout: 30), "No Fable card after a refused Fable turn")
+        pause(1.5)
+        shot("notice-fable")
+        checkCard(fable, title: "Лимит Fable исчерпан", text: "Fable вернётся \(when(fableReset)), а пока отвечает Opus")
+
         launchHub(arguments: ["-AkaiOpenChat", chat])
-        try require(notice(containing: "Лимит Claude исчерпан").waitForExistence(timeout: 30), "No unknown-window card after reopening")
+        try require(notice(containing: "Лимит Fable исчерпан").waitForExistence(timeout: 30), "No Fable card after reopening")
+        try require(notice(containing: "Лимит Claude исчерпан").waitForExistence(timeout: 10), "No unknown-window card after reopening")
         pause(1.5)
         let cards = app.descendants(matching: .any).matching(identifier: "limit-notice").count
         note("cards after reopening: \(cards)")
