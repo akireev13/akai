@@ -19,9 +19,11 @@ struct StartScreen: View {
         GeometryReader { proxy in
             let wide = proxy.size.width >= 560
             let lift = max(proxy.size.height, 0) * 0.04
+            let room: CGFloat = max((proxy.size.height * 0.92 - 120) / 1.07, 72)
+            let logo: CGFloat = min(wide ? 150 : 120, room)
             ScrollView {
-                VStack(spacing: wide ? 28 : 22) {
-                    StartLogo(size: wide ? 150 : 120)
+                VStack(spacing: logo < 120 ? 18 : (wide ? 28 : 22)) {
+                    StartLogo(size: logo)
                     Text(verbatim: greeting)
                         .appFont(size: Metrics.type(28), weight: .bold)
                         .tracking(0.38)
