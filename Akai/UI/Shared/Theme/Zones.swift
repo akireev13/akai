@@ -16,7 +16,7 @@ struct PaperSurface: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(shape.fill(Palette.sidebar).paperShadow())
+            .background(shape.fill(Palette.background).paperShadow())
             .overlay(shape.stroke(Palette.border, lineWidth: 0.5))
     }
 }
@@ -31,7 +31,7 @@ extension View {
     }
 
     func paperControl(_ shape: some Shape) -> some View {
-        background(shape.fill(Palette.background))
+        background(shape.fill(Palette.button))
             .overlay(shape.stroke(Palette.border, lineWidth: 0.5))
     }
 

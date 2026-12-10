@@ -206,10 +206,9 @@ def palette():
     section("Palette")
     palette_pair("`background` ← `surfaceBackground`",
                  reg("background", "FFFFFFFF"), reg("background", "FF000000", True), "0xFFFFFFFF", "0xFF000000",
-                 "static let background = dynamic(0xF8F8F8, 0x1C1A17)", "0xF8F8F8", "0x1C1A17",
-                 DEVIATION + "Ilya: the assistant's space is almost white with a touch of grey; the paper sheets lie on it and the answer glow runs along its edges.",
-                 extra=(C(EXT, "Color get surfaceBackground => surfaces.background;"),),
-                 dark_note=DEVIATION + "Ilya: warm paper palette; the chat area is the lightest sheet.")
+                 "static let background = dynamic(0xF8FAFC, 0x0D1119)", "0xF8FAFC", "0x0D1119",
+                 DEVIATION + "Ilya: cool light and navy dark surfaces taken from the logo's ink; the chat area and the composer.",
+                 extra=(C(EXT, "Color get surfaceBackground => surfaces.background;"),))
     palette_pair("`container` ← `surfaceContainer`",
                  reg("card", "FFF4F4F4"), reg("card", "FF141414", True),
                  "lerp(background, card 0xFFF4F4F4, 0.5) = 0xFFFAFAFA", "lerp(background, card 0xFF141414, 0.5) = 0xFF0A0A0A",
@@ -218,19 +217,19 @@ def palette():
                  extra=(C(EXT, "container: Color.lerp(variant.background, variant.card, 0.5)!,"),))
     palette_pair("`containerHighest` ← `surfaceContainerHighest`",
                  reg("card", "FFF4F4F4"), reg("card", "FF141414", True), "card 0xFFF4F4F4", "card 0xFF141414",
-                 "static let containerHighest = dynamic(0xEFEAE1, 0x2A2723)", "0xEFEAE1", "0x2A2723",
-                 DEVIATION + "Ilya: warm paper palette.",
+                 "static let containerHighest = dynamic(0xE8EEF5, 0x202B3C)", "0xE8EEF5", "0x202B3C",
+                 DEVIATION + "Ilya: the raised surface: the open chat in the sidebar, the user bubble, file cards and start screen plates.",
                  extra=(C(EXT, "containerHighest: variant.card,"),))
     palette_pair("`sidebar` ← `surfaceBackground`",
                  reg("background", "FFFFFFFF"), reg("background", "FF000000", True), "0xFFFFFFFF", "0xFF000000",
-                 "static let sidebar = dynamic(0xF5F1EA, 0x13110F)", "0xF5F1EA", "0x13110F",
-                 DEVIATION + "Ilya: warm paper palette; the sidebar, the composer and the file panel are paper sheets a shade darker than the chat.",
+                 "static let sidebar = dynamic(0xEEF2F7, 0x141C29)", "0xEEF2F7", "0x141C29",
+                 DEVIATION + "Ilya: cool light and navy dark surfaces; the sidebar and the Mac file panel sit a shade off the chat.",
                  extra=(C(SP, "final surface = theme.surfaceBackground;"),))
     palette_pair("`userBubble` ← `chatBubbleUser`",
                  gen("neutralTone20", "FFF4F4F4"), gen("neutralTone40", "FF1A1A1A", True),
                  "neutralTone20 0xFFF4F4F4", "neutralTone40 0xFF1A1A1A",
-                 "static let userBubble = dynamic(0xF5F1EA, 0x13110F)", "0xF5F1EA", "0x13110F",
-                 DEVIATION + "Ilya: warm paper palette; the bubble is a paper sheet like the sidebar.",
+                 "static let userBubble = containerHighest", "= `containerHighest` 0xE8EEF5", "= `containerHighest` 0x202B3C",
+                 DEVIATION + "Ilya: the bubble shares the raised surface.",
                  extra=(C(EXT, "isDark ? tokens.neutralTone40 : tokens.neutralTone20;", n=1, after="Color get chatBubbleUser =>"),))
     palette_pair("`control` ← palette `accent`",
                  reg("accent", "FFECECEC"), reg("accent", "FF232323", True), "0xFFECECEC", "0xFF232323",
@@ -397,8 +396,8 @@ def composer():
     mic = "Widget _buildInlineMicAction(bool voiceAvailable, {double? size}) {"
     composer_line = rx(r"^\s*composer$")
     row("Shell surface", C(MCI, "if (conduitSupportsNativeGlass() && _isRouteVisible) {"), "glass, or the fallback shell",
-        [S(COMP, ".paperSurface(ComposerShape())"), S(ZON, ".background(shape.fill(Palette.sidebar).paperShadow())", n=1, after="struct PaperSurface: ViewModifier {")],
-        "`paperSurface(ComposerShape())`: `sidebar` fill, `border` 0.5, paper shadow", DEVIATION + "Ilya: the composer is a paper sheet, not glass.")
+        [S(COMP, ".paperSurface(ComposerShape())"), S(ZON, ".background(shape.fill(Palette.background).paperShadow())", n=1, after="struct PaperSurface: ViewModifier {")],
+        "`paperSurface(ComposerShape())`: `background` fill, `border` 0.5, paper shadow", DEVIATION + "Ilya: the composer is a sheet on the chat's own colour, not glass.")
     row("Inner horizontal inset", C(MCI, "static const double _composerHorizontalInset = Spacing.sm;"), "Spacing.sm 8",
         S(COMP, ".padding(.horizontal, 8)", n=1), "8")
     row("Control size", C(MCI, "static const double _composerControlSize = TouchTarget.minimum;"), "44",
@@ -878,7 +877,8 @@ def sidebar():
     row("Profile button", [C(SUP, "const double _sidebarProfileAvatarSize = 36;"), C(SUP, "dimension: TouchTarget.minimum,"), C(SUP, "style: CNButtonStyle.glass,")],
         "avatar 36 in a 44 glass circle",
         [S(SBV, ".scaledFrame(width: Metrics.type(36), height: Metrics.type(36))"), S(SBV, ".scaledFrame(width: Metrics.control, height: Metrics.control)", n=1, after=settings),
-         S(SBV, ".paperControl(Circle())", n=1, after=settings)], "type(36) in type(44), `paperControl(Circle())`: `background` fill, `border` 0.5",
+         S(SBV, ".paperControl(Circle())", n=1, after=settings), S(ZON, "background(shape.fill(Palette.button))")],
+        "type(36) in type(44), `paperControl(Circle())`: `button` 0xF8F8F8 / 0x1C1A17 fill, `border` 0.5",
         DEVIATION + "Ilya: header buttons are paper controls, not glass.")
     row("Monogram gradient", [C(SMA, "begin: Alignment.topCenter,"), C(SMA, "end: Alignment.bottomCenter,")], "top → bottom, monogramTop → monogramBottom",
         S(SBV, ".background(Circle().fill(LinearGradient(colors: [Palette.monogramTop, Palette.monogramBottom], startPoint: .top, endPoint: .bottom)))"), "top → bottom")
@@ -912,8 +912,9 @@ def sidebar():
     row("Row min height", C(CT, "const double kConversationTileMinHeight = TouchTarget.minimum;"), "44", S(CHL, ".scaledFrame(minHeight: TextScale.isMac ? 0 : Metrics.control)", n=1, after=row_fn), "type(44); none on the Mac", DEVIATION + "Ilya: on the Mac sidebar rows take the height of their text.")
     row("Row radius", [C(CT, "borderRadius: BorderRadius.circular(AppBorderRadius.md),"), C(EXT, "static const double md = 12.0;")], "12",
         [S(CHL, "RoundedRectangle(cornerRadius: 12, style: .continuous)", n=1, after=row_fn), S(CHL, "RoundedRectangle(cornerRadius: 12, style: .continuous)", n=2, after=row_fn)], "12 continuous")
-    row("Row selected", C(CT, ": (theme.isDark ? 0.13 : 0.08);"), "8% / 13%", S(CHL, ".strokeBorder(Palette.brand, lineWidth: 1.5)", n=1, after=row_fn), "a 1.5 outline in `brand` 0x88355E / 0xC4669C, no fill",
-        DEVIATION + "Ilya: the open chat is outlined in the logo's purple instead of a grey fill.")
+    row("Row selected", C(CT, ": (theme.isDark ? 0.13 : 0.08);"), "8% / 13%", [S(CHL, ".fill(Palette.containerHighest)", n=1, after=row_fn), S(CHL, ".strokeBorder(Palette.brand, lineWidth: 1.5)", n=1, after=row_fn)],
+        "`containerHighest` fill with a 1.5 outline in `brand` 0x88355E / 0xC4669C",
+        DEVIATION + "Ilya: the open chat is raised and outlined in the logo's purple instead of a grey tint.")
     row("Row pressed", C(CT, "? (theme.isDark ? 0.19 : 0.13)"), "13% / 19%", S(CHL, ".fill(Palette.pressed)"), "`pressed` 13% / 19%")
     row("Row title", [C(CT, "AppTypography.sidebarTitleStyle.copyWith(height: 1.4);"), C(EXT, "static TextStyle get sidebarTitleStyle => bodyLargeStyle;"),
                       C(CT, "fontWeight: unread ? FontWeight.w600 : FontWeight.w400,"), C(CT, "color: theme.textPrimary,", n=1, after="final textStyle = sidebarRowTitleLineStyle().copyWith(")],
@@ -1219,7 +1220,7 @@ def message_files():
     fill = S(FC, ".background(Palette.containerHighest, in: RoundedRectangle(cornerRadius: 12, style: .continuous))")
     row("Card padding", C(EA, "padding: const EdgeInsets.all(Spacing.md),", n=1, after=card), "Spacing.md 16", S(FC, ".padding(16)"), "16")
     row("Card fill", [C(EA, "color: context.conduitTheme.cardBackground,"), C(EXT, "Color get cardBackground => surfaces.card;")],
-        "cardBackground = card 0xFFF4F4F4 / 0xFF141414", fill, "`containerHighest` 0xEFEAE1 / 0x2A2723")
+        "cardBackground = card 0xFFF4F4F4 / 0xFF141414", fill, "`containerHighest` 0xE8EEF5 / 0x202B3C")
     row("Card radius", [C(EA, "borderRadius: BorderRadius.circular(AppBorderRadius.md),", n=1, after=card), C(EXT, "static const double md = 12.0;")], "12",
         fill, "12 continuous")
     row("Card border", [C(EA, "color: context.conduitTheme.textPrimary.withValues(alpha: 0.12),"), C(EA, "width: BorderWidth.regular,", n=1, after=card),
