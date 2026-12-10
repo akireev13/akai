@@ -116,7 +116,7 @@ struct ConversationHistoryList: View {
 
             if conversations.isEmpty && (!isSearching || projects.projects.isEmpty || !projects.enabled) {
                 Text(isSearching ? String(localized: "Nothing found") : String(localized: "No chats yet"))
-                    .appFont(size: Metrics.type(15))
+                    .appFont(size: Metrics.sidebar(15))
                     .foregroundStyle(Palette.secondaryText)
                     .padding(.horizontal, 24)
                     .padding(.top, 16)
@@ -178,7 +178,7 @@ struct ConversationHistoryList: View {
         SidebarSectionHeader(title: String(localized: "Projects"), first: true, expanded: $showProjects, collapsible: !list.isEmpty && !isSearching) {
             Button(action: projects.onNew) {
                 Image(systemName: "plus")
-                    .appFont(size: Metrics.type(17), weight: .medium)
+                    .appFont(size: Metrics.sidebar(17), weight: .medium)
                     .foregroundStyle(Palette.secondaryText)
                     .scaledFrame(width: Metrics.control, height: Metrics.control)
                     .contentShape(Rectangle())
@@ -212,12 +212,12 @@ struct ConversationHistoryList: View {
         return Button(action: { projects.onOpen(project) }) {
             HStack(spacing: 8) {
                 Image(systemName: "folder")
-                    .appFont(size: Metrics.type(20))
+                    .appFont(size: Metrics.sidebar(20))
                     .foregroundStyle(selected ? Palette.text : Palette.secondaryText)
-                    .scaledFrame(width: Metrics.type(22))
+                    .scaledFrame(width: Metrics.sidebar(22))
                 Text(verbatim: project.displayName)
                     .lineLimit(1)
-                    .appFont(size: Metrics.type(17), weight: selected ? .semibold : .regular)
+                    .appFont(size: Metrics.sidebar(17), weight: selected ? .semibold : .regular)
                     .foregroundStyle(selected ? Palette.text : Palette.secondaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if expandable {
@@ -226,8 +226,8 @@ struct ConversationHistoryList: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 2)
-            .scaledFrame(minHeight: Metrics.type(48))
+            .padding(.vertical, TextScale.isMac ? 6 : 2)
+            .scaledFrame(minHeight: TextScale.isMac ? 0 : Metrics.type(48))
             .background {
                 if selected {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -249,7 +249,7 @@ struct ConversationHistoryList: View {
                     }
                 }) {
                     Image(systemName: "chevron.right")
-                        .appFont(size: Metrics.type(15), weight: .semibold)
+                        .appFont(size: Metrics.sidebar(15), weight: .semibold)
                         .foregroundStyle(Palette.secondaryText)
                         .rotationEffect(.degrees(open ? 90 : 0))
                         .scaledFrame(width: Metrics.control, height: Metrics.control)
@@ -295,41 +295,41 @@ struct ConversationHistoryList: View {
                 }
                 Text(conversation.name)
                     .lineLimit(1)
-                    .appFont(size: Metrics.type(17), weight: unread ? .semibold : .regular)
+                    .appFont(size: Metrics.sidebar(17), weight: unread ? .semibold : .regular)
                     .foregroundStyle(Palette.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 switch state {
                 case .waiting:
                     Image(systemName: "hand.raised.fill")
-                        .appFont(size: Metrics.type(16))
+                        .appFont(size: Metrics.sidebar(16))
                         .foregroundStyle(Palette.warning)
-                        .scaledFrame(width: Metrics.type(16), height: Metrics.type(16))
+                        .scaledFrame(width: Metrics.sidebar(16), height: Metrics.sidebar(16))
                         .help(Text("Waiting for your answer"))
                         .transition(.opacity)
                 case .working:
                     ProgressView()
                         .controlSize(.small)
-                        .scaledFrame(width: Metrics.type(16), height: Metrics.type(16))
+                        .scaledFrame(width: Metrics.sidebar(16), height: Metrics.sidebar(16))
                         .help(Text("Claude is working"))
                         .transition(.opacity)
                 case .background:
                     Image(systemName: "terminal")
-                        .appFont(size: Metrics.type(15))
+                        .appFont(size: Metrics.sidebar(15))
                         .foregroundStyle(Palette.secondaryText)
-                        .scaledFrame(width: Metrics.type(16), height: Metrics.type(16))
+                        .scaledFrame(width: Metrics.sidebar(16), height: Metrics.sidebar(16))
                         .help(Text("Running in the background"))
                         .transition(.opacity)
                 case .queued:
                     Image(systemName: "clock")
-                        .appFont(size: Metrics.type(15))
+                        .appFont(size: Metrics.sidebar(15))
                         .foregroundStyle(Palette.secondaryText)
-                        .scaledFrame(width: Metrics.type(16), height: Metrics.type(16))
+                        .scaledFrame(width: Metrics.sidebar(16), height: Metrics.sidebar(16))
                         .help(Text("Queued"))
                         .transition(.opacity)
                 case .idle:
                     Text(verbatim: RecencyStamp.text(conversation.updatedAt))
-                        .appFont(size: Metrics.type(15))
+                        .appFont(size: Metrics.sidebar(15))
                         .monospacedDigit()
                         .foregroundStyle(Palette.secondaryText)
                         .lineLimit(1)
@@ -338,8 +338,8 @@ struct ConversationHistoryList: View {
             }
             .animation(.easeOut(duration: 0.2), value: state)
             .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .scaledFrame(minHeight: Metrics.control)
+            .padding(.vertical, TextScale.isMac ? 6 : 8)
+            .scaledFrame(minHeight: TextScale.isMac ? 0 : Metrics.control)
             .background {
                 if selected {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -439,12 +439,12 @@ struct SidebarSectionHeader<Trailing: View>: View {
         }) {
             HStack(spacing: 2) {
                 Image(systemName: "chevron.down")
-                    .appFont(size: Metrics.type(15), weight: .semibold)
+                    .appFont(size: Metrics.sidebar(15), weight: .semibold)
                     .rotationEffect(.degrees(expanded ? 0 : -90))
-                    .scaledFrame(width: Metrics.type(20))
+                    .scaledFrame(width: Metrics.sidebar(20))
                     .opacity(collapsible ? 1 : 0)
                 Text(verbatim: title)
-                    .appFont(size: Metrics.type(15), weight: .semibold)
+                    .appFont(size: Metrics.sidebar(15), weight: .semibold)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.trailing, hasTrailing ? 8 + Metrics.control + 24 - 16 : 0)

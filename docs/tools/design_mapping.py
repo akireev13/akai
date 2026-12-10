@@ -190,6 +190,9 @@ def mac_rule():
     row("`Metrics.type(x)`", None, "—",
         S(PAL, "size / CGFloat(TextScale.platformDefault)"), "x / 1.15 on Mac, x on iOS",
         "Fonts and control sizes; the Mac renders x pt at the default scale. Paddings and radii are raw points on both.")
+    row("`Metrics.sidebar(x)`", None, "—",
+        S(PAL, "type(size) * (TextScale.isMac ? 14 / 17 : 1)"), "type(x) × 14/17 on Mac, type(x) on iOS",
+        DEVIATION + "Ilya: smaller sidebar text on the Mac: a 17 pt chat title is drawn at 14 pt. Sidebar fonts and glyph boxes use it; row heights and buttons keep `Metrics.control`.")
     row("Scaled frames", None, "—",
         S(SCALE, "content.frame(width: width.map { ($0 * scale).rounded() }, height: height.map { ($0 * scale).rounded() })"),
         "frame × text scale, rounded", "`scaledFrame(Metrics.type(x))` is x pt at the default scale.")
@@ -891,8 +894,8 @@ def sidebar():
         DEVIATION + "Ilya: paper controls, not glass.")
     row("Search icon and text", [C(CC, "prefixIcon: Icon(CupertinoIcons.search, color: hintColor, size: 16),"), C(CC, "style: AppTypography.standard.copyWith(color: textColor),", n=1),
                                  apple("bodyMediumStyle", 16)],
-        "icon 16 in iconSecondary, text 16 (Flutter field)", [S(SBV, ".appFont(size: Metrics.type(16))", n=1, after=searching), S(SBV, ".appFont(size: Metrics.type(16))", n=2, after=searching)],
-        "icon type(16) in `secondaryText`, text type(16)")
+        "icon 16 in iconSecondary, text 16 (Flutter field)", [S(SBV, ".appFont(size: Metrics.sidebar(16))", n=1, after=searching), S(SBV, ".appFont(size: Metrics.sidebar(16))", n=2, after=searching)],
+        "icon sidebar(16) in `secondaryText`, text sidebar(16)")
     row("Search insets", [C(CC, "prefixInsets: const EdgeInsetsDirectional.fromSTEB(14, 0, 9, 0),"), C(CC, "suffixInsets: const EdgeInsetsDirectional.fromSTEB(0, 0, 10, 0),")],
         "14 before the icon, 9 to the text, 10 trailing",
         [S(SBV, ".padding(.leading, 14)", n=1, after=searching), S(SBV, ".padding(.trailing, 9)", n=1, after=searching), S(SBV, ".padding(.trailing, 10)", n=1, after=searching)],
@@ -905,8 +908,8 @@ def sidebar():
     row("Row margin", [C(CT, "const double kConversationTileHorizontalGutter = Spacing.sm;"), C(CT, "top: 1,")], "8 × 1",
         [S(CHL, ".padding(.horizontal, 8)", n=1, after=row_fn), S(CHL, ".padding(.vertical, 1)", n=1, after=row_fn)], "8 × 1")
     row("Row padding", [C(CT, "const double kSidebarRowHorizontalPadding = Spacing.md;"), C(CT, "vertical: Spacing.sm,", n=1, after="minHeight: kConversationTileMinHeight,")],
-        "16 × 8 (content at 24)", [S(CHL, ".padding(.horizontal, 16)", n=1, after=row_fn), S(CHL, ".padding(.vertical, 8)", n=1, after=row_fn)], "16 × 8")
-    row("Row min height", C(CT, "const double kConversationTileMinHeight = TouchTarget.minimum;"), "44", S(CHL, ".scaledFrame(minHeight: Metrics.control)", n=1, after=row_fn), "type(44)")
+        "16 × 8 (content at 24)", [S(CHL, ".padding(.horizontal, 16)", n=1, after=row_fn), S(CHL, ".padding(.vertical, TextScale.isMac ? 6 : 8)", n=1, after=row_fn)], "16 × 8; 16 × 6 on the Mac")
+    row("Row min height", C(CT, "const double kConversationTileMinHeight = TouchTarget.minimum;"), "44", S(CHL, ".scaledFrame(minHeight: TextScale.isMac ? 0 : Metrics.control)", n=1, after=row_fn), "type(44); none on the Mac", DEVIATION + "Ilya: on the Mac sidebar rows take the height of their text.")
     row("Row radius", [C(CT, "borderRadius: BorderRadius.circular(AppBorderRadius.md),"), C(EXT, "static const double md = 12.0;")], "12",
         [S(CHL, "RoundedRectangle(cornerRadius: 12, style: .continuous)", n=1, after=row_fn), S(CHL, "RoundedRectangle(cornerRadius: 12, style: .continuous)", n=2, after=row_fn)], "12 continuous")
     row("Row selected", C(CT, ": (theme.isDark ? 0.13 : 0.08);"), "8% / 13%", S(CHL, ".fill(Palette.selection)", n=1, after=row_fn), "`selection` 8% / 13%")
@@ -914,27 +917,27 @@ def sidebar():
     row("Row title", [C(CT, "AppTypography.sidebarTitleStyle.copyWith(height: 1.4);"), C(EXT, "static TextStyle get sidebarTitleStyle => bodyLargeStyle;"),
                       C(CT, "fontWeight: unread ? FontWeight.w600 : FontWeight.w400,"), C(CT, "color: theme.textPrimary,", n=1, after="final textStyle = sidebarRowTitleLineStyle().copyWith(")],
         "17 w400, w600 unread, textPrimary, line 1.4",
-        [S(CHL, ".appFont(size: Metrics.type(17), weight: unread ? .semibold : .regular)"), S(CHL, ".foregroundStyle(Palette.text)", n=1, after="Text(conversation.name)")],
-        "type(17) regular, semibold unread, `text`")
+        [S(CHL, ".appFont(size: Metrics.sidebar(17), weight: unread ? .semibold : .regular)"), S(CHL, ".foregroundStyle(Palette.text)", n=1, after="Text(conversation.name)")],
+        "sidebar(17) regular, semibold unread, `text`")
     row("Row date", [C(CT, "style: AppTypography.titleMediumStyle.copyWith(", n=1, after="semanticsLabel: stamp.spoken,"), apple("titleMediumStyle", 15),
                      C(CT, "color: context.conduitTheme.textSecondary,"), C(CT, "fontFeatures: const [FontFeature.tabularFigures()],")],
         "15 textSecondary, tabular figures",
-        [S(CHL, ".appFont(size: Metrics.type(15))", n=1, after="Text(verbatim: RecencyStamp.text(conversation.updatedAt))"), S(CHL, ".monospacedDigit()")],
-        "type(15) `secondaryText`, monospaced digits")
+        [S(CHL, ".appFont(size: Metrics.sidebar(15))", n=1, after="Text(verbatim: RecencyStamp.text(conversation.updatedAt))"), S(CHL, ".monospacedDigit()")],
+        "sidebar(15) `secondaryText`, monospaced digits")
     row("Working chat", [C(CT, "} else if (isLoading || isGenerating) {"), C(CT, "child: AdaptiveProgressIndicator(", n=1, after="} else if (isLoading || isGenerating) {"),
                          C(CT, "width: IconSize.sm,", n=1, after="} else if (isLoading || isGenerating) {")],
         "a 16 spinner in place of the date while the server generates",
-        [S(CHL, "case .working:", n=1, after=row_fn), S(CHL, "ProgressView()", n=1, after=(row_fn, "case .working:")), S(CHL, ".scaledFrame(width: Metrics.type(16), height: Metrics.type(16))", n=1, after=(row_fn, "case .working:")), S(STORE, "func activity(for conversation: Conversation) -> Activity {")],
-        "a small `ProgressView` in a type(16) box in place of the date while the chat has a running run (the server's `runs` or the device's own)")
+        [S(CHL, "case .working:", n=1, after=row_fn), S(CHL, "ProgressView()", n=1, after=(row_fn, "case .working:")), S(CHL, ".scaledFrame(width: Metrics.sidebar(16), height: Metrics.sidebar(16))", n=1, after=(row_fn, "case .working:")), S(STORE, "func activity(for conversation: Conversation) -> Activity {")],
+        "a small `ProgressView` in a sidebar(16) box in place of the date while the chat has a running run (the server's `runs` or the device's own)")
     row("Chat waiting for an answer", [C(CT, "if (isAwaitingApproval && !isLoading) {"), C(CT, "Platform.isIOS", n=1, after="if (isAwaitingApproval && !isLoading) {"),
                                        C(CT, "color: theme.warning,", n=1, after="if (isAwaitingApproval && !isLoading) {"), C(CT, "size: IconSize.sm,", n=1, after="if (isAwaitingApproval && !isLoading) {")],
         "hand_raised_fill 16 in warning, in place of the spinner while a tool call waits for approval",
-        [S(CHL, "case .waiting:", n=1, after=row_fn), S(CHL, 'Image(systemName: "hand.raised.fill")'), S(CHL, ".foregroundStyle(Palette.warning)", n=1, after=(row_fn, "case .waiting:")), S(CHL, ".appFont(size: Metrics.type(16))", n=1, after=(row_fn, "case .waiting:"))],
-        "hand.raised.fill type(16) in `warning`, in place of the spinner while a run waits on an approval card or a question")
+        [S(CHL, "case .waiting:", n=1, after=row_fn), S(CHL, 'Image(systemName: "hand.raised.fill")'), S(CHL, ".foregroundStyle(Palette.warning)", n=1, after=(row_fn, "case .waiting:")), S(CHL, ".appFont(size: Metrics.sidebar(16))", n=1, after=(row_fn, "case .waiting:"))],
+        "hand.raised.fill sidebar(16) in `warning`, in place of the spinner while a run waits on an approval card or a question")
     row("Queued chat", None, "— (no chat-level queued state)",
         [S(CHL, "case .queued:", n=1, after=row_fn), S(CHL, 'Image(systemName: "clock")', n=1, after=(row_fn, "case .queued:")), S(CHL, ".foregroundStyle(Palette.secondaryText)", n=1, after=(row_fn, "case .queued:")),
-         S(CHL, ".appFont(size: Metrics.type(15))", n=1, after=(row_fn, "case .queued:")), S(STORE, "return .queued", n=1, after="func activity(for conversation: Conversation) -> Activity {")],
-        "clock type(15) in `secondaryText` in a type(16) box in place of the date while every run of the chat is queued",
+         S(CHL, ".appFont(size: Metrics.sidebar(15))", n=1, after=(row_fn, "case .queued:")), S(STORE, "return .queued", n=1, after="func activity(for conversation: Conversation) -> Activity {")],
+        "clock sidebar(15) in `secondaryText` in a sidebar(16) box in place of the date while every run of the chat is queued",
         DEVIATION + "Andrei: a chat waiting for a free place among the person's four chats must show that it waits; it takes the clock of the queued caption instead of a spinner.")
     row("Working labels", [C(EN, '"chatWaitingForApproval": "Waiting for approval",'), C(RU, '"chatWaitingForApproval": "Ожидает подтверждения",')],
         "spoken and tooltip: “Waiting for approval” / «Ожидает подтверждения»",
@@ -952,7 +955,7 @@ def sidebar():
     row("Title to trailing items", C(CT, "const SizedBox(width: Spacing.sm),", n=1, after="if (pinned) {"), "8",
         [S(CHL, ".frame(maxWidth: .infinity, alignment: .leading)", n=1, after=row_fn), S(CHL, "HStack(spacing: 8) {", n=1, after=row_fn)], "8: the title fills the row, HStack spacing 8")
     row("Section header", [C(SSH, "AppTypography.titleMediumStyle.copyWith("), apple("titleMediumStyle", 15), C(SSH, "fontWeight: FontWeight.w600,")],
-        "15 w600", S(CHL, ".appFont(size: Metrics.type(15), weight: .semibold)", n=1, after="Text(verbatim: title)"), "type(15) semibold")
+        "15 w600", S(CHL, ".appFont(size: Metrics.sidebar(15), weight: .semibold)", n=1, after="Text(verbatim: title)"), "sidebar(15) semibold")
     row("Section header colour", [C(SSH, "if (!theme.isDark) return theme.textSecondary;"), C(SSH, "Color.lerp(theme.textSecondary, page, _kDarkSectionHeaderQuieting)!,")],
         "0xFF6E6E73 / 0xFF818187, title and chevron", S(CHL, ".foregroundStyle(Palette.sectionHeader)"), "`sectionHeader` 0x6E6E73 / 0x818187, title and chevron")
     row("Section header spacing", [C(SSH, "const double kSidebarFirstSectionTopSpacing = Spacing.md;"), C(SSH, "const double kSidebarSectionTopSpacing = 20;"),
@@ -961,8 +964,8 @@ def sidebar():
     row("Section header inset", [C(SSH, "const double kSidebarSectionHeaderInset = Spacing.md;"), C(SSH, "MediaQuery.textScalerOf(context).scale(IconSize.listItem),"),
                                  C(SSH, "const SizedBox(width: Spacing.xxs),")],
         "16 on both sides, then a 20 chevron column (empty when the section can't collapse) and 2: title at 38",
-        [S(CHL, ".padding(.horizontal, 16)", n=1, after=section_header), S(CHL, ".scaledFrame(width: Metrics.type(20))"), S(CHL, "HStack(spacing: 2) {")],
-        "16 on both sides, then a type(20) chevron column and 2: title at 38")
+        [S(CHL, ".padding(.horizontal, 16)", n=1, after=section_header), S(CHL, ".scaledFrame(width: Metrics.sidebar(20))"), S(CHL, "HStack(spacing: 2) {")],
+        "16 on both sides, then a sidebar(20) chevron column and 2: title at 38")
     row("Chat list grouping", [C(CD, "title: AppLocalizations.of(context)!.pinned,"), C(CD, "title: AppLocalizations.of(context)!.recent,"), C(CD, "if (pinned.isEmpty) return const <Widget>[];")],
         "Pinned, Folders, Recent; each only when it has chats",
         [S(CHL, "if showsProjects {"), S(CHL, pinned_header), S(CHL, recent_header), S(CHL, "if !pinned.isEmpty {"), S(CHL, "if !recent.isEmpty {"),
@@ -982,8 +985,8 @@ def sidebar():
     row("Section chevron", [C(SSH, "const double _kSectionChevronWidthPerPoint = 0.917;"), C(SSH, "strokeWidth: fontSize * _kSectionChevronStrokePerPoint,"),
                             C(SSH, "color: style.color ?? theme.iconSecondary,")],
         "SF chevron.down as drawn at the header's 15 pt semibold (13.75 wide), painted in the header tone",
-        [S(CHL, 'Image(systemName: "chevron.down")'), S(CHL, ".appFont(size: Metrics.type(15), weight: .semibold)", n=1, after=section_header)],
-        "chevron.down type(15) semibold in `sectionHeader`", "Conduit paints the symbol's outline; AK.AI draws the symbol.")
+        [S(CHL, 'Image(systemName: "chevron.down")'), S(CHL, ".appFont(size: Metrics.sidebar(15), weight: .semibold)", n=1, after=section_header)],
+        "chevron.down sidebar(15) semibold in `sectionHeader`", "Conduit paints the symbol's outline; AK.AI draws the symbol.")
     row("Chevron turn", [C(SSH, "turns: expanded ? 0 : closedTurns,"), C(SSH, ": -0.25;"), C(SSH, "duration: context.motionDuration(AnimationDuration.fast),"),
                          C(SSH, "curve: Curves.easeOutCubic,"), C(EXT, "static const Duration fast = Duration(milliseconds: 200);")],
         "down when open, −90° (toward the trailing edge) when closed, 200 ms easeOutCubic",
@@ -1012,7 +1015,7 @@ def sidebar_projects():
         "folder_badge_plus in iconSecondary, a compact icon button",
         [S(CHL, plus), S(CHL, ".foregroundStyle(Palette.secondaryText)", n=1, after=plus), S(CHL, ".scaledFrame(width: Metrics.control, height: Metrics.control)", n=1, after=plus),
          xc("New project", "Новый проект")],
-        "plus type(17) medium in `secondaryText`, a type(44) square; tooltip and label “New project” / «Новый проект»",
+        "plus sidebar(17) medium in `secondaryText`, a type(44) square; tooltip and label “New project” / «Новый проект»",
         DEVIATION + "Andrei asked for a «+».")
     row("Header trailing control", [C(SSH, "end: kSidebarRowContentInset,"), C(SSH, "width: TouchTarget.minimum,", n=1, after="end: kSidebarRowContentInset,"),
                                     C(SSH, "(topSpacing - kSidebarSectionHeaderBottomSpacing) / 2,"), C(SSH, "TouchTarget.minimum +")],
@@ -1023,28 +1026,28 @@ def sidebar_projects():
     row("Project row", [C(CD, "constraints: const BoxConstraints(minHeight: TouchTarget.listItem),", n=1, after=folder_fn), C(EXT, "static const double listItem = 48.0;"),
                         C(CD, "horizontal: kSidebarRowHorizontalPadding,", n=1, after=folder_fn), C(CD, "vertical: Spacing.xxs,", n=1, after=folder_fn)],
         "min height 48, padding 16 × 2, on the chat row's tile",
-        [S(CHL, ".scaledFrame(minHeight: Metrics.type(48))"), S(CHL, ".padding(.horizontal, 16)", n=1, after=project_fn), S(CHL, ".padding(.vertical, 2)", n=1, after=project_fn),
+        [S(CHL, ".scaledFrame(minHeight: TextScale.isMac ? 0 : Metrics.type(48))"), S(CHL, ".padding(.horizontal, 16)", n=1, after=project_fn), S(CHL, ".padding(.vertical, TextScale.isMac ? 6 : 2)", n=1, after=project_fn),
          S(CHL, ".padding(.horizontal, 8)", n=1, after=project_fn), S(CHL, ".padding(.vertical, 1)", n=1, after=project_fn), S(CHL, ".buttonStyle(SidebarRowStyle())", n=1, after=project_fn)],
-        "min height type(48), padding 16 × 2, in the chat row's 8 × 1 margin, with its selected and pressed fills")
+        "min height type(48), padding 16 × 2; on the Mac no min height, padding 16 × 6; in the chat row's 8 × 1 margin, with its selected and pressed fills", DEVIATION + "Ilya: on the Mac sidebar rows take the height of their text.")
     row("Project icon", [C(FIC, "? (Platform.isIOS ? CupertinoIcons.folder_open : Icons.folder_open)"), C(CD, "size: IconSize.listItem,", n=1, after=folder_fn),
                          C(CD, "? theme.iconPrimary", n=1, after=folder_fn), C(CD, ": theme.iconSecondary,", n=1, after=folder_fn), C(CD, "const SizedBox(width: Spacing.sm),", n=1, after=folder_fn)],
         "folder 20 (open folder while expanded), iconPrimary while its page is open, iconSecondary otherwise; 8 to the name",
-        [S(CHL, 'Image(systemName: "folder")', n=1, after=project_fn), S(CHL, ".appFont(size: Metrics.type(20))", n=1, after=project_fn),
+        [S(CHL, 'Image(systemName: "folder")', n=1, after=project_fn), S(CHL, ".appFont(size: Metrics.sidebar(20))", n=1, after=project_fn),
          S(CHL, ".foregroundStyle(selected ? Palette.text : Palette.secondaryText)", n=1, after=project_fn), S(CHL, "HStack(spacing: 8) {", n=1, after=project_fn)],
-        "folder type(20) in a type(22) column, `text` while its screen is open, `secondaryText` otherwise; 8 to the name",
+        "folder sidebar(20) in a sidebar(22) column, `text` while its screen is open, `secondaryText` otherwise; 8 to the name",
         DEVIATION + "SF Symbols has no open folder, so the icon stays closed; the chevron shows the state.")
     row("Project name", [C(CD, "style: AppTypography.sidebarTitleStyle.copyWith(", n=1, after=folder_fn), C(CD, ": theme.textSecondary,", n=1, after=folder_fn),
                          C(CD, "? FontWeight.w600", n=1, after=folder_fn)],
         "17, textPrimary w600 while its page is open, textSecondary w400 otherwise",
-        [S(CHL, ".appFont(size: Metrics.type(17), weight: selected ? .semibold : .regular)"), S(CHL, ".foregroundStyle(selected ? Palette.text : Palette.secondaryText)", n=2, after=project_fn)],
-        "type(17), `text` semibold while its screen is open, `secondaryText` regular otherwise")
+        [S(CHL, ".appFont(size: Metrics.sidebar(17), weight: selected ? .semibold : .regular)"), S(CHL, ".foregroundStyle(selected ? Palette.text : Palette.secondaryText)", n=2, after=project_fn)],
+        "sidebar(17), `text` semibold while its screen is open, `secondaryText` regular otherwise")
     row("Disclosure", [C(CD, disclosure), C(CD, "? CupertinoIcons.chevron_down", n=1), C(CD, "iconColor: theme.iconSecondary,", n=1, after=disclosure),
                        C(CD, "ConduitHaptics.selectionClick();", n=1, after=disclosure)],
         "chevron_right, chevron_down when open, in iconSecondary, its own compact button at the row's end; selection click",
         [S(CHL, 'Image(systemName: "chevron.right")'), S(CHL, ".rotationEffect(.degrees(open ? 90 : 0))"), S(CHL, ".foregroundStyle(Palette.secondaryText)", n=1, after='Image(systemName: "chevron.right")'),
          S(CHL, ".scaledFrame(width: Metrics.control, height: Metrics.control)", n=1, after='Image(systemName: "chevron.right")'), S(CHL, "Haptics.shared.selection()", n=1, after=project_fn),
          xc("Show chats", "Показать чаты"), xc("Hide chats", "Скрыть чаты")],
-        "chevron.right type(15) semibold in `secondaryText`, turned 90° when open, a type(44) button at the row's end; selection click; hint “Show chats” / «Показать чаты», “Hide chats” / «Скрыть чаты»",
+        "chevron.right sidebar(15) semibold in `secondaryText`, turned 90° when open, a type(44) button at the row's end; selection click; hint “Show chats” / «Показать чаты», “Hide chats” / «Скрыть чаты»",
         DEVIATION + "Shown only while the project has chats: its instructions, skills, folders and files live on its screen, not in the tree.")
     row("Tree guides", [C(FTC, "const double folderTreeSegmentWidth = 15;"), C(FTC, "const double folderTreeGuideStrokeWidth = 1.25;"), C(FTG, "sidebarTheme.foreground.withValues(alpha: 0.30),", n=1),
                         C(FTG, "..strokeCap = StrokeCap.square", n=1), C(FTC, "final branchX = (ancestorHasMoreSiblings.length * seg) + (seg / 2);"),
@@ -1566,8 +1569,8 @@ def background_work():
         t3 + "`ThreadBackgroundWorkSheet.tsx`: title `Background work`, rows with a symbol, the label (text-sm medium) and the kind (text-xs muted), gap 12, py 14, border-b; empty `Nothing running in the background.`. **Deviation.** Each row has its own Stop (the server stops one command by `task_id`), the sheet closes instead of showing the empty text, and the timer comes from T3's web banner and Claude's desktop task chips.")
     row("Chat with background work", None, "— (no such state)",
         [S(CHL, "case .background:", n=1, after=chat_row), S(CHL, 'Image(systemName: "terminal")'), S(CHL, ".foregroundStyle(Palette.secondaryText)", n=1, after=(chat_row, "case .background:")),
-         S(CHL, ".appFont(size: Metrics.type(15))", n=1, after=(chat_row, "case .background:")), S(STORE, "return conversation.background.isEmpty ? .idle : .background"), xc("Running in the background", "Работает в фоне")],
-        "terminal type(15) in `secondaryText` in a type(16) box in place of the date while the chat has background commands and no run; the row's value “Running in the background” / «Работает в фоне»",
+         S(CHL, ".appFont(size: Metrics.sidebar(15))", n=1, after=(chat_row, "case .background:")), S(STORE, "return conversation.background.isEmpty ? .idle : .background"), xc("Running in the background", "Работает в фоне")],
+        "terminal sidebar(15) in `secondaryText` in a sidebar(16) box in place of the date while the chat has background commands and no run; the row's value “Running in the background” / «Работает в фоне»",
         t3 + "the sidebar shows a grey `Waiting` dot while background work holds a thread (apps/web/src/components/Sidebar.logic.ts:1023-1139). **Deviation.** AK.AI marks chat states with glyphs in place of the date, so it shows the line's terminal glyph instead of a dot.")
     row("Unread chat, spoken", None, "—",
         [S(CHL, '.accessibilityValue(state == .idle && unread ? Text("Unread") : activityLabel(state))'), xc("Unread", "Не прочитано")],

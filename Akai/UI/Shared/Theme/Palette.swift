@@ -71,6 +71,10 @@ enum Metrics {
         size / CGFloat(TextScale.platformDefault)
     }
 
+    static func sidebar(_ size: CGFloat) -> CGFloat {
+        type(size) * (TextScale.isMac ? 14 / 17 : 1)
+    }
+
     static let messageSize = type(17)
     static let userMessageSize = type(17)
     static let composerSize = type(17)
