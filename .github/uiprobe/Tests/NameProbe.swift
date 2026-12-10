@@ -92,7 +92,7 @@ final class NameProbe: ProbeCase {
 
     private func openSettings() {
         let settings = button("Настройки", exact: true)
-        if !(settings.exists && settings.isHittable) {
+        if !waitFor(3, { settings.exists && settings.isHittable }) {
             let menu = button("Чаты", exact: true)
             if menu.waitForExistence(timeout: 5), menu.isHittable {
                 menu.tap()
