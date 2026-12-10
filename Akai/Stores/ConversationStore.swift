@@ -387,6 +387,9 @@ final class ConversationStore {
         draftProjectID = nil
         failure = nil
         if let index = conversations.firstIndex(where: { $0.id == conversation.id }) {
+            if conversations[index].unread {
+                patch(conversation.id, ["unread": false])
+            }
             conversations[index].unread = false
         }
         if let parked = stash.removeValue(forKey: conversation.id) {
@@ -1629,10 +1632,16 @@ final class ConversationStore {
             Haptics.shared.mediumTap()
         }
         let seen = current && visible && run.kind == "wake" && !run.key.hasPrefix("draft-")
+        let ready = !current && !stopped && !run.key.hasPrefix("draft-")
+        if ready {
+            update(run.key, save: false) { $0.unread = true }
+        }
         let client = client
         Task {
             if seen, let client {
                 try? await client.updateSession(run.key, fields: ["unread": false])
+            } else if ready, let client {
+                try? await client.updateSession(run.key, fields: ["unread": true])
             }
             await loadConversations()
         }
