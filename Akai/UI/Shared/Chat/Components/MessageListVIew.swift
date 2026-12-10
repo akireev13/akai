@@ -168,7 +168,7 @@ struct MessageListView: View, Equatable {
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .opacity(restoring ? 0 : 1)
-                .modifier(FollowTracker(following: $following, tracker: tracker) {
+                .modifier(FollowTracker(following: $following, tracker: tracker, quiet: live == nil && held == nil, onResize: { stick(scrollViewProxy) }) {
                     jumpToLatest(scrollViewProxy)
                 })
                 .onAppear {
@@ -416,6 +416,16 @@ extension MessageListView {
         }
     }
 
+    private func stick(_ proxy: ScrollViewProxy) {
+#if DEBUG
+        ScrollLog.note("stick top \(tracker.top) viewport \(tracker.viewport)")
+#endif
+        let target = messages.last?.id
+        withAnimation(nil) {
+            proxy.scrollTo(target, anchor: .bottom)
+        }
+    }
+
     private func settleAtEnd(_ proxy: ScrollViewProxy) {
         let target = messages.last?.id
         Task { @MainActor in
@@ -462,9 +472,13 @@ private struct MessageRow: View, Equatable {
 private struct FollowTracker: ViewModifier {
     @Binding var following: Bool
     let tracker: ChatScrollTracker
+    let quiet: Bool
+    let onResize: () -> Void
     let onJump: () -> Void
     @State private var nearBottom = true
     @State private var userScrolled = false
+    @State private var resizing: Task<Void, Never>?
+    @State private var sticks: [Date] = []
 
     private struct Position: Equatable {
         static func == (lhs: Position, rhs: Position) -> Bool {
@@ -490,8 +504,32 @@ private struct FollowTracker: ViewModifier {
 #endif
     }
 
+    private struct Size: Equatable {
+        var content: CGFloat
+        var viewport: CGFloat
+    }
+
     private var showsJump: Bool {
         !following && !nearBottom
+    }
+
+    private func resized() {
+        guard following, quiet, !userScrolled, !tracker.restoring else { return }
+        resizing?.cancel()
+        resizing = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled, following, quiet, !userScrolled, !tracker.restoring, !tracker.end else { return }
+            let now = Date()
+            sticks = sticks.filter { now.timeIntervalSince($0) < 5 }
+            guard sticks.count < 3 else {
+#if DEBUG
+                ScrollLog.note("stick skipped: 3 in 5 s")
+#endif
+                return
+            }
+            sticks.append(now)
+            onResize()
+        }
     }
 
     private func settle() {
@@ -550,6 +588,14 @@ private struct FollowTracker: ViewModifier {
                         tracker.settling = false
                         settle()
                     }
+                }
+                .onScrollGeometryChange(for: Size.self) { geometry in
+                    Size(
+                        content: geometry.contentSize.height.rounded(),
+                        viewport: (geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom).rounded()
+                    )
+                } action: { _, _ in
+                    resized()
                 }
                 .onScrollPhaseChange { _, phase in
 #if DEBUG
