@@ -140,6 +140,10 @@ final class ConversationStore {
         draftProjectID != nil && selectedConversation == nil && messages.isEmpty && !forking
     }
 
+    var atHome: Bool {
+        draftProjectID == nil && selectedConversation == nil && messages.isEmpty && !forking
+    }
+
     var currentProjectID: String? {
         if let selectedConversation {
             return selectedConversation.projectID

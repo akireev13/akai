@@ -36,6 +36,8 @@ enum Palette {
     static let codeBackground = ink(0.04, 0.09)
     static let monogramTop = dynamic(0x737378, 0x6A6A6F)
     static let monogramBottom = dynamic(0x5A5A5F, 0x4E4E53)
+    static let homeTop = dynamic(0x9A416C, 0xA54D7D)
+    static let homeBottom = dynamic(0x7A2A52, 0x86385F)
 
     static func ink(_ light: CGFloat, _ dark: CGFloat) -> Color {
         dynamic(0x000000, 0xECECEC, lightAlpha: light, darkAlpha: dark)

@@ -155,20 +155,10 @@ struct SidebarView: View {
                 .paperControl(Circle())
                 .accessibilityLabel(Text("Settings"))
 
-                Spacer(minLength: 8)
+                homeButton
 
-                if #available(iOS 26, macOS 26, *) {
-                    HStack(spacing: 0) {
-                        searchButton
-                        newChatButton
-                    }
-                    .paperControl(Capsule())
-                } else {
-                    searchButton
-                        .paperControl(Circle())
-                    newChatButton
-                        .paperControl(Circle())
-                }
+                searchButton
+                    .paperControl(Circle())
             }
         }
     }
@@ -186,11 +176,44 @@ struct SidebarView: View {
         .accessibilityLabel(Text("Search"))
     }
 
-    private var newChatButton: some View {
+    private var homeButton: some View {
         Button(action: onNewConversationTap) {
-            ToolbarGlyph(systemImage: "square.and.pencil")
+            HStack(spacing: 8) {
+                Image("akai-mark-white")
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .scaledFrame(width: Metrics.sidebar(22), height: Metrics.sidebar(22))
+                Text("Home")
+                    .appFont(size: Metrics.sidebar(16), weight: .semibold)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 4)
+                Image(systemName: "square.and.pencil")
+                    .appFont(size: Metrics.sidebar(17), weight: .medium)
+            }
+            .foregroundStyle(.white)
+            .padding(.leading, 14)
+            .padding(.trailing, 16)
+            .frame(maxWidth: .infinity)
+            .scaledFrame(height: Metrics.control)
+            .background(Capsule().fill(LinearGradient(colors: [Palette.homeTop, Palette.homeBottom], startPoint: .top, endPoint: .bottom)))
+            .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
+            .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text("New chat"))
+        .buttonStyle(HomeButtonStyle())
+        .accessibilityLabel(Text("Home"))
+        .accessibilityHint(Text("New chat"))
+        .accessibilityAddTraits(conversationStore.atHome ? .isSelected : [])
+        .accessibilityIdentifier("sidebar.home")
+    }
+}
+
+private struct HomeButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .brightness(configuration.isPressed ? -0.08 : 0)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

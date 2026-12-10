@@ -825,7 +825,9 @@ def code_block():
 def empty_state():
     section("Empty state")
     row("Greeting size", C(CP, "static const double _emptyStateGreetingFontSize = 28;"), "28",
-        S(ECV, ".appFont(size: Metrics.type(28), weight: .bold)"), "type(28)")
+        S(ECV, ".appFont(size: Metrics.type(28), weight: .bold)"), "type(28)",
+        DEVIATION + "Ilya: a new chat outside a project opens the start screen instead (`StartScreen`: the large AK.AI logo and the four latest projects as engraved plates); "
+        "this greeting stays on the project screen.")
     row("Greeting line height", C(CP, "static const double _emptyStateGreetingLineHeight = 34;"), "34",
         S(ECV, ".appFont(size: Metrics.type(28), weight: .bold)"), "system (≈ 33.4 for SF 28)", "One line in practice.")
     row("Greeting weight", C(CP, "fontWeight: FontWeight.w700,", n=1, after="letterSpacing: _emptyStateGreetingTracking,"), "w700",
@@ -861,7 +863,7 @@ def sidebar():
     settings = "Button(action: onSettingsTap) {"
     row_fn = "private func row(_ conversation: Conversation, group: String, guide last: Bool? = nil) -> some View {"
     native_search = "if (nativeOnIOS26 && PlatformUiCapabilities.usesNativeIOS26) {"
-    glass = "if #available(iOS 26, macOS 26, *) {"
+    home = "private var homeButton: some View {"
     clear = 'Image(systemName: "xmark.circle.fill")'
     section_header = "struct SidebarSectionHeader<Trailing: View>: View {"
     pinned_header = 'SidebarSectionHeader(title: String(localized: "Pinned"), first: !showsProjects, expanded: $showPinned)'
@@ -873,7 +875,7 @@ def sidebar():
     row("Header vertical inset", [C(TB, "const double kConduitCupertinoToolbarHeight = 44;"), C(TB, "top: safePadding.top,")], "none: a 44 row from the safe-area top",
         [S(SBV, ".padding(.horizontal, 16)", n=1, after=header), S(SBV, "ScrollView {", n=1, after=header)], "none: the type(44) header row, then the list")
     row("Header gaps", [C(SP, "const SizedBox(width: Spacing.sm),", n=1), C(SIS, "spacing: 8,")], "8",
-        [S(SBV, "HStack(spacing: 8) {", n=1), S(SBV, "Spacer(minLength: 8)")], "8")
+        [S(SBV, "HStack(spacing: 8) {", n=1), S(SBV, ".frame(maxWidth: .infinity)", n=1, after=home)], "8; the Home button fills the space between the profile and search buttons")
     row("Profile button", [C(SUP, "const double _sidebarProfileAvatarSize = 36;"), C(SUP, "dimension: TouchTarget.minimum,"), C(SUP, "style: CNButtonStyle.glass,")],
         "avatar 36 in a 44 glass circle",
         [S(SBV, ".scaledFrame(width: Metrics.type(36), height: Metrics.type(36))"), S(SBV, ".scaledFrame(width: Metrics.control, height: Metrics.control)", n=1, after=settings),
@@ -883,14 +885,19 @@ def sidebar():
     row("Monogram gradient", [C(SMA, "begin: Alignment.topCenter,"), C(SMA, "end: Alignment.bottomCenter,")], "top → bottom, monogramTop → monogramBottom",
         S(SBV, ".background(Circle().fill(LinearGradient(colors: [Palette.monogramTop, Palette.monogramBottom], startPoint: .top, endPoint: .bottom)))"), "top → bottom")
     row("Monogram text", [C(SMA, "fontSize: rect.height * 0.4,"), C(SMA, "fontWeight: FontWeight.w600,"), C(SMA, "foreground: Color(0xFFFFFFFF),", n=1)],
-        "0.4 × diameter, w600, white", [S(SBV, ".appFont(size: Metrics.type(36 * 0.4), weight: .semibold)"), S(SBV, ".foregroundStyle(.white)")], "0.4 × 36, semibold, white")
+        "0.4 × diameter, w600, white", [S(SBV, ".appFont(size: Metrics.type(36 * 0.4), weight: .semibold)"), S(SBV, ".foregroundStyle(.white)", n=1, after=settings)], "0.4 × 36, semibold, white")
     row("Search and new chat buttons", [C(SIS, "key: const ValueKey<String>('sidebar-toolbar-actions'),"), C(SIS, "? ConduitToolbarActionCluster(")],
         "one glass capsule holding both (iOS 26)",
-        [S(SBV, glass), S(SBV, ".paperControl(Capsule())", n=1, after=glass),
-         S(SBV, ".paperControl(Circle())", n=1, after=(glass, "} else {")), S(SBV, ".paperControl(Circle())", n=2, after=(glass, "} else {"))],
-        "one paper capsule holding both on iOS/macOS 26; two circles before", DEVIATION + "Ilya: paper controls, not glass.")
+        [S(SBV, "searchButton", n=1, after=settings), S(SBV, ".paperControl(Circle())", n=2, after=settings), S(SBV, home), S(SBV, 'Image("akai-mark-white")'),
+         S(SBV, 'Text("Home")', n=1, after=home), S(SBV, 'Image(systemName: "square.and.pencil")'), S(SBV, ".scaledFrame(height: Metrics.control)", n=1, after=home),
+         S(SBV, ".background(Capsule().fill(LinearGradient(colors: [Palette.homeTop, Palette.homeBottom], startPoint: .top, endPoint: .bottom)))"),
+         S(PAL, "static let homeTop = dynamic(0x9A416C, 0xA54D7D)"), S(PAL, "static let homeBottom = dynamic(0x7A2A52, 0x86385F)"), xc("Home", "Главная")],
+        "search in a paper circle at the trailing end; new chat is the wide Home capsule beside the profile button: the white AK.AI mark sidebar(22), "
+        "“Home” / «Главная» sidebar(16) semibold and square.and.pencil sidebar(17) in white on a purple gradient 0x9A416C → 0x7A2A52 / 0xA54D7D → 0x86385F, type(44) tall; "
+        "it opens the start screen, which is a new chat",
+        DEVIATION + "Ilya: Home and New chat did the same thing, so they are one wide brand button; paper controls, not glass.")
     row("Search field", [C(CC, "return AdaptiveNativeSearchBar("), C(CC, "height: TouchTarget.minimum,", n=1, after=native_search)],
-        "system search bar, 44 tall (iOS 26)", [S(SBV, ".scaledFrame(height: Metrics.control)"), S(SBV, ".paperControl(Capsule())", n=1, after=searching)], "type(44) paper capsule",
+        "system search bar, 44 tall (iOS 26)", [S(SBV, ".scaledFrame(height: Metrics.control)", n=1, after=searching), S(SBV, ".paperControl(Capsule())", n=1, after=searching)], "type(44) paper capsule",
         DEVIATION + "Ilya: paper controls, not glass.")
     row("Search icon and text", [C(CC, "prefixIcon: Icon(CupertinoIcons.search, color: hintColor, size: 16),"), C(CC, "style: AppTypography.standard.copyWith(color: textColor),", n=1),
                                  apple("bodyMediumStyle", 16)],
