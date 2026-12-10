@@ -51,7 +51,7 @@ struct FileViewerView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Palette.background)
+        .background(Palette.sidebar)
         .task(id: file.id) {
             transfer.load(file)
         }

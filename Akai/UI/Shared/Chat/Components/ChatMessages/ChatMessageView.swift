@@ -78,7 +78,7 @@ struct ChatMessageView: View {
                         .markdownTheme(MarkdownColours.user(textScale))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
-                        .background(Palette.userBubble, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.userBubble).paperShadow())
                         .frame(maxWidth: bubbleWidth, alignment: .trailing)
                 }
             }
