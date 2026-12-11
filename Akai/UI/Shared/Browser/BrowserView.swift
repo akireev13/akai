@@ -2,6 +2,8 @@ import SwiftUI
 import WebKit
 #if os(iOS)
 import UIKit
+#elseif os(macOS)
+import AppKit
 #endif
 
 struct BrowserView: View {
@@ -16,8 +18,7 @@ struct BrowserView: View {
     private let close: () -> Void
     private let onTitle: (String) -> Void
 
-    @State private var address = ""
-    @FocusState private var editing: Bool
+    @State private var addressRequest = 0
     @Environment(\.scenePhase) private var scenePhase
 
     init(url: URL, callback: String? = nil, onCallback: @escaping (String) -> Void = { _ in }, chrome: Chrome = .bar, closeTitle: LocalizedStringKey? = "Done", close: @escaping () -> Void = {}, onTitle: @escaping (String) -> Void = { _ in }) {
@@ -84,14 +85,6 @@ struct BrowserView: View {
         .onChange(of: page.title) { _, title in
             onTitle(title)
         }
-#if os(iOS)
-        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
-            guard let field = note.object as? UITextField, field.text == address, !address.isEmpty else { return }
-            DispatchQueue.main.async {
-                field.selectAll(nil)
-            }
-        }
-#endif
         .background {
             Button(action: focusAddress) {
                 EmptyView()
@@ -288,78 +281,7 @@ struct BrowserView: View {
 #endif
 
     private var addressField: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: addressRadius, style: .continuous)
-                .fill(Palette.control)
-
-            TextField("Search or enter website name", text: $address)
-                .focused($editing)
-                .textFieldStyle(.plain)
-                .appFont(size: addressSize)
-                .foregroundStyle(Palette.text)
-                .autocorrectionDisabled()
-#if os(iOS)
-                .textInputAutocapitalization(.never)
-                .keyboardType(.webSearch)
-                .submitLabel(.go)
-#endif
-                .onSubmit(submit)
-                .padding(.horizontal, 12)
-                .opacity(editing ? 1 : 0)
-                .accessibilityIdentifier("browser.address.field")
-
-            if !editing {
-                Button(action: focusAddress) {
-                    HStack(spacing: 5) {
-                        if page.isSecure {
-                            Image(systemName: "lock.fill")
-                                .appFont(size: addressSize - 5)
-                                .foregroundStyle(Palette.secondaryText)
-                                .accessibilityHidden(true)
-                        }
-                        Text(verbatim: page.host)
-                            .appFont(size: addressSize)
-                            .foregroundStyle(Palette.text)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    .padding(.horizontal, 34)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Address"))
-                .accessibilityValue(Text(verbatim: page.shownURL?.absoluteString ?? ""))
-                .accessibilityIdentifier("browser.address")
-
-                HStack {
-                    Spacer()
-                    reloadButton
-                }
-            }
-        }
-        .frame(height: addressHeight)
-        .frame(maxWidth: .infinity)
-    }
-
-    private var reloadButton: some View {
-        Button(action: {
-            if page.isLoading {
-                page.stop()
-            } else {
-                page.reload()
-            }
-        }) {
-            Image(systemName: page.isLoading ? "xmark" : "arrow.clockwise")
-                .appFont(size: addressSize - 3, weight: .medium)
-                .foregroundStyle(Palette.text)
-                .frame(width: 32, height: addressHeight)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .keyboardShortcut("r", modifiers: .command)
-        .accessibilityLabel(page.isLoading ? Text("Stop") : Text("Reload"))
-        .accessibilityIdentifier("browser.reload")
+        BrowserAddressBar(page: page, request: addressRequest)
     }
 
     private var backButton: some View {
@@ -413,14 +335,7 @@ struct BrowserView: View {
     }
 
     private func focusAddress() {
-        address = page.shownURL?.absoluteString ?? ""
-        editing = true
-    }
-
-    private func submit() {
-        let text = address
-        editing = false
-        page.go(to: text)
+        addressRequest += 1
     }
 
     private var externalIcon: String {
@@ -436,16 +351,279 @@ struct BrowserView: View {
     }
 
 #if os(iOS)
-    private let addressHeight: CGFloat = 38
-    private let addressRadius: CGFloat = 12
-    private let addressSize: CGFloat = 16
     private let glyphSize: CGFloat = 20
     private let glyphFrame: CGFloat = 44
 #else
-    private let addressHeight: CGFloat = 30
-    private let addressRadius: CGFloat = 8
-    private let addressSize: CGFloat = 13
     private let glyphSize: CGFloat = 15
     private let glyphFrame: CGFloat = 28
 #endif
 }
+
+private struct BrowserAddressBar: View {
+    let page: BrowserPage
+    let request: Int
+
+    @State private var address = ""
+#if os(iOS)
+    @FocusState private var editing: Bool
+#else
+    @State private var editing = false
+    @State private var asked = 0
+#endif
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: addressRadius, style: .continuous)
+                .fill(Palette.control)
+                .contentShape(RoundedRectangle(cornerRadius: addressRadius, style: .continuous))
+                .onTapGesture(perform: focusAddress)
+
+            field
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityHidden(!editing)
+                .accessibilityIdentifier("browser.address.field")
+
+            if !editing {
+                Button(action: focusAddress) {
+                    HStack(spacing: 5) {
+                        if page.isSecure {
+                            Image(systemName: "lock.fill")
+                                .appFont(size: addressSize - 5)
+                                .foregroundStyle(Palette.secondaryText)
+                                .accessibilityHidden(true)
+                        }
+                        Text(verbatim: page.host)
+                            .appFont(size: addressSize)
+                            .foregroundStyle(Palette.text)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .padding(.horizontal, 34)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(
+                        RoundedRectangle(cornerRadius: addressRadius, style: .continuous)
+                            .fill(Palette.control)
+                    )
+                }
+                .buttonStyle(.plain)
+                .allowsHitTesting(false)
+                .accessibilityLabel(Text("Address"))
+                .accessibilityValue(Text(verbatim: page.shownURL?.absoluteString ?? ""))
+                .accessibilityIdentifier("browser.address")
+
+                HStack {
+                    Spacer()
+                    reloadButton
+                }
+            }
+        }
+        .frame(height: addressHeight)
+        .frame(maxWidth: .infinity)
+        .onAppear(perform: showAddress)
+        .onChange(of: page.shownURL) { _, _ in
+            if !editing {
+                showAddress()
+            }
+        }
+        .onChange(of: editing) { _, now in
+            if !now {
+                showAddress()
+            }
+        }
+        .onChange(of: request) { _, _ in
+            focusAddress()
+        }
+#if os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+            guard let field = note.object as? UITextField, field.text == address, !address.isEmpty else { return }
+            DispatchQueue.main.async {
+                field.selectAll(nil)
+            }
+        }
+#endif
+    }
+
+    @ViewBuilder
+    private var field: some View {
+#if os(iOS)
+        TextField("Search or enter website name", text: $address)
+            .focused($editing)
+            .textFieldStyle(.plain)
+            .appFont(size: addressSize)
+            .foregroundStyle(Palette.text)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .keyboardType(.webSearch)
+            .submitLabel(.go)
+            .onSubmit(submit)
+#else
+        BrowserAddressInput(text: $address, editing: $editing, request: asked, size: addressSize, submit: submit)
+#endif
+    }
+
+    private var reloadButton: some View {
+        Button(action: {
+            if page.isLoading {
+                page.stop()
+            } else {
+                page.reload()
+            }
+        }) {
+            Image(systemName: page.isLoading ? "xmark" : "arrow.clockwise")
+                .appFont(size: addressSize - 3, weight: .medium)
+                .foregroundStyle(Palette.text)
+                .frame(width: 32, height: addressHeight)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("r", modifiers: .command)
+        .accessibilityLabel(page.isLoading ? Text("Stop") : Text("Reload"))
+        .accessibilityIdentifier("browser.reload")
+    }
+
+    private func focusAddress() {
+        showAddress()
+#if os(iOS)
+        editing = true
+#else
+        asked += 1
+#endif
+    }
+
+    private func showAddress() {
+        address = page.shownURL?.absoluteString ?? ""
+    }
+
+    private func submit() {
+        let text = address
+        editing = false
+        page.go(to: text)
+    }
+
+#if os(iOS)
+    private let addressHeight: CGFloat = 38
+    private let addressRadius: CGFloat = 12
+    private let addressSize: CGFloat = 16
+#else
+    private let addressHeight: CGFloat = 30
+    private let addressRadius: CGFloat = 8
+    private let addressSize: CGFloat = 13
+#endif
+}
+
+#if os(macOS)
+private struct BrowserAddressInput: NSViewRepresentable {
+    @Binding var text: String
+    @Binding var editing: Bool
+    let request: Int
+    let size: CGFloat
+    let submit: () -> Void
+    @Environment(\.textScale) private var scale
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeNSView(context: Context) -> BrowserAddressTextField {
+        let field = BrowserAddressTextField()
+        field.isBordered = false
+        field.isBezeled = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.usesSingleLineMode = true
+        field.lineBreakMode = .byTruncatingTail
+        field.cell?.isScrollable = true
+        field.cell?.wraps = false
+        field.placeholderString = String(localized: "Search or enter website name")
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.setAccessibilityIdentifier("browser.address.field")
+        field.delegate = context.coordinator
+        let coordinator = context.coordinator
+        field.onFocus = { [weak coordinator, weak field] focused in
+            guard let coordinator, let field else { return }
+            coordinator.focused(focused, field: field)
+        }
+        coordinator.request = request
+        return field
+    }
+
+    func updateNSView(_ field: BrowserAddressTextField, context: Context) {
+        context.coordinator.parent = self
+        field.font = .systemFont(ofSize: (size * scale * 2).rounded() / 2)
+        field.textColor = NSColor(Palette.text)
+        if field.currentEditor() == nil, field.stringValue != text {
+            field.stringValue = text
+        }
+        if context.coordinator.request != request {
+            context.coordinator.request = request
+            DispatchQueue.main.async {
+                field.window?.makeFirstResponder(field)
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var parent: BrowserAddressInput
+        var request = 0
+
+        init(_ parent: BrowserAddressInput) {
+            self.parent = parent
+        }
+
+        func focused(_ focused: Bool, field: NSTextField) {
+            if parent.editing != focused {
+                parent.editing = focused
+            }
+            guard focused else { return }
+            DispatchQueue.main.async {
+                field.currentEditor()?.selectAll(nil)
+            }
+        }
+
+        func controlTextDidChange(_ note: Notification) {
+            guard let field = note.object as? NSTextField else { return }
+            parent.text = field.stringValue
+        }
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            if selector == #selector(NSResponder.insertNewline(_:)) {
+                parent.text = control.stringValue
+                parent.submit()
+                control.window?.makeFirstResponder(nil)
+                return true
+            }
+            if selector == #selector(NSResponder.cancelOperation(_:)) {
+                control.window?.makeFirstResponder(nil)
+                return true
+            }
+            return false
+        }
+    }
+}
+
+private final class BrowserAddressTextField: NSTextField {
+    var onFocus: ((Bool) -> Void)?
+    private var observation: NSKeyValueObservation?
+    private var focused = false
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        observation = window?.observe(\.firstResponder, options: [.new]) { [weak self] _, _ in
+            DispatchQueue.main.async {
+                self?.check()
+            }
+        }
+        check()
+    }
+
+    private func check() {
+        let responder = window?.firstResponder
+        let now = responder === self || (responder as? NSText)?.delegate === self
+        guard now != focused else { return }
+        focused = now
+        onFocus?(now)
+    }
+}
+#endif
