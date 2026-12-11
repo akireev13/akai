@@ -173,7 +173,7 @@ struct MessageListView: View, Equatable {
                     editing: editMessage?.id == message.id,
                     width: width
                 ),
-                view: AnyView(row(message))
+                view: AnyView(nativeRow(message))
             )
         }
     }
@@ -286,8 +286,33 @@ struct MessageListView: View, Equatable {
 }
 
 extension MessageListView {
-    @ViewBuilder
     private func row(_ message: ChatMessage) -> some View {
+        bubble(message)
+            .onGeometryChange(for: CGRect.self) { proxy in
+                proxy.frame(in: .named(ChatScrollTracker.space))
+            } action: { frame in
+                tracker.rows[message.id] = frame
+            }
+            .onAppear {
+                tracker.appeared(message.id)
+            }
+            .onDisappear {
+                tracker.disappeared(message.id)
+            }
+            .id(message.id)
+            .padding(.bottom, message.isUser ? 24 : 16)
+    }
+
+#if os(macOS)
+    private func nativeRow(_ message: ChatMessage) -> some View {
+        bubble(message)
+            .id(message.id)
+            .padding(.bottom, message.isUser ? 24 : 16)
+    }
+#endif
+
+    @ViewBuilder
+    private func bubble(_ message: ChatMessage) -> some View {
         let contextMenu = ContextMenu(menuItems: {
             Button(action: { Clipboard.shared.setString(text(of: message)) }) {
                 Label("Copy", systemImage: "doc.on.doc")
@@ -347,19 +372,6 @@ extension MessageListView {
         .contentShape(Rectangle())
         .contextMenu(contextMenu)
         .runningBorder(animated: message.id == editMessage?.id)
-        .onGeometryChange(for: CGRect.self) { proxy in
-            proxy.frame(in: .named(ChatScrollTracker.space))
-        } action: { frame in
-            tracker.rows[message.id] = frame
-        }
-        .onAppear {
-            tracker.appeared(message.id)
-        }
-        .onDisappear {
-            tracker.disappeared(message.id)
-        }
-        .id(message.id)
-        .padding(.bottom, message.isUser ? 24 : 16)
     }
 
     private func position(_ proxy: ScrollViewProxy) {

@@ -114,6 +114,7 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     private var jumping = false
     private var attached = false
     private var userMoved = false
+    private var generation = 0
 
     private var clip: NSClipView {
         scroll.contentView
@@ -167,6 +168,7 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
 
     func update(rows new: [NativeListRow], environment: EnvironmentValues, insets edges: EdgeInsets) {
         self.environment = environment
+        generation &+= 1
         let inset = NSEdgeInsets(top: edges.top + 16, left: 0, bottom: edges.bottom, right: 0)
         let old = rows
         rows = new
@@ -350,14 +352,6 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
         if moved {
             following = distanceToEnd < 4
         }
-        let anchor = following ? nil : topAnchor()
-        quietly {
-            let touched = measureAround()
-            if !touched.isEmpty {
-                noteHeights(touched)
-                settle(anchor)
-            }
-        }
         report()
     }
 
@@ -381,14 +375,17 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
             if let known = heights[row.id], abs(known - value) <= 0.5 {
                 continue
             }
-#if DEBUG
-            ScrollLog.note("native reported \(row.id) \(heights[row.id] ?? -1) -> \(value)")
-#endif
-            heights[row.id] = value
             indexes.insert(index)
         }
         guard !indexes.isEmpty else { return }
-        let anchor = following ? nil : topAnchor()
+        let anchor = following ? nil : steadyAnchor(avoiding: indexes)
+        for index in indexes {
+            let row = rows[index]
+#if DEBUG
+            ScrollLog.note("native reported \(row.id) \(heights[row.id] ?? -1) -> \(values[row.id] ?? -1)")
+#endif
+            heights[row.id] = values[row.id]
+        }
         quietly {
             noteHeights(indexes)
             if !jumping {
@@ -438,6 +435,22 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
         return (rows[index].id, top - table.rect(ofRow: index).minY)
     }
 
+    private func steadyAnchor(avoiding changed: IndexSet) -> (id: String, offset: CGFloat)? {
+        let top = clip.bounds.minY + insets.top
+        let middle = clip.bounds.midY
+        let visible = table.rows(in: clip.bounds)
+        var best: (index: Int, distance: CGFloat)?
+        for index in visible.location..<(visible.location + visible.length) where index < rows.count && !changed.contains(index) {
+            let distance = abs(table.rect(ofRow: index).midY - middle)
+            if let current = best, current.distance <= distance {
+                continue
+            }
+            best = (index, distance)
+        }
+        guard let index = best?.index else { return topAnchor() }
+        return (rows[index].id, top - table.rect(ofRow: index).minY)
+    }
+
     private func report() {
         guard attached, clip.bounds.height > 40 else { return }
         let distance = distanceToEnd
@@ -461,7 +474,7 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     private func refreshCells() {
         table.enumerateAvailableRowViews { rowView, index in
             guard index < rows.count, let cell = rowView.view(atColumn: 0) as? NativeHostedCell else { return }
-            cell.show(host(rows[index]))
+            cell.show(rows[index], generation: generation, host(rows[index]))
         }
     }
 
@@ -582,7 +595,10 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard row < rows.count else { return nil }
         let cell = tableView.makeView(withIdentifier: Self.cellID, owner: nil) as? NativeHostedCell ?? NativeHostedCell(identifier: Self.cellID)
-        cell.show(host(rows[row]))
+        let item = rows[row]
+        if !cell.shows(item, generation: generation) {
+            cell.show(item, generation: generation, host(item))
+        }
         return cell
     }
 
@@ -599,6 +615,9 @@ final class NativeChatTable: NSTableView {
 
 final class NativeHostedCell: NSTableCellView {
     private let controller = NSHostingController(rootView: AnyView(EmptyView()))
+    private var shownID: String?
+    private var shownState: NativeRowState?
+    private var shownGeneration = -1
 
     init(identifier: NSUserInterfaceItemIdentifier) {
         super.init(frame: .zero)
@@ -615,7 +634,14 @@ final class NativeHostedCell: NSTableCellView {
         nil
     }
 
-    func show(_ content: AnyView) {
+    func shows(_ row: NativeListRow, generation: Int) -> Bool {
+        shownID == row.id && shownGeneration == generation && shownState == row.state
+    }
+
+    func show(_ row: NativeListRow, generation: Int, _ content: AnyView) {
+        shownID = row.id
+        shownState = row.state
+        shownGeneration = generation
         controller.rootView = content
     }
 }

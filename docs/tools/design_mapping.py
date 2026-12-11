@@ -611,7 +611,7 @@ def user_bubble():
     row("Leading space", C(UMB, "margin: const EdgeInsets.only(bottom: Spacing.lg, left: Spacing.xxl),"), "left margin Spacing.xxl 48",
         S(CMV, "Spacer(minLength: 48)"), "48 minimum")
     row("Space below", C(UMB, "margin: const EdgeInsets.only(bottom: Spacing.lg, left: Spacing.xxl),"), "Spacing.lg 24",
-        S(MLV, ".padding(.bottom, message.isUser ? 24 : 16)"), "24")
+        S(MLV, ".padding(.bottom, message.isUser ? 24 : 16)", n=1, after="private func row(_ message: ChatMessage) -> some View {"), "24")
     row("Text", [C(UMB, "style: AppTypography.chatMessageStyle.copyWith("), C(UMB, "color: theme.chatBubbleUserText,"), apple("bodyLargeStyle", 17)],
         "chatMessageStyle 17, chatBubbleUserText", [S(MDK, "let size = (Metrics.userMessageSize * scale).rounded()"), S(MDK, "ForegroundColor(Palette.text)", n=1, after="static func user(")],
         "`userMessageSize` 17, `text`")
@@ -642,7 +642,7 @@ def assistant():
     section("Assistant message")
     copy_anchor = "static const Duration _copiedConfirmationDuration = Duration("
     row("No bubble, space below", C(AMW, "margin: const EdgeInsets.only(bottom: 16),"), "no fill, bottom 16",
-        S(MLV, ".padding(.bottom, message.isUser ? 24 : 16)"), "no fill, bottom 16")
+        S(MLV, ".padding(.bottom, message.isUser ? 24 : 16)", n=1, after="private func row(_ message: ChatMessage) -> some View {"), "no fill, bottom 16")
     row("Text", [C(MDS, "final chatBody = AppTypography.chatMessageStyle;"), C(MDS, "color: theme.textPrimary,", n=1, after="final bodyStyle = chatBody.copyWith(")],
         "chatMessageStyle 17, textPrimary", [S(MDK, "let size = (Metrics.messageSize * scale).rounded()", n=1, after="static func assistant("), S(MDK, "ForegroundColor(Palette.text)", n=1, after="static func assistant(")],
         "`messageSize` 17, `text`")
@@ -880,7 +880,7 @@ def message_list():
         S(MLV, ".scaledFrame(width: Metrics.type(40), height: Metrics.type(40))"), "`Metrics.type(40)`")
     row("Glyph", [C(CP, "'chevron.down',", n=1, after=button), C(CP, "const iconSize = IconSize.medium;"), C(EXT, "static const double medium = 16.0;")],
         "SF `chevron.down` 16 in textPrimary",
-        [S(MLV, 'Image(systemName: "chevron.down")'), S(MLV, ".appFont(size: Metrics.type(16))"), S(MLV, ".foregroundStyle(Palette.text)", n=1, after="private struct ScrollToLatestButton: View {")],
+        [S(MLV, 'Image(systemName: "chevron.down")'), S(MLV, ".appFont(size: Metrics.type(16))"), S(MLV, ".foregroundStyle(Palette.text)", n=1, after="struct ScrollToLatestButton: View {")],
         "`chevron.down` at `Metrics.type(16)` in `text`")
     row("Surface", [C(CP, "return NativeGlassIconButton(", n=1, after=button), C(CP, "? AdaptiveButtonStyle.filled", n=1, after=button)],
         "native glass circle; opaque surfaceContainerHighest fallback",
