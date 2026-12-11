@@ -107,6 +107,19 @@ profile() {
 summarise() {
   local name=$1 phases=$2
   [ -n "$recorder" ] || return 0
+  for _ in $(seq 1 90); do
+    ps -p "$recorder" >/dev/null 2>&1 || break
+    sleep 1
+  done
+  if ps -p "$recorder" >/dev/null 2>&1; then
+    echo "::warning::xctrace still running 90 s after the run; stopping it"
+    sudo pkill -INT -x xctrace || true
+    for _ in $(seq 1 90); do
+      ps -p "$recorder" >/dev/null 2>&1 || break
+      sleep 1
+    done
+    sudo pkill -KILL -x xctrace || true
+  fi
   wait "$recorder" || true
   recorder=""
   [ -d "$out/$name.trace" ] || return 0
@@ -144,7 +157,7 @@ measure() {
     echo "::warning::$name never reached settle"
   fi
   if [ "$profiled" = yes ]; then
-    wait_phase idle 120 && profile "$name" 140
+    wait_phase idle 120 && profile "$name" 110
   else
     wait_phase after-scroll 240 && sleep 4 && shot "$name-mid"
     wait_phase scroll-after-reload 240 && sleep 12 && shot "$name-after-reload"
