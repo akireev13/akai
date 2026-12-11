@@ -82,6 +82,7 @@ if [ -n "$wid" ]; then
   screencapture -x -o -l"$wid" "$out/mac-browser.png" || true
 fi
 screencapture -x "$out/mac-browser-screen.png" || true
+python3 .github/e2e/browser_address.py "$pid" "$docs" mac-browser "$out" google.com bbc.com/news=bbc localhost:8765=8765.box claude.ai 2>&1 | tee "$out/address.txt" || status=1
 cp "$docs"/mac-browser-*.txt "$docs/mac-browser.info" "$out/" 2>/dev/null || true
 quit
 python3 .github/e2e/browser_check.py "$out" mac-browser || status=1

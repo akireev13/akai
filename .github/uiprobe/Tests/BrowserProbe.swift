@@ -53,26 +53,26 @@ final class BrowserProbe: ProbeCase {
         try require(value("loc", in: trace) == "LT", "claude.ai placed the browser in \(value("loc", in: trace)), not LT")
         try require(runner.isEmpty || traced != runner, "claude.ai saw the runner's own address")
 
-        go("api.ipify.org")
+        try go("api.ipify.org")
         let echo = try pageText(timeout: 45) { $0.contains(".") && !$0.contains("loc=") }
         note("api.ipify.org: \(echo)")
         try require(echo.contains(cherry), "api.ipify.org saw \(echo)")
         shot("ipify")
 
-        go("http://ip-api.com/line/?fields=query,countryCode")
+        try go("http://ip-api.com/line/?fields=query,countryCode")
         let plain = try pageText(timeout: 45) { $0.contains("LT") || $0.contains(self.cherry) }
         note("plain http ip-api.com: \(plain)")
         try require(plain.contains(cherry), "A plain http page saw \(plain)")
         shot("plain-http")
 
-        go("files.localhost")
+        try go("files.localhost")
         let files = try pageText(timeout: 45) { $0.contains("Directory listing") }
         note("files.localhost: \(files.prefix(300))")
         try require(files.contains("outbox"), "files.localhost did not list the person's files: \(files.prefix(300))")
         try require((addressButton.value as? String ?? "").contains("files.localhost"), "The address bar shows \(addressButton.value as? String ?? "?") for the person's files")
         shot("files")
 
-        go("https://claude.ai/login")
+        try go("https://claude.ai/login")
         let login = try pageText(timeout: 60) { text in
             ["Google", "email", "Email", "Claude", "Verify", "human"].contains { text.contains($0) }
         }
@@ -124,6 +124,9 @@ final class BrowserProbe: ProbeCase {
         try require(app.state == .runningForeground, "The link left the app")
         _ = try? pageText(timeout: 30) { $0.contains("domain") }
         shot("chat-link-browser")
+        try go("example.org")
+        try require(waitFor(30) { (self.addressButton.value as? String ?? "").contains("example.org") }, "The typed address did not open: \(addressButton.value as? String ?? "?")")
+        shot("typed-address")
         tap(app.buttons["browser.close"])
         try require(waitGone(addressButton, timeout: 10), "Done did not close the browser")
 
@@ -171,10 +174,15 @@ final class BrowserProbe: ProbeCase {
         app.buttons["browser.address"]
     }
 
-    private func go(_ text: String) {
-        tap(addressButton)
+    private func go(_ text: String) throws {
+        wait(addressButton).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let field = app.textFields["browser.address.field"]
-        wait(field)
+        let focused = waitFor(5) { field.exists && (field.value(forKey: "hasKeyboardFocus") as? Bool ?? false) }
+        if !focused {
+            shot("address-not-focused")
+            tree("address-not-focused")
+        }
+        try require(focused, "A tap on the address bar did not put the cursor in it")
         let current = (field.value as? String) ?? ""
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
         field.typeText(text + "\n")
