@@ -26,7 +26,7 @@ final class NativeListModel {
 }
 
 struct NativeMessageList: View {
-    static let enabled = UserDefaults.standard.bool(forKey: "AkaiNativeList")
+    static let enabled = UserDefaults.standard.object(forKey: "AkaiNativeList") == nil || UserDefaults.standard.bool(forKey: "AkaiNativeList")
 
     let chatKey: String
     let savedMark: ChatScrollMark?
