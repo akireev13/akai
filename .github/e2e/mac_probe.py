@@ -1,4 +1,5 @@
 import argparse
+import ctypes
 import json
 import os
 import re
@@ -33,6 +34,35 @@ LIVE = ("queued", "running", "waiting_for_approval")
 THOUGHT_TITLES = ("Мысли", "Думаю", "Думал", "Thoughts", "Thinking", "Thought for")
 REASONING = "Отвечу подробно"
 CAPTURE_FROM = 105
+SHIFT = 0x20000
+COMMAND = 0x100000
+KEY_A = 0
+KEY_V = 9
+KEY_DELETE = 51
+COMPOSER_LIMIT = 12
+LONG_LINE = ("Да, звучит неплохо. Давай попробуем такую симуляцию прогнать на один год и посмотрим, как поведут себя зонты, войны и сажа, "
+             "что станет с климатом к концу года и где модель ошибается сильнее всего.")
+
+
+def press(code, flags=0):
+    for down in (True, False):
+        event = cg.CG.CGEventCreateKeyboardEvent(None, code, down)
+        cg.CG.CGEventSetFlags(event, flags)
+        cg.post(event)
+        time.sleep(0.02)
+
+
+def typing(text, interval=0.03):
+    for character in text:
+        units = character.encode("utf-16-le")
+        codes = (ctypes.c_uint16 * (len(units) // 2)).from_buffer_copy(units)
+        for down in (True, False):
+            event = cg.CG.CGEventCreateKeyboardEvent(None, 0, down)
+            cg.CG.CGEventKeyboardSetUnicodeString(event, len(codes), codes)
+            cg.CG.CGEventSetFlags(event, 0)
+            cg.post(event)
+            time.sleep(0.01)
+        time.sleep(interval)
 
 
 def key_order(key):
@@ -286,7 +316,7 @@ class Probe:
         runs = [run for run in self.runs() if run.get("behaviour") == "long" and run.get("created", 0) >= since]
         return runs[-1] if runs else None
 
-    def launch(self, style, tag=""):
+    def launch(self, style, tag="", extra=()):
         for folder in (self.docs, os.path.expanduser("~/Documents")):
             for name in ("macprobe.window", "macprobe.info", "probe-scroll.txt"):
                 try:
@@ -296,7 +326,7 @@ class Probe:
         self.style = style.lower() + tag
         log = open(os.path.join(self.out, f"app-{self.style}.log"), "w")
         arguments = [self.binary, "-AkaiHubURL", self.hub, "-AkaiHubKey", "macprobe", "-AkaiOpenChat", CHAT_A, "-AkaiSnapshot", "macprobe",
-                     "-AkaiWindow", "fit", "-AkaiScrollLog", "YES", "-AppleInterfaceStyle", style, "-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"]
+                     "-AkaiWindow", "fit", "-AkaiScrollLog", "YES", "-AppleInterfaceStyle", style, "-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] + list(extra)
         self.wheels = []
         self.launched_wall = time.time()
         self.process = subprocess.Popen(arguments, stdout=log, stderr=subprocess.STDOUT)
@@ -1307,10 +1337,208 @@ class Probe:
         self.note(f"{prefix} repeats ({kind}): {len(hangs)} of {repeat} left the app busy")
         self.quit()
 
+    def find_composer(self, view):
+        fields = [element for element in view.snap.elements if element.role in ("AXTextField", "AXTextArea") and element.w > 400 and element.h > 0]
+        return max(fields, key=lambda element: element.y + element.h) if fields else None
+
+    def composer_field(self, timeout=10):
+        view, ok = self.wait_for(lambda item: self.find_composer(item) is not None, timeout, 0.3)
+        return view, self.find_composer(view) if ok else None
+
+    def composer_frames(self, view):
+        return [element.describe() for element in view.snap.elements if element.role in ("AXTextField", "AXTextArea") and element.w > 400]
+
+    def field_height(self, settle=0.6):
+        time.sleep(settle)
+        view, field = self.composer_field(4)
+        return view, (round(field.h, 1) if field else None)
+
+    def clear_field(self):
+        press(KEY_A, COMMAND)
+        time.sleep(0.2)
+        press(KEY_DELETE)
+
+    def composer_variant(self, variant, style="Light"):
+        tag = f"-{variant}" if variant else ""
+        prefix = f"composer{tag}-{style.lower()}"
+        self.launch(style, tag, ["-AkaiComposerLines", variant] if variant else [])
+        view, field = self.composer_field(45)
+        if not field:
+            self.record(prefix, f"{prefix}.field", "mechanics", False, "Composer field is in the accessibility tree", f"{len(view.snap)} elements")
+            self.quit()
+            return
+        self.settle(6)
+        view, empty = self.field_height(0.2)
+        shots = [self.shot(f"{prefix}-empty")]
+        self.dump(view, f"{prefix}-empty")
+        cg.click(*field.center())
+        time.sleep(0.6)
+        heights = []
+        for line in range(1, 15):
+            if line > 1:
+                press(cg.KEY_RETURN, SHIFT)
+                time.sleep(0.3)
+            typing(f"Строка {line}", 0.02)
+            view, height = self.field_height()
+            heights.append(height)
+            if line in (1, 6, 12, 14):
+                shots.append(self.shot(f"{prefix}-lines-{line}"))
+        field = self.find_composer(view)
+        typed = field.value if field else None
+        lines_typed = typed.count("Строка") if isinstance(typed, str) else None
+        self.dump(view, f"{prefix}-lines-14")
+        self.note(f"{prefix}: field frames at 14 lines {self.composer_frames(view)}")
+        self.clear_field()
+        view, cleared = self.field_height(0.8)
+        shots.append(self.shot(f"{prefix}-cleared"))
+        typing(LONG_LINE, 0.02)
+        view, wrapped = self.field_height(0.8)
+        field = self.find_composer(view)
+        wrapped_value = field.value if field else None
+        shots.append(self.shot(f"{prefix}-wrapped"))
+        self.clear_field()
+        time.sleep(0.6)
+        paste = "\n".join(f"Вставка {index}: длинный текст из буфера обмена" for index in range(1, 21))
+        subprocess.run(["pbcopy"], input=paste.encode(), timeout=10)
+        press(KEY_V, COMMAND)
+        view, pasted = self.field_height(0.8)
+        shots.append(self.shot(f"{prefix}-pasted"))
+        before = time.time() - 1
+        press(cg.KEY_RETURN)
+        sent = self.sent(paste, before, 10)
+        view, after = self.field_height(1.2)
+        shots.append(self.shot(f"{prefix}-sent"))
+        one = heights[0]
+        steps = [round(b - a, 1) for a, b in zip(heights, heights[1:]) if a is not None and b is not None]
+        line_height = max(set(steps[:5]), key=steps[:5].count) if steps[:5] else None
+        detail = f"empty {empty}, lines 1–14 {heights}, cleared {cleared}, long line {wrapped}, pasted {pasted}, after send {after} (sent={sent}); typed lines {lines_typed}"
+        data = {"empty": empty, "lines": heights, "cleared": cleared, "wrapped": wrapped, "pasted": pasted, "after_send": after, "sent": sent, "line_height": line_height,
+                "typed_lines": lines_typed, "wrapped_value": wrapped_value}
+        near = lambda a, b: a is not None and b is not None and abs(a - b) <= 2
+        grows = line_height is not None and line_height > 8 and all(near(heights[index], one + index * line_height) for index in range(0, 6))
+        self.record(prefix, f"{prefix}.grow", "feature", grows, "Field grows by one line per line for lines 1–6", detail, data, shots)
+        capped = line_height is not None and near(heights[COMPOSER_LIMIT - 1], one + (COMPOSER_LIMIT - 1) * line_height) and near(heights[13], heights[COMPOSER_LIMIT - 1])
+        self.record(prefix, f"{prefix}.cap", "feature", capped, f"Field stops at {COMPOSER_LIMIT} lines (14 typed)", f"line {line_height} pt; 12 lines {heights[COMPOSER_LIMIT - 1]}, 14 lines {heights[13]}")
+        self.record(prefix, f"{prefix}.empty", "feature", near(empty, one), "Empty field (placeholder) is one line high", f"empty {empty}, one line {one}")
+        self.record(prefix, f"{prefix}.cleared", "feature", near(cleared, one), "Clearing the text brings the field back to one line", f"cleared {cleared}, one line {one}")
+        self.record(prefix, f"{prefix}.wrapped", "feature", line_height is not None and wrapped is not None and wrapped >= one + line_height - 2,
+                    "A long wrapped line makes the field taller", f"long line {wrapped}, one line {one}")
+        self.record(prefix, f"{prefix}.pasted", "feature", near(pasted, heights[COMPOSER_LIMIT - 1]), "Pasting 20 lines grows the field to its limit at once", f"pasted {pasted}, limit {heights[COMPOSER_LIMIT - 1]}")
+        self.record(prefix, f"{prefix}.sent", "feature", sent and near(after, one), "After sending the field is one line again", f"sent={sent}, after {after}, one line {one}")
+        self.quit()
+
+    def field_value(self):
+        view, field = self.composer_field(4)
+        value = field.value if field else None
+        return view, value if isinstance(value, str) else ""
+
+    def drafts_check(self):
+        prefix = "drafts"
+        self.launch("Light", "-drafts")
+        view, field = self.composer_field(45)
+        if not field:
+            self.record(prefix, f"{prefix}.field", "mechanics", False, "Composer field is in the accessibility tree", f"{len(view.snap)} elements")
+            self.quit()
+            return
+        self.settle(6)
+        view, field = self.composer_field(6)
+        text_a, text_b = "Черновик А на Маке", "Черновик Б на Маке"
+        cg.click(*field.center())
+        time.sleep(0.5)
+        typing(text_a, 0.02)
+        view, typed_a = self.field_value()
+        shots = [self.shot(f"{prefix}-a-typed")]
+        view, opened_b = self.open_chat(view, CHAT_B, "Б")
+        view, in_b = self.field_value()
+        shots.append(self.shot(f"{prefix}-b-opened"))
+        self.record(prefix, f"{prefix}.b-empty", "feature", in_b == "", "Chat B's field is empty after typing in chat A",
+                    f"opened B {opened_b}; A typed {typed_a!r}; B field {in_b!r}", {}, shots[-1:])
+        typing(text_b, 0.02)
+        view, typed_b = self.field_value()
+        focused_b = typed_b == text_b
+        if not focused_b:
+            self.note(f"typing right after opening B gave {typed_b!r}; clicking the field")
+            view, field = self.composer_field(4)
+            cg.click(*field.center())
+            time.sleep(0.5)
+            typing(text_b, 0.02)
+            view, typed_b = self.field_value()
+        self.record(prefix, f"{prefix}.focus", "feature", focused_b, "Opening a chat puts the caret in its field", f"typed without a click: {typed_b!r}")
+        view, opened_a = self.open_chat(view, CHAT_A, "А")
+        view, back_a = self.field_value()
+        shots.append(self.shot(f"{prefix}-a-back"))
+        self.record(prefix, f"{prefix}.a-back", "feature", back_a == text_a, "Chat A shows its own draft after coming back from B",
+                    f"opened A {opened_a}; A field {back_a!r}", {}, shots[-1:])
+        typing("!", 0.02)
+        view, appended = self.field_value()
+        shots.append(self.shot(f"{prefix}-a-appended"))
+        self.record(prefix, f"{prefix}.caret", "feature", appended == text_a + "!", "Typing after coming back continues at the end of the draft",
+                    f"after typing «!» without a click: {appended!r}", {}, shots[-1:])
+        view, opened_b = self.open_chat(view, CHAT_B, "Б")
+        view, back_b = self.field_value()
+        shots.append(self.shot(f"{prefix}-b-back"))
+        self.record(prefix, f"{prefix}.b-back", "feature", back_b == text_b, "Chat B keeps its own draft", f"opened B {opened_b}; B field {back_b!r}", {}, shots[-1:])
+        view, one = self.field_height(0.3)
+        view, _ = self.open_chat(view, CHAT_A, "А")
+        time.sleep(0.6)
+        for line in ("Вторая строка черновика", "Третья строка черновика", "Четвёртая строка черновика"):
+            press(cg.KEY_RETURN, SHIFT)
+            typing(line, 0.02)
+        view, tall = self.field_height(0.8)
+        view, _ = self.open_chat(view, CHAT_B, "Б")
+        view, short = self.field_height(1.0)
+        shots.append(self.shot(f"{prefix}-b-short"))
+        view, _ = self.open_chat(view, CHAT_A, "А")
+        view, restored = self.field_height(1.0)
+        view, value = self.field_value()
+        shots.append(self.shot(f"{prefix}-a-tall"))
+        heights_ok = None not in (one, tall, short, restored) and tall >= one * 3.5 and abs(short - one) <= 2 and abs(restored - tall) <= 2
+        self.record(prefix, f"{prefix}.height", "feature", heights_ok, "A restored four-line draft gets its full height back and a one-line draft shrinks the field",
+                    f"one line {one}; A after typing 4 lines {tall}; B after switching {short}; A after coming back {restored}; A lines {value.count(chr(10)) + 1}",
+                    {"one": one, "tall": tall, "short": short, "restored": restored}, shots[-2:])
+        for session, marker in ((CHAT_A, None), (CHAT_B, "Б")):
+            if marker:
+                view, _ = self.open_chat(view, session, marker)
+            view, field = self.composer_field(4)
+            if field:
+                cg.click(*field.center())
+                time.sleep(0.3)
+                self.clear_field()
+                time.sleep(0.5)
+        self.quit()
+
+    def run_composer(self):
+        variants = [item for item in (os.environ.get("MAC_PROBE_VARIANTS") or "").split(",") if item] or [""]
+        for variant in variants:
+            try:
+                self.log(f"— composer {variant or 'default'}")
+                self.composer_variant(variant)
+            except Exception as error:
+                self.record("composer", f"composer-{variant}.error", "mechanics", False, "Composer check crashed", f"{type(error).__name__}: {error}")
+                traceback.print_exc()
+                self.quit()
+        try:
+            self.composer_variant(variants[-1], "Dark")
+        except Exception as error:
+            self.record("composer", "composer-dark.error", "mechanics", False, "Composer check crashed", f"{type(error).__name__}: {error}")
+            traceback.print_exc()
+            self.quit()
+        if os.environ.get("MAC_PROBE_DRAFTS", "yes") != "no":
+            try:
+                self.drafts_check()
+            except Exception as error:
+                self.record("drafts", "drafts.error", "mechanics", False, "Drafts check crashed", f"{type(error).__name__}: {error}")
+                traceback.print_exc()
+                self.quit()
+
     def run(self):
         self.log(f"display {self.display}, AXIsProcessTrusted={trusted()}, preflight {cg.preflight()}, pillow={Image is not None}")
         mode = os.environ.get("MAC_PROBE_ONLY") or ""
         repeat = int(os.environ.get("MAC_PROBE_REPEAT") or 3)
+        if mode == "composer":
+            self.run_composer()
+            self.write()
+            return
         if mode == "quiet":
             self.quiet(repeat)
             self.write()

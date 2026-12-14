@@ -43,6 +43,9 @@ case "${GITHUB_REF_NAME:-}" in
     export MAC_PROBE_ONLY=${MAC_PROBE_ONLY:-combo}
     export MAC_PROBE_REPEAT=${MAC_PROBE_REPEAT:-3}
     ;;
+  check/macprobe-composer-*)
+    export MAC_PROBE_ONLY=${MAC_PROBE_ONLY:-composer}
+    ;;
 esac
 case "${GITHUB_REF_NAME:-}" in
   *-nomomentum*) export MAC_PROBE_GESTURE=${MAC_PROBE_GESTURE:-nomomentum} ;;
