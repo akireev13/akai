@@ -986,7 +986,7 @@ def sidebar():
     row("Working chat", [C(CT, "} else if (isLoading || isGenerating) {"), C(CT, "child: AdaptiveProgressIndicator(", n=1, after="} else if (isLoading || isGenerating) {"),
                          C(CT, "width: IconSize.sm,", n=1, after="} else if (isLoading || isGenerating) {")],
         "a 16 spinner in place of the date while the server generates",
-        [S(CHL, "let status: ChatStatus = state == .working ? .working : (unread ? .ready : .idle)"), S(CHL, ".scaledFrame(width: Metrics.sidebar(14), height: Metrics.sidebar(14))"),
+        [S(CHL, "let status: ChatStatus = state == .working ? .working : (state == .background ? .background : (unread ? .ready : .idle))"), S(CHL, ".scaledFrame(width: Metrics.sidebar(14), height: Metrics.sidebar(14))"),
          S(CHL, "PulsingMark(pulsing: !reduceMotion)"), S(CHL, "animation.toValue = 0.35"), S(CHL, "static let duration: CFTimeInterval = 0.6"), S(STORE, "func activity(for conversation: Conversation) -> Activity {")],
         "the AK.AI mark sidebar(14) before the title, pulsing (opacity 1 → 0.35 and back, 0.6 s each way, run by Core Animation; still under Reduce Motion), "
         "while the chat has a running run (the server's `runs` or the device's own); the date stays",
@@ -1639,10 +1639,12 @@ def background_work():
         "tapping the title opens “Background work” / «Фоновая работа» (a sheet on the iPhone, a popover on the Mac): per command terminal, the description type(15) medium, “Command · 4:12” type(13) `secondaryText` with a live timer, and its own Stop; 12 apart, 14 above and below, a hairline under each; it closes when the last command stops",
         t3 + "`ThreadBackgroundWorkSheet.tsx`: title `Background work`, rows with a symbol, the label (text-sm medium) and the kind (text-xs muted), gap 12, py 14, border-b; empty `Nothing running in the background.`. **Deviation.** Each row has its own Stop (the server stops one command by `task_id`), the sheet closes instead of showing the empty text, and the timer comes from T3's web banner and Claude's desktop task chips.")
     row("Chat with background work", None, "— (no such state)",
-        [S(CHL, "case .background:", n=1, after=chat_row), S(CHL, 'Image(systemName: "terminal")'), S(CHL, ".foregroundStyle(Palette.secondaryText)", n=1, after=(chat_row, "case .background:")),
-         S(CHL, ".appFont(size: Metrics.sidebar(15))", n=1, after=(chat_row, "case .background:")), S(STORE, "return conversation.background.isEmpty ? .idle : .background"), xc("Running in the background", "Работает в фоне")],
-        "terminal sidebar(15) in `secondaryText` in a sidebar(16) box in place of the date while the chat has background commands and no run; the row's value “Running in the background” / «Работает в фоне»",
-        t3 + "the sidebar shows a grey `Waiting` dot while background work holds a thread (apps/web/src/components/Sidebar.logic.ts:1023-1139). **Deviation.** AK.AI marks chat states with glyphs in place of the date, so it shows the line's terminal glyph instead of a dot.")
+        [S(CHL, "let status: ChatStatus = state == .working ? .working : (state == .background ? .background : (unread ? .ready : .idle))"),
+         S(CHL, "case .working, .background:", n=1, after="struct ChatStatusMark: View {"),
+         S(CHL, '.help(status == .background ? Text("Running in the background") : Text("Claude is working"))'),
+         S(CHL, "case .idle, .working, .background:", n=1, after=chat_row), S(STORE, "return conversation.background.isEmpty ? .idle : .background"), xc("Running in the background", "Работает в фоне")],
+        "the pulsing AK.AI mark left of the name, as while Claude answers, with the time on the right, while the chat has background commands and no run; on the project screen and on a collapsed group's header too; tooltip and the row's value “Running in the background” / «Работает в фоне»",
+        t3 + "the sidebar shows a grey `Waiting` dot while background work holds a thread (apps/web/src/components/Sidebar.logic.ts:1023-1139). **Deviation.** Ilya's spec (Task 2): background work is shown with the same pulsing mark as an answer in progress, so one look means «Claude is busy»; the tooltip and VoiceOver still tell them apart.")
     row("Unread chat, spoken", None, "—",
         [S(CHL, '.accessibilityValue(state == .idle && unread ? Text("Unread") : activityLabel(state))'), xc("Unread", "Не прочитано")],
         "the row's value “Unread” / «Не прочитано» while it shows the unread dot", "AK.AI's own: VoiceOver and the probes read the dot.")
