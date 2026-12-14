@@ -14,7 +14,7 @@ extension HubSession {
 
 extension HubSession: Encodable {
     enum EncodingKeys: String, CodingKey {
-        case id, title, preview, last_active, pinned, unread, archived, hidden, project_id, level, effort
+        case id, title, preview, last_active, pinned, unread, archived, hidden, project_id, group_id, group_by, level, effort
     }
 
     func encode(to encoder: Encoder) throws {
@@ -28,6 +28,8 @@ extension HubSession: Encodable {
         try c.encode(archived, forKey: .archived)
         try c.encode(hidden, forKey: .hidden)
         try c.encodeIfPresent(projectID, forKey: .project_id)
+        try c.encodeIfPresent(groupID, forKey: .group_id)
+        try c.encodeIfPresent(groupBy, forKey: .group_by)
         try c.encodeIfPresent(level, forKey: .level)
         try c.encodeIfPresent(effort, forKey: .effort)
     }

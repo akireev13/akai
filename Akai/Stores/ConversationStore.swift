@@ -572,6 +572,15 @@ final class ConversationStore {
             }
             return
         }
+        if event.event == "project.updated" {
+            if let projectID = event.projectID {
+                Task {
+                    await ProjectStore.shared.refresh(projectID)
+                }
+            }
+            refreshList()
+            return
+        }
         guard let sessionID = event.sessionID else { return }
         switch event.event {
         case "run.created":
@@ -592,11 +601,18 @@ final class ConversationStore {
             let tasks = event.background ?? []
             update(sessionID, save: false) { $0.background = tasks }
         case "session.updated":
+            if event.carriesGroup {
+                let groupID = event.groupID
+                let groupBy = event.groupBy
+                regroup([sessionID]) { $0.groupID = groupID; $0.groupBy = groupBy }
+            }
             if let level = event.level {
                 let effort = event.effort
                 update(sessionID) { $0.level = level; $0.effort = effort }
             }
-            refreshMe()
+            if event.level != nil || !event.carriesGroup {
+                refreshMe()
+            }
         default:
             break
         }
@@ -792,11 +808,25 @@ final class ConversationStore {
             throw error
         }
         withAnimation {
-            update(conversation.id) { $0.projectID = projectID }
+            update(conversation.id) { $0.projectID = projectID; $0.groupID = nil; $0.groupBy = nil }
         }
         Task {
             await ProjectStore.shared.load()
         }
+    }
+
+    func conversation(_ id: String) -> Conversation? {
+        conversations.first { $0.id == id } ?? (selectedConversation?.id == id ? selectedConversation : nil)
+    }
+
+    func regroup(_ ids: [String], _ change: (inout Conversation) -> Void) {
+        guard !ids.isEmpty else { return }
+        withAnimation(.easeOut(duration: 0.25)) {
+            for id in ids {
+                update(id, save: false, change)
+            }
+        }
+        ChatCache.saveConversations(conversations)
     }
 
     func removeProjectChats(_ projectID: String) {

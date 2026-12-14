@@ -1651,6 +1651,16 @@
         }
       }
     },
+    "Couldn't change the group": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось изменить группу"
+          }
+        }
+      }
+    },
     "Couldn't change the project": {
       "localizations": {
         "ru": {
@@ -1807,6 +1817,16 @@
         }
       }
     },
+    "Delete Group": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить группу"
+          }
+        }
+      }
+    },
     "Delete Project": {
       "localizations": {
         "ru": {
@@ -1823,6 +1843,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Удалить скилл"
+          }
+        }
+      }
+    },
+    "Delete the group %@?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить группу «%@»?"
           }
         }
       }
@@ -2583,6 +2613,26 @@
         }
       }
     },
+    "Group": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Группа"
+          }
+        }
+      }
+    },
+    "Group name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название группы"
+          }
+        }
+      }
+    },
     "Hello": {
       "localizations": {
         "ru": {
@@ -2769,6 +2819,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Перемещено: %lld"
+          }
+        }
+      }
+    },
+    "Its chats stay in the project, under No Group.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чаты группы останутся в проекте, в блоке «Без группы»."
           }
         }
       }
@@ -3155,6 +3215,16 @@
         }
       }
     },
+    "New Group…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая группа…"
+          }
+        }
+      }
+    },
     "New Project": {
       "localizations": {
         "ru": {
@@ -3215,12 +3285,32 @@
         }
       }
     },
+    "New group": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая группа"
+          }
+        }
+      }
+    },
     "New project": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Новый проект"
+          }
+        }
+      }
+    },
+    "No Group": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без группы"
           }
         }
       }
@@ -4095,6 +4185,16 @@
         }
       }
     },
+    "Rename group": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переименовать группу"
+          }
+        }
+      }
+    },
     "Rename project": {
       "localizations": {
         "ru": {
@@ -4903,6 +5003,16 @@
         }
       }
     },
+    "The chat goes into this group. Up to 40 characters.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чат попадёт в эту группу. До 40 символов."
+          }
+        }
+      }
+    },
     "The chat keeps its messages and works without the project's settings from the next message.": {
       "localizations": {
         "ru": {
@@ -5233,6 +5343,16 @@
         }
       }
     },
+    "This chat is no longer in the project. The list is up to date now.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этого чата уже нет в проекте. Список обновлён."
+          }
+        }
+      }
+    },
     "This code has expired.": {
       "localizations": {
         "ru": {
@@ -5343,6 +5463,16 @@
         }
       }
     },
+    "This group no longer exists. The list is up to date now.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этой группы уже нет. Список обновлён."
+          }
+        }
+      }
+    },
     "This is not an address on the internet. Example: https://mcp.example.com/mcp": {
       "localizations": {
         "ru": {
@@ -5379,6 +5509,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Страница не открылась."
+          }
+        }
+      }
+    },
+    "This project already has a group with this name.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В проекте уже есть группа с таким названием."
           }
         }
       }
@@ -5679,6 +5819,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "До 40 латинских букв, цифр, - или _; начинается с буквы или цифры."
+          }
+        }
+      }
+    },
+    "Up to 40 characters.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "До 40 символов."
           }
         }
       }

@@ -10,6 +10,8 @@ final class ProjectStore {
 
     var projects: [HubProject] = []
     private(set) var macs: [HubMac] = []
+    private(set) var pendingGroups: [String: [HubProjectGroup]] = [:]
+    var groupFailure: ProjectGroupFailure?
 
     @ObservationIgnored private var loading = false
     @ObservationIgnored private var changes = 0
@@ -34,15 +36,36 @@ final class ProjectStore {
         return UserDefaults.standard.bool(forKey: Self.enabledKey)
     }
 
+    var groupsEnabled: Bool {
+        guard enabled else { return false }
+#if DEBUG
+        if DemoMode.isOn {
+            return true
+        }
+#endif
+        return SpeechCapabilities.shared.flag("hub_groups") == true
+    }
+
     func project(_ id: String?) -> HubProject? {
         guard let id else { return nil }
         return projects.first { $0.id == id }
+    }
+
+    func groups(of project: HubProject) -> [HubProjectGroup] {
+        let pending = (pendingGroups[project.id] ?? []).filter { item in !project.groups.contains { $0.id == item.id } }
+        return project.groups + pending
+    }
+
+    func isPending(_ group: HubProjectGroup) -> Bool {
+        pendingGroups.values.contains { $0.contains { $0.id == group.id } }
     }
 
     func reset() {
         changes += 1
         projects = []
         macs = []
+        pendingGroups = [:]
+        groupFailure = nil
         UserDefaults.standard.removeObject(forKey: Self.enabledKey)
     }
 
@@ -268,6 +291,181 @@ final class ProjectStore {
     }
 #endif
 
+    func setGroup(_ chat: Conversation, to groupID: String?) {
+        let chats = ConversationStore.shared
+        let current = chats.conversation(chat.id) ?? chat
+        guard let projectID = current.projectID, current.groupID != groupID else { return }
+        let before = (current.groupID, current.groupBy)
+        Haptics.shared.selection()
+        clearGroupFailure(projectID)
+        changes += 1
+        chats.regroup([chat.id]) { $0.groupID = groupID; $0.groupBy = groupID == nil ? nil : "person" }
+        Task {
+            do {
+                try await require().setSessionGroup(chat.id, to: groupID)
+                changes += 1
+                await refresh(projectID)
+            } catch {
+                chats.regroup([chat.id]) { $0.groupID = before.0; $0.groupBy = before.1 }
+                groupFailed(projectID, error)
+            }
+        }
+    }
+
+    func createGroup(named name: String, for chat: Conversation) {
+        let chats = ConversationStore.shared
+        let current = chats.conversation(chat.id) ?? chat
+        let cleaned = HubProjectGroup.clean(name)
+        guard let projectID = current.projectID, let project = project(projectID), HubProjectGroup.fits(cleaned) else { return }
+        let before = (current.groupID, current.groupBy)
+        Haptics.shared.selection()
+        clearGroupFailure(projectID)
+        changes += 1
+        let existing = groups(of: project).first { HubProjectGroup.same($0.name, cleaned) }
+        let pending = existing == nil ? HubProjectGroup(id: "pending-" + UUID().uuidString, name: cleaned, createdAt: .now) : nil
+        let target = existing?.id ?? pending?.id ?? ""
+        if let pending {
+            withAnimation(.easeOut(duration: 0.25)) {
+                pendingGroups[projectID, default: []].append(pending)
+            }
+        }
+        chats.regroup([chat.id]) { $0.groupID = target; $0.groupBy = "person" }
+        Task {
+            do {
+                let change = try await require().createGroup(projectID, name: cleaned, sessionID: chat.id)
+                changes += 1
+                withAnimation(.easeOut(duration: 0.25)) {
+                    store(change.project)
+                    dropPending(pending, in: projectID)
+                    if let session = change.session {
+                        chats.regroup([chat.id]) { $0.groupID = session.groupID; $0.groupBy = session.groupBy }
+                    } else if let group = change.group {
+                        chats.regroup([chat.id]) { $0.groupID = group.id; $0.groupBy = "person" }
+                    }
+                }
+                if change.project == nil {
+                    await refresh(projectID)
+                }
+            } catch {
+                withAnimation(.easeOut(duration: 0.25)) {
+                    dropPending(pending, in: projectID)
+                }
+                chats.regroup([chat.id]) { $0.groupID = before.0; $0.groupBy = before.1 }
+                groupFailed(projectID, error)
+            }
+        }
+    }
+
+    func renameGroup(_ group: HubProjectGroup, in project: HubProject, to name: String) {
+        let cleaned = HubProjectGroup.clean(name)
+        guard HubProjectGroup.fits(cleaned), cleaned != group.name, !isPending(group) else { return }
+        let projectID = project.id
+        clearGroupFailure(projectID)
+        changes += 1
+        editGroups(projectID) { groups in
+            if let index = groups.firstIndex(where: { $0.id == group.id }) {
+                groups[index].name = cleaned
+            }
+        }
+        Task {
+            do {
+                let change = try await require().renameGroup(projectID, group: group.id, to: cleaned)
+                changes += 1
+                if let updated = change.project {
+                    store(updated)
+                } else {
+                    await refresh(projectID)
+                }
+            } catch {
+                editGroups(projectID) { groups in
+                    if let index = groups.firstIndex(where: { $0.id == group.id }) {
+                        groups[index].name = group.name
+                    }
+                }
+                groupFailed(projectID, error)
+            }
+        }
+    }
+
+    func deleteGroup(_ group: HubProjectGroup, in project: HubProject) {
+        guard !isPending(group) else { return }
+        let projectID = project.id
+        let chats = ConversationStore.shared
+        let members = chats.conversations.filter { $0.projectID == projectID && $0.groupID == group.id }
+        let restore = Dictionary(uniqueKeysWithValues: members.map { ($0.id, $0.groupBy) })
+        let position = self.project(projectID)?.groups.firstIndex { $0.id == group.id }
+        Haptics.shared.mediumTap()
+        clearGroupFailure(projectID)
+        changes += 1
+        editGroups(projectID) { groups in
+            groups.removeAll { $0.id == group.id }
+        }
+        chats.regroup(members.map(\.id)) { $0.groupID = nil; $0.groupBy = nil }
+        Task {
+            do {
+                let change = try await require().deleteGroup(projectID, group: group.id)
+                changes += 1
+                if let updated = change.project {
+                    store(updated)
+                } else {
+                    await refresh(projectID)
+                }
+            } catch {
+                if case HubError.server(let status, _, _) = error, status == 404 {
+                    await refresh(projectID)
+                    return
+                }
+                editGroups(projectID) { groups in
+                    if !groups.contains(where: { $0.id == group.id }) {
+                        groups.insert(group, at: min(position ?? groups.count, groups.count))
+                    }
+                }
+                chats.regroup(Array(restore.keys)) { conversation in
+                    if conversation.groupID == nil {
+                        conversation.groupID = group.id
+                        conversation.groupBy = restore[conversation.id] ?? nil
+                    }
+                }
+                groupFailed(projectID, error)
+            }
+        }
+    }
+
+    func clearGroupFailure(_ projectID: String? = nil) {
+        guard let failure = groupFailure, projectID == nil || failure.projectID == projectID else { return }
+        withAnimation {
+            groupFailure = nil
+        }
+    }
+
+    private func editGroups(_ projectID: String, _ change: (inout [HubProjectGroup]) -> Void) {
+        guard let index = projects.firstIndex(where: { $0.id == projectID }) else { return }
+        withAnimation(.easeOut(duration: 0.25)) {
+            change(&projects[index].groups)
+        }
+        ChatCache.saveProjects(projects)
+    }
+
+    private func dropPending(_ group: HubProjectGroup?, in projectID: String) {
+        guard let group else { return }
+        pendingGroups[projectID]?.removeAll { $0.id == group.id }
+        if pendingGroups[projectID]?.isEmpty == true {
+            pendingGroups[projectID] = nil
+        }
+    }
+
+    private func groupFailed(_ projectID: String, _ error: Error) {
+        AccountStore.shared.handle(error)
+        withAnimation {
+            groupFailure = ProjectGroupFailure(projectID: projectID, failure: ProjectFailure.describe(error))
+        }
+        if case HubError.server(let status, _, _) = error, status == 404 || status == 409 {
+            Task {
+                await refresh(projectID)
+            }
+        }
+    }
+
     func loadMacs() async throws {
         do {
             let list = try await require().macs()
@@ -292,6 +490,11 @@ final class ProjectStore {
     }
 }
 
+struct ProjectGroupFailure: Equatable {
+    var projectID: String
+    var failure: ConnectionsFailure
+}
+
 enum ProjectFailure {
     static func describe(_ error: Error) -> ConnectionsFailure {
         if error is URLError {
@@ -309,6 +512,12 @@ enum ProjectFailure {
             return ConnectionsFailure(message: String(localized: "Claude is still working in this chat. Move it when the answer is finished."))
         case "project_not_found":
             return ConnectionsFailure(message: String(localized: "This project no longer exists."))
+        case "group_exists":
+            return ConnectionsFailure(message: String(localized: "This project already has a group with this name."))
+        case "group_not_found":
+            return ConnectionsFailure(message: String(localized: "This group no longer exists. The list is up to date now."))
+        case "session_not_found":
+            return ConnectionsFailure(message: String(localized: "This chat is no longer in the project. The list is up to date now."))
         case "not_found":
             return ConnectionsFailure(message: String(localized: "It's already gone. The list is up to date now."))
         case "invalid_skill":

@@ -342,7 +342,7 @@ struct ConversationHistoryList: View {
         let selected = selectedConversation?.id == conversation.id
         let unread = conversation.unread && !selected
         let state = activity(conversation)
-        let status: ChatStatus = state == .working ? .working : (unread ? .ready : .idle)
+        let status: ChatStatus = state == .working ? .working : (state == .background ? .background : (unread ? .ready : .idle))
         return Button(action: { onTap(conversation) }) {
             HStack(spacing: 8) {
                 if status != .idle {
@@ -363,13 +363,6 @@ struct ConversationHistoryList: View {
                         .scaledFrame(width: Metrics.sidebar(16), height: Metrics.sidebar(16))
                         .help(Text("Waiting for your answer"))
                         .transition(.opacity)
-                case .background:
-                    Image(systemName: "terminal")
-                        .appFont(size: Metrics.sidebar(15))
-                        .foregroundStyle(Palette.secondaryText)
-                        .scaledFrame(width: Metrics.sidebar(16), height: Metrics.sidebar(16))
-                        .help(Text("Running in the background"))
-                        .transition(.opacity)
                 case .queued:
                     Image(systemName: "clock")
                         .appFont(size: Metrics.sidebar(15))
@@ -377,7 +370,7 @@ struct ConversationHistoryList: View {
                         .scaledFrame(width: Metrics.sidebar(16), height: Metrics.sidebar(16))
                         .help(Text("Queued"))
                         .transition(.opacity)
-                case .idle, .working:
+                case .idle, .working, .background:
                     Text(verbatim: RecencyStamp.text(conversation.updatedAt))
                         .appFont(size: Metrics.sidebar(15))
                         .monospacedDigit()
@@ -442,7 +435,7 @@ struct ConversationHistoryList: View {
     }
 }
 
-private func activityLabel(_ state: ConversationStore.Activity) -> Text {
+func activityLabel(_ state: ConversationStore.Activity) -> Text {
     switch state {
     case .working:
         return Text("Claude is working")
@@ -563,6 +556,7 @@ private struct SidebarRowStyle: ButtonStyle {
 enum ChatStatus {
     case idle
     case working
+    case background
     case ready
 }
 
@@ -572,7 +566,7 @@ struct ChatStatusMark: View {
 
     var body: some View {
         switch status {
-        case .working:
+        case .working, .background:
             Color.clear
                 .scaledFrame(width: Metrics.sidebar(14), height: Metrics.sidebar(14))
                 .overlay {
@@ -580,7 +574,7 @@ struct ChatStatusMark: View {
                         .allowsHitTesting(false)
                 }
                 .contentShape(Rectangle())
-                .help(Text("Claude is working"))
+                .help(status == .background ? Text("Running in the background") : Text("Claude is working"))
                 .accessibilityHidden(true)
         case .ready:
             Circle()

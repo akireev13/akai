@@ -46,10 +46,6 @@ struct ProjectView: View {
         width >= ProjectLook.wideLayout
     }
 
-    private var chats: [Conversation] {
-        conversationStore.conversations.filter { $0.projectID == project.id }.sorted { $0.updatedAt > $1.updatedAt }
-    }
-
     private var showsFolders: Bool {
 #if DEBUG
         if DemoMode.isOn {
@@ -102,6 +98,9 @@ struct ProjectView: View {
         .accessibilityIdentifier("project.screen")
         .task(id: project.id) {
             await projectStore.refresh(project.id)
+        }
+        .onDisappear {
+            projectStore.clearGroupFailure(project.id)
         }
         .projectDialogs($action)
         .sheet(isPresented: $editingInstructions) {
@@ -257,87 +256,23 @@ struct ProjectView: View {
 
     @ViewBuilder
     private var failureCard: some View {
-        if let failure {
-            ProjectFailureCard(failure: failure) {
+        if let shown = failure ?? groupFailure {
+            ProjectFailureCard(failure: shown) {
                 withAnimation {
-                    self.failure = nil
+                    failure = nil
                 }
+                projectStore.clearGroupFailure(project.id)
             }
         }
+    }
+
+    private var groupFailure: ConnectionsFailure? {
+        guard let item = projectStore.groupFailure, item.projectID == project.id else { return nil }
+        return item.failure
     }
 
     private var chatsSection: some View {
-        ConnectionsSection(title: Text("Chats"), card: ProjectLook.card) {
-            if chats.isEmpty {
-                ConnectionsRowFrame {
-                    ConnectionsGlyph(systemImage: "bubble.left.and.bubble.right")
-                    ConnectionsTexts(title: Text("No chats yet"), subtitle: Text("Write below to start the first one. Every chat here works with the project's instructions, skills, files and folders."))
-                }
-            } else {
-                ForEach(Array(chats.enumerated()), id: \.element.id) { index, chat in
-                    if index > 0 {
-                        ConnectionsSeparator()
-                    }
-                    chatRow(chat)
-                }
-            }
-        }
-    }
-
-    private func chatRow(_ chat: Conversation) -> some View {
-        let state = conversationStore.activity(for: chat)
-        return Button(action: {
-            Task {
-                await conversationStore.selectConversation(chat)
-            }
-        }) {
-            ConnectionsRowFrame {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: chat.name)
-                        .appFont(size: ConnectionsLook.titleSize, weight: chat.unread ? .semibold : .regular)
-                        .foregroundStyle(Palette.text)
-                        .lineLimit(1)
-                    let preview = ChatPreview.plain(chat.preview)
-                    if !preview.isEmpty {
-                        Text(verbatim: preview)
-                            .appFont(size: ConnectionsLook.smallSize)
-                            .foregroundStyle(Palette.secondaryText)
-                            .lineLimit(1)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                Group {
-                    switch state {
-                    case .working:
-                        ProgressView()
-                            .controlSize(.small)
-                    case .waiting:
-                        Image(systemName: "hand.raised.fill")
-                            .foregroundStyle(Palette.warning)
-                    case .queued:
-                        Image(systemName: "clock")
-                            .foregroundStyle(Palette.secondaryText)
-                    case .background:
-                        Image(systemName: "terminal")
-                            .foregroundStyle(Palette.secondaryText)
-                            .help(Text("Running in the background"))
-                    case .idle:
-                        Text(verbatim: RecencyStamp.text(chat.updatedAt))
-                            .monospacedDigit()
-                            .foregroundStyle(Palette.secondaryText)
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
-                }
-                .appFont(size: ConnectionsLook.smallSize)
-                .padding(.leading, ConnectionsLook.trailingGap)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: chat.name))
-        .accessibilityIdentifier("project.chat")
+        ProjectChatsSection(project: project, conversationStore: conversationStore)
     }
 
     @ViewBuilder

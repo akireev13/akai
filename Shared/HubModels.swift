@@ -185,10 +185,12 @@ struct HubSession: Decodable, Identifiable, Hashable {
     var runs: [HubRunRef]
     var background: [HubBackgroundTask]
     var projectID: String?
+    var groupID: String?
+    var groupBy: String?
     var level: String?
     var effort: String?
 
-    init(id: String, title: String, preview: String = "", updatedAt: Date = .now, pinned: Bool = false, unread: Bool = false, runs: [HubRunRef] = [], background: [HubBackgroundTask] = [], projectID: String? = nil, level: String? = nil, effort: String? = nil) {
+    init(id: String, title: String, preview: String = "", updatedAt: Date = .now, pinned: Bool = false, unread: Bool = false, runs: [HubRunRef] = [], background: [HubBackgroundTask] = [], projectID: String? = nil, groupID: String? = nil, groupBy: String? = nil, level: String? = nil, effort: String? = nil) {
         self.id = id
         self.title = title
         self.preview = preview
@@ -200,6 +202,8 @@ struct HubSession: Decodable, Identifiable, Hashable {
         self.runs = runs
         self.background = background
         self.projectID = projectID
+        self.groupID = groupID
+        self.groupBy = groupBy
         self.level = level
         self.effort = effort
     }
@@ -221,6 +225,9 @@ struct HubSession: Decodable, Identifiable, Hashable {
         background = c.decode("background", as: [Lenient<HubBackgroundTask>].self)?.compactMap(\.value) ?? []
         let project = c.string("project_id") ?? ""
         projectID = project.isEmpty ? nil : project
+        let group = c.string("group_id") ?? ""
+        groupID = group.isEmpty || projectID == nil ? nil : group
+        groupBy = groupID == nil ? nil : c.string("group_by")
         level = c.string("level")
         effort = c.string("effort")
     }
@@ -487,6 +494,10 @@ struct HubRunEvent: Decodable {
     let display: String?
     let level: String?
     let effort: String?
+    let projectID: String?
+    let carriesGroup: Bool
+    let groupID: String?
+    let groupBy: String?
     let limit: HubLimitNotice?
     let limits: HubLimits?
 
@@ -535,6 +546,11 @@ struct HubRunEvent: Decodable {
         display = c.string("display")
         level = c.string("level")
         effort = c.string("effort")
+        projectID = c.string("project_id")
+        carriesGroup = c.contains(DynamicKey("group_id"))
+        let group = c.string("group_id") ?? ""
+        groupID = group.isEmpty ? nil : group
+        groupBy = groupID == nil ? nil : c.string("group_by")
         background = c.decode("background", as: [Lenient<HubBackgroundTask>].self)?.compactMap(\.value) ?? c.decode("tasks", as: [Lenient<HubBackgroundTask>].self)?.compactMap(\.value)
         limit = c.string("error") == "limit" ? c.decode("limit", as: HubLimitNotice.self) : nil
         limits = c.decode("limits", as: HubLimits.self)

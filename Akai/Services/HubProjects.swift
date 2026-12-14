@@ -164,6 +164,53 @@ struct HubProjectFile: Codable, Hashable, Identifiable {
     }
 }
 
+struct HubProjectGroup: Codable, Hashable, Identifiable {
+    var id: String
+    var name: String
+    var createdAt: Date?
+
+    init(id: String, name: String, createdAt: Date? = nil) {
+        self.id = id
+        self.name = name
+        self.createdAt = createdAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: DynamicKey.self)
+        guard let id = c.string("id"), !id.isEmpty else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "group without id"))
+        }
+        self.id = id
+        name = c.string("name") ?? ""
+        createdAt = hubDate(c.double("created_at"))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: DynamicKey.self)
+        try c.encode(id, forKey: DynamicKey("id"))
+        try c.encode(name, forKey: DynamicKey("name"))
+        try c.encodeIfPresent(createdAt?.timeIntervalSince1970, forKey: DynamicKey("created_at"))
+    }
+
+    var displayName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? String(localized: "Group") : trimmed
+    }
+
+    static func clean(_ name: String) -> String {
+        name.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
+    }
+
+    static func fits(_ name: String) -> Bool {
+        let cleaned = clean(name)
+        return !cleaned.isEmpty && cleaned.unicodeScalars.count <= 40 && !cleaned.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
+    }
+
+    static func same(_ first: String, _ second: String) -> Bool {
+        clean(first).folding(options: [.caseInsensitive], locale: nil) == clean(second).folding(options: [.caseInsensitive], locale: nil)
+    }
+}
+
 struct HubProject: Codable, Hashable, Identifiable {
     var id: String
     var name: String
@@ -172,12 +219,13 @@ struct HubProject: Codable, Hashable, Identifiable {
     var skills: [HubProjectSkill]
     var folders: [HubProjectFolder]
     var files: [HubProjectFile]
+    var groups: [HubProjectGroup]
     var chats: Int
     var createdAt: Date?
     var updatedAt: Date?
     var lastActive: Date?
 
-    init(id: String, name: String, description: String = "", instructions: String = "", skills: [HubProjectSkill] = [], folders: [HubProjectFolder] = [], files: [HubProjectFile] = [], chats: Int = 0, lastActive: Date? = nil) {
+    init(id: String, name: String, description: String = "", instructions: String = "", skills: [HubProjectSkill] = [], folders: [HubProjectFolder] = [], files: [HubProjectFile] = [], groups: [HubProjectGroup] = [], chats: Int = 0, lastActive: Date? = nil) {
         self.id = id
         self.name = name
         self.description = description
@@ -185,6 +233,7 @@ struct HubProject: Codable, Hashable, Identifiable {
         self.skills = skills
         self.folders = folders
         self.files = files
+        self.groups = groups
         self.chats = chats
         self.createdAt = lastActive
         self.updatedAt = lastActive
@@ -203,6 +252,7 @@ struct HubProject: Codable, Hashable, Identifiable {
         skills = c.decode("skills", as: [Lenient<HubProjectSkill>].self)?.compactMap(\.value) ?? []
         folders = c.decode("folders", as: [Lenient<HubProjectFolder>].self)?.compactMap(\.value) ?? []
         files = c.decode("files", as: [Lenient<HubProjectFile>].self)?.compactMap(\.value) ?? []
+        groups = c.decode("groups", as: [Lenient<HubProjectGroup>].self)?.compactMap(\.value) ?? []
         chats = c.int("chats") ?? 0
         createdAt = hubDate(c.double("created_at"))
         updatedAt = hubDate(c.double("updated_at"))
@@ -218,6 +268,7 @@ struct HubProject: Codable, Hashable, Identifiable {
         try c.encode(skills, forKey: DynamicKey("skills"))
         try c.encode(folders, forKey: DynamicKey("folders"))
         try c.encode(files, forKey: DynamicKey("files"))
+        try c.encode(groups, forKey: DynamicKey("groups"))
         try c.encode(chats, forKey: DynamicKey("chats"))
         try c.encodeIfPresent(createdAt?.timeIntervalSince1970, forKey: DynamicKey("created_at"))
         try c.encodeIfPresent(updatedAt?.timeIntervalSince1970, forKey: DynamicKey("updated_at"))
@@ -278,14 +329,24 @@ private struct HubProjectList: Decodable {
 private struct HubProjectEnvelope: Decodable {
     let project: HubProject?
     let skill: HubSkillDetail?
+    let group: HubProjectGroup?
+    let session: HubSession?
     let deletedChats: Int?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: DynamicKey.self)
         project = c.decode("project", as: HubProject.self)
         skill = c.decode("skill", as: HubSkillDetail.self)
+        group = c.decode("group", as: HubProjectGroup.self)
+        session = c.decode("session", as: HubSession.self)
         deletedChats = c.int("chats")
     }
+}
+
+struct HubGroupChange {
+    var project: HubProject?
+    var group: HubProjectGroup?
+    var session: HubSession?
 }
 
 private struct HubMacList: Decodable {
@@ -374,6 +435,26 @@ extension HubClient {
     func moveSession(_ id: String, to projectID: String?) async throws {
         let value: Any = projectID.map { $0 as Any } ?? NSNull()
         try await perform("PATCH", "/api/sessions/\(id)", json: ["project_id": value])
+    }
+
+    func setSessionGroup(_ id: String, to groupID: String?) async throws {
+        let value: Any = groupID.map { $0 as Any } ?? NSNull()
+        try await perform("PATCH", "/api/sessions/\(id)", json: ["group_id": value])
+    }
+
+    func createGroup(_ projectID: String, name: String, sessionID: String) async throws -> HubGroupChange {
+        let envelope: HubProjectEnvelope = try await send("POST", Self.projectPath(projectID, "groups"), json: ["name": name, "session_id": sessionID])
+        return HubGroupChange(project: envelope.project, group: envelope.group, session: envelope.session)
+    }
+
+    func renameGroup(_ projectID: String, group groupID: String, to name: String) async throws -> HubGroupChange {
+        let envelope: HubProjectEnvelope = try await send("PATCH", Self.projectPath(projectID, "groups", groupID), json: ["name": name])
+        return HubGroupChange(project: envelope.project, group: envelope.group)
+    }
+
+    func deleteGroup(_ projectID: String, group groupID: String) async throws -> HubGroupChange {
+        let envelope: HubProjectEnvelope = try await send("DELETE", Self.projectPath(projectID, "groups", groupID))
+        return HubGroupChange(project: envelope.project)
     }
 
     private func multipart<T: Decodable>(_ path: String, items: [HubUploadItem]) async throws -> T {
