@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 import traceback
+import unicodedata
 import uuid
 import zipfile
 import zlib
@@ -811,13 +812,15 @@ class State:
         self.limits_refreshes = 0
         self.refuse = None
         self.timezone = None
+        self.groups_enabled = True
 
     def add_session(self, session_id=None, title=None, created=None, project_id=None):
         now = created or time.time()
         session_id = session_id or new_id("ses")
         self.sessions[session_id] = {"id": session_id, "title": title, "created": now, "updated": now, "pinned": False, "archived": False,
                                      "hidden": False, "unread": False, "deleted": False, "title_by_user": False, "level": None,
-                                     "project_id": project_id, "model": self.level, "effort": self.efforts.get(self.level)}
+                                     "project_id": project_id, "group_id": None, "group_by": None, "model": self.level,
+                                     "effort": self.efforts.get(self.level)}
         self.messages[session_id] = []
         return self.sessions[session_id]
 
@@ -876,8 +879,42 @@ class State:
         now = created or time.time()
         project_id = project_id or "prj_" + uuid.uuid4().hex[:24]
         self.projects[project_id] = {"id": project_id, "name": name, "description": description, "instructions": instructions,
-                                     "skills": {}, "folders": [], "files": {}, "created": now, "updated": now}
+                                     "skills": {}, "folders": [], "files": {}, "groups": [], "created": now, "updated": now}
         return self.projects[project_id]
+
+    def group_json(self, group):
+        return {"id": group["id"], "name": group["name"], "created_at": group["created"]}
+
+    def find_group(self, project, group_id):
+        return next((group for group in project["groups"] if group["id"] == group_id), None) if project else None
+
+    def group_named(self, project, name):
+        key = name.casefold()
+        return next((group for group in project["groups"] if group["name"].casefold() == key), None)
+
+    def add_group(self, project, name, group_id=None, created=None):
+        group = {"id": group_id or "grp_" + uuid.uuid4().hex[:16], "name": name, "created": created or time.time()}
+        project["groups"].append(group)
+        project["groups"].sort(key=lambda item: item["created"])
+        return group
+
+    def place(self, row, group_id, by="person"):
+        before = (row.get("group_id"), row.get("group_by"))
+        row["group_id"] = group_id
+        row["group_by"] = by if group_id else None
+        if (row["group_id"], row["group_by"]) != before:
+            self.notify({"event": "session.updated", "session_id": row["id"], "group_id": row["group_id"], "group_by": row["group_by"]})
+
+    def prune(self, project_id, group_id):
+        project = self.project(project_id)
+        if not project or not group_id or any(row.get("group_id") == group_id for row in self.project_chats(project_id)):
+            return False
+        kept = [group for group in project["groups"] if group["id"] != group_id]
+        if len(kept) == len(project["groups"]):
+            return False
+        project["groups"] = kept
+        self.notify({"event": "project.updated", "project_id": project_id})
+        return True
 
     def project(self, project_id):
         return self.projects.get(project_id) if isinstance(project_id, str) else None
@@ -946,6 +983,7 @@ class State:
                        for skill in sorted(project["skills"].values(), key=lambda skill: skill["name"])],
             "folders": [self.folder_json(item) for item in project["folders"]],
             "files": [self.file_json(project, item, base) for item in sorted(project["files"].values(), key=lambda item: item["name"].lower())],
+            "groups": [self.group_json(group) for group in sorted(project["groups"], key=lambda group: group["created"])],
             "chats": len(chats),
             "created_at": project["created"],
             "updated_at": project["updated"],
@@ -1128,6 +1166,8 @@ class State:
             "effort": row.get("effort"),
             "background": list(self.background.get(row["id"], [])),
             "project_id": row.get("project_id"),
+            "group_id": row.get("group_id"),
+            "group_by": row.get("group_by"),
         }
         if runs:
             found["runs"] = self.live_runs(row["id"])
@@ -1606,6 +1646,68 @@ WORDS_MD = """# Слова недели
 """
 
 
+BUILD_GROUPS = [("grp_tetris", "Тетрис"), ("grp_seasons", "Русские сезоны"), ("grp_shakhovskaya", "Шаховская"), ("grp_tax", "Налоговая"),
+                ("grp_kvm", "Метроном КВМ"), ("grp_molokovo", "Молоково")]
+
+BUILD_CHATS = [
+    ("ses_advance", None, "Счёт на аванс по Шаховской", 40,
+     "Выставь счёт на аванс по Шаховской, 30 % от договора.",
+     "Готово, счёт лежит в папке. Проверьте реквизиты заказчика перед отправкой."),
+    ("ses_glass", "grp_tetris", "Сумма за стеклопакеты с царапинами", 55,
+     "Посчитай сумму за стеклопакеты с царапинами по всем четырём расчётам Тетриса.",
+     "Изучаю четыре расчёта по Тетрису построчно, отбираю позиции с царапинами — ответ будет через несколько минут."),
+    ("ses_tetris_report", "grp_tetris", "Тетрис: разбор работы и мини-отчёт", 3 * 24 * 60 + 200,
+     "Разбери фото с Тетриса и сделай мини-отчёт.",
+     "Фото разобрал: шесть квартир, 14 пар «до/после». Сверяю пары между собой и собираю отчёт."),
+    ("ses_seasons", "grp_seasons", "Гарантийное письмо и пропуск для Русских сезонов", 26 * 60,
+     "Нужно гарантийное письмо и пропуск на объект Русские сезоны.",
+     "PDF письма готов и лежит в папке. Черновик письма — в «Черновиках»."),
+    ("ses_ks", "grp_shakhovskaya", "КС по Шаховской", 3 * 24 * 60,
+     "Собери КС-2 и КС-3 по Шаховской.",
+     "Собираю КС-2 и КС-3 по согласованному объёмнику (143 шт., 428 м²), дальше сделаю PDF и пришлю."),
+    ("ses_volumes", "grp_shakhovskaya", "Объёмы Шаховская: от Окна-Магнит к заказчику", 6 * 24 * 60,
+     "Подготовь письмо заказчику с объёмами по Шаховской.",
+     "Письмо заказчику уже готово и лежит в «Черновиках». Осталось открыть его и нажать «Отправить»."),
+    ("ses_opr", "grp_shakhovskaya", "Редактируем ОПР Шаховской", 6 * 24 * 60 + 90,
+     "Отредактируй ОПР по Шаховской.",
+     "Ищу в прошлой переписке и заметках, как правильно обращаться к заказчику и о чём он писал."),
+    ("ses_tax", "grp_tax", "Требование ИФНС по ИП за 2025 год", 3 * 24 * 60 + 300,
+     "Пришло требование из ИФНС за 2025 год, помоги ответить.",
+     "Ответ на требование готов: пояснения по трём пунктам и список документов, которые нужно приложить."),
+    ("ses_kvm_fronts", "grp_kvm", "Письмо Метроном КВМ-02 о фронтах", 4 * 24 * 60,
+     "Напиши письмо Метроному о готовности фронтов на КВМ-02.",
+     "Письмо готово: перечислил готовые фронты по секциям и попросил подтвердить сроки монтажа."),
+    ("ses_kvm_volume", "grp_kvm", "Расчёт объёма КВМ-01 первый этаж", 7 * 24 * 60,
+     "Посчитай объём по КВМ-01, первый этаж.",
+     "Первый этаж КВМ-01: 86 конструкций, 214 м². Таблица в папке проекта."),
+    ("ses_kvm_frames", "grp_kvm", "Письмо о согласовании уменьшения каркасов КВМ-02", 8 * 24 * 60,
+     "Нужно письмо о согласовании уменьшения каркасов на КВМ-02.",
+     "Черновик письма готов, приложил расчёт разницы по каркасам."),
+    ("ses_facades", "grp_molokovo", "Посчитай фасады по проекту Молоково", 5 * 24 * 60,
+     "Посчитай фасады по проекту Молоково.",
+     "Фасады по проекту: 312 м² остекления, 48 конструкций. Разбивка по осям в таблице."),
+    ("ses_kp", "grp_molokovo", "Оформление КП «Молоково» по шаблону", 9 * 24 * 60,
+     "Оформи КП по Молоково по нашему шаблону.",
+     "КП оформлено по шаблону и лежит в папке проекта."),
+]
+
+
+def seed_build(state, now):
+    build = state.add_project("Стройка", "Строительные объекты: сметы, письма, акты и отчёты.",
+                              "Отвечай коротко и по делу. Суммы в рублях с НДС.\nПисьма заказчикам — официальным тоном.",
+                              project_id="prj_build000000000000000000", created=now - 60 * 86400)
+    for index, (group_id, name) in enumerate(BUILD_GROUPS):
+        state.add_group(build, name, group_id=group_id, created=now - (50 - index) * 86400)
+    for session_id, group_id, title, minutes, question, answer in BUILD_CHATS:
+        row = seed_chat(state, session_id, title, minutes, [(question, answer)], project_id=build["id"])
+        row["group_id"] = group_id
+        row["group_by"] = "person" if group_id else None
+    state.sessions["ses_tax"]["unread"] = True
+    state.add_background("ses_glass", "Сверка расчётов по Тетрису", now - 300)
+    build["updated"] = now - 30 * 86400
+    state.events.clear()
+
+
 def scenario_projects_shots(state):
     state.add_mac("2", "MacBook Air", MAC_FOLDERS)
     now = time.time()
@@ -1701,6 +1803,7 @@ def scenario_projects_shots(state):
          "Try something simple and open: *“Which talk did you like most so far?”*\n\n"
          "Small fix: say **“at a coffee break”**, not “on a coffee break”. I added *to touch base* and *a heads-up* to your cards."),
     ], project_id=english["id"])
+    seed_build(state, now)
     seed_chat(state, "ses_trip", "Маршрут по Португалии на 10 дней", 50, [
         ("Хотим в Португалию на 10 дней в мае, вдвоём. С чего начать?",
          "Май — отличное время: уже тепло, но ещё без летних толп.\n\n"
@@ -2012,6 +2115,7 @@ class Handler(BaseHTTPRequestHandler):
                 "hub_display_name": True,
                 "hub_chat_models": True,
                 "hub_projects": True,
+                "hub_groups": HUB.state.groups_enabled,
                 "hub_limits": HUB.state.limits_enabled,
                 "hub_levels": list(LEVELS),
                 "hub_efforts": {key: {"efforts": list(EFFORTS), "default": DEFAULT_EFFORTS[key]} for key in LEVELS},
@@ -2370,6 +2474,88 @@ class Handler(BaseHTTPRequestHandler):
             count = HUB.state.delete_project(project)
         self.send_json(200, {"ok": True, "chats": count})
 
+    def group_name(self):
+        value = self.data.get("name")
+        if not isinstance(value, str):
+            return None, "name must be a string"
+        name = " ".join(value.split())
+        if not name or len(name) > 40 or any(unicodedata.category(char) == "Cc" for char in name):
+            return None, "A group name is 1 to 40 characters on one line"
+        return name, None
+
+    def create_group(self, project_id):
+        name, problem = self.group_name()
+        session_id = self.data.get("session_id")
+        if problem or not isinstance(session_id, str) or not session_id:
+            return self.error(400, "invalid_params", problem or "session_id is required")
+        with COND:
+            state = HUB.state
+            project = state.project(project_id)
+            if not project:
+                return self.error(404, "project_not_found", "Project not found")
+            row = state.session(session_id)
+            if not row or row.get("project_id") != project_id:
+                return self.error(404, "session_not_found", "The chat is not in this project")
+            group = state.group_named(project, name)
+            status = 200 if group else 201
+            if not group:
+                group = state.add_group(project, name)
+                state.notify({"event": "project.updated", "project_id": project_id})
+            previous = row.get("group_id")
+            state.place(row, group["id"])
+            if previous and previous != group["id"]:
+                state.prune(project_id, previous)
+            payload = {"group": state.group_json(group), "project": state.project_json(project, self.base()),
+                       "session": state.session_json(row, runs=False)}
+        self.send_json(status, payload)
+
+    def rename_group(self, project_id, group_id):
+        name, problem = self.group_name()
+        if problem:
+            return self.error(400, "invalid_params", problem)
+        with COND:
+            state = HUB.state
+            project = state.project(project_id)
+            if not project:
+                return self.error(404, "project_not_found", "Project not found")
+            group = state.find_group(project, group_id)
+            if not group:
+                return self.error(404, "group_not_found", "Group not found")
+            other = state.group_named(project, name)
+            if other and other["id"] != group["id"]:
+                return self.error(409, "group_exists", "The project already has a group with this name")
+            if group["name"] != name:
+                group["name"] = name
+                state.notify({"event": "project.updated", "project_id": project_id})
+            payload = {"group": state.group_json(group), "project": state.project_json(project, self.base())}
+        self.send_json(200, payload)
+
+    def delete_group(self, project_id, group_id):
+        with COND:
+            state = HUB.state
+            project = state.project(project_id)
+            if not project:
+                return self.error(404, "project_not_found", "Project not found")
+            group = state.find_group(project, group_id)
+            if not group:
+                return self.error(404, "group_not_found", "Group not found")
+            count = 0
+            for row in state.project_chats(project_id):
+                if row.get("group_id") == group_id:
+                    state.place(row, None)
+                    count += 1
+            project["groups"] = [item for item in project["groups"] if item["id"] != group_id]
+            state.notify({"event": "project.updated", "project_id": project_id})
+            payload = {"ok": True, "chats": count, "project": state.project_json(project, self.base())}
+        self.send_json(200, payload)
+
+    def fake_groups(self):
+        with COND:
+            if isinstance(self.data.get("enabled"), bool):
+                HUB.state.groups_enabled = self.data["enabled"]
+            payload = {"enabled": HUB.state.groups_enabled}
+        self.send_json(200, payload)
+
     def get_skill(self, project_id, name):
         name = unquote(name)
         with COND:
@@ -2593,16 +2779,33 @@ class Handler(BaseHTTPRequestHandler):
         with COND:
             state = HUB.state
             row = state.session(session_id)
+            moving = False
             if row and "project_id" in self.data:
                 target = self.data["project_id"]
                 if target is not None and not state.project(target):
                     return self.error(404, "project_not_found", "Project not found")
                 if target != row.get("project_id") and state.live_runs(session_id):
                     return self.error(409, "chat_busy", "The chat has an answer running")
+                moving = target != row.get("project_id")
+            if row and "group_id" in self.data and self.data["group_id"] is not None:
+                group_id = self.data["group_id"]
+                home = self.data["project_id"] if "project_id" in self.data else row.get("project_id")
+                if not home:
+                    return self.error(400, "invalid_params", "The chat is not in a project")
+                if not isinstance(group_id, str) or not state.find_group(state.project(home), group_id):
+                    return self.error(404, "group_not_found", "Group not found")
             if row:
-                if "project_id" in self.data and self.data["project_id"] != row.get("project_id"):
+                if moving:
+                    old_project, old_group = row.get("project_id"), row.get("group_id")
                     row["project_id"] = self.data["project_id"]
                     row["updated"] = time.time()
+                    state.place(row, None)
+                    state.prune(old_project, old_group)
+                if "group_id" in self.data:
+                    previous = row.get("group_id")
+                    state.place(row, self.data["group_id"])
+                    if previous and previous != row.get("group_id"):
+                        state.prune(row.get("project_id"), previous)
                 if isinstance(self.data.get("title"), str):
                     row["title"] = self.data["title"].strip()[:128] or None
                     row["title_by_user"] = True
@@ -2633,6 +2836,7 @@ class Handler(BaseHTTPRequestHandler):
                         state.stop(run)
                 state.drop_background(session_id)
                 row["deleted"] = True
+                state.prune(row.get("project_id"), row.get("group_id"))
         if not row:
             return self.error(404, "not_found", "Not Found")
         self.send_json(200, {"object": "hermes.session.deleted", "id": session_id, "deleted": True})
@@ -3017,7 +3221,8 @@ class Handler(BaseHTTPRequestHandler):
                 item["folder_ids"] = [dict(folder) for folder in project["folders"]]
                 projects.append(item)
             sessions = [{"id": row["id"], "title": row.get("title") or "", "project_id": row.get("project_id"), "updated_at": row["updated"],
-                         "runs": state.live_runs(row["id"]),
+                         "group_id": row.get("group_id"), "group_by": row.get("group_by"), "unread": row["unread"],
+                         "background": list(state.background.get(row["id"], [])), "runs": state.live_runs(row["id"]),
                          "user_texts": [item["data"].get("text") or "" for item in state.messages[row["id"]] if item["role"] == "user"],
                          "answers": ["".join(part.get("text", "") for part in item["data"].get("parts") or [] if part.get("type") == "text")
                                      for item in state.messages[row["id"]] if item["role"] == "assistant"]}
@@ -3089,6 +3294,9 @@ ROUTES = [
     route("DELETE", rf"/x/projects/{SEGMENT}/skills/{SEGMENT}", Handler.delete_skill),
     route("POST", rf"/x/projects/{SEGMENT}/files", Handler.upload_project_files),
     route("DELETE", rf"/x/projects/{SEGMENT}/files", Handler.delete_project_file),
+    route("POST", rf"/x/projects/{SEGMENT}/groups", Handler.create_group),
+    route("PATCH", rf"/x/projects/{SEGMENT}/groups/{SEGMENT}", Handler.rename_group),
+    route("DELETE", rf"/x/projects/{SEGMENT}/groups/{SEGMENT}", Handler.delete_group),
     route("GET", r"/x/connections", Handler.connections),
     route("PUT", rf"/x/connections/{SEGMENT}/confirm", Handler.connection_missing),
     route("DELETE", rf"/x/connections/{SEGMENT}", Handler.connection_missing),
@@ -3117,6 +3325,7 @@ ROUTES = [
     route("POST", r"/fake/connections", Handler.fake_connections),
     route("GET", r"/fake/oauth", Handler.fake_oauth),
     route("GET", r"/fake/projects", Handler.fake_projects),
+    route("POST", r"/fake/groups", Handler.fake_groups),
 ]
 
 

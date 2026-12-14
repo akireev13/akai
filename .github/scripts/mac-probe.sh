@@ -58,8 +58,13 @@ case "${GITHUB_REF_NAME:-}" in
   *-nothoughts*) export MAC_PROBE_THOUGHTS=${MAC_PROBE_THOUGHTS:-no} ;;
 esac
 
+probe_script="$root/.github/e2e/mac_probe.py"
+case "${GITHUB_REF_NAME:-}" in
+  check/macprobe-groups-*) probe_script="$root/.github/e2e/mac_groups.py" ;;
+esac
+
 status=0
-"$root/.macprobe-venv/bin/python" "$root/.github/e2e/mac_probe.py" --app "$app" --hub "$hub" --out "$out" || status=$?
+"$root/.macprobe-venv/bin/python" "$probe_script" --app "$app" --hub "$hub" --out "$out" || status=$?
 
 if [ -f "$out/summary.md" ]; then
   cat "$out/summary.md" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"

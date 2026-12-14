@@ -171,6 +171,11 @@ print(fallback)
   projectshot iphone-project-dark dark -AkaiOpenProject prj_shop0000000000000000000
   projectshot iphone-project-chat light -AkaiOpenChat ses_prices
   projectshot iphone-project-chat-dark dark -AkaiOpenChat ses_prices
+  build_collapsed=grp_kvm,grp_molokovo,grp_shakhovskaya,grp_tax
+  projectshot iphone-project-groups light -AkaiOpenProject prj_build000000000000000000 -project.collapsed.prj_build000000000000000000 "$build_collapsed"
+  projectshot iphone-project-groups-dark dark -AkaiOpenProject prj_build000000000000000000 -project.collapsed.prj_build000000000000000000 "$build_collapsed"
+  projectshot iphone-project-groups-sidebar light -AkaiOpenProject prj_build000000000000000000 -AkaiShowSidebar 1 -sidebar.openProjects prj_build000000000000000000
+  projectshot iphone-project-groups-sidebar-dark dark -AkaiOpenProject prj_build000000000000000000 -AkaiShowSidebar 1 -sidebar.openProjects prj_build000000000000000000
   fake_stop
   xcrun simctl terminate "$device" dev.kireyeu.akai >/dev/null 2>&1 || true
   xcrun simctl shutdown "$device" || true
@@ -213,6 +218,7 @@ macshot_project() {
   "$app/Contents/MacOS/Akai" -AkaiHubURL "$hub" -AkaiHubKey screens -AkaiSnapshot "$name" -AkaiWindow fit -AppleInterfaceStyle "$style" -AppleLanguages "(ru)" -AppleLocale ru_RU "$@" &
   capture "$name" $!
 }
+
 
 macshot_browser() {
   local name=$1 style=$2 url=$3
@@ -322,6 +328,9 @@ macshot_project mac-project Light -AkaiOpenProject prj_shop0000000000000000000
 macshot_project mac-project-dark Dark -AkaiOpenProject prj_shop0000000000000000000
 macshot_project mac-project-chat Light -AkaiOpenChat ses_prices -sidebar.openProjects prj_shop0000000000000000000
 macshot_project mac-project-chat-dark Dark -AkaiOpenChat ses_prices -sidebar.openProjects prj_shop0000000000000000000
+mac_collapsed=grp_tetris,grp_seasons,grp_tax,grp_kvm,grp_molokovo
+macshot_project mac-project-groups Light -AkaiOpenProject prj_build000000000000000000 -project.collapsed.prj_build000000000000000000 "$mac_collapsed" -sidebar.openProjects prj_build000000000000000000
+macshot_project mac-project-groups-dark Dark -AkaiOpenProject prj_build000000000000000000 -project.collapsed.prj_build000000000000000000 "$mac_collapsed" -sidebar.openProjects prj_build000000000000000000
 fake_stop
 
 ls -la "$out"
