@@ -54,8 +54,9 @@ final class ConversationStore {
     var conversations: [Conversation] = []
     var selectedConversation: Conversation?
     var messages: [ChatMessage] = []
-    var draft: [PendingAttachment] = []
-    var draftFolders: [ChatAttachment] = []
+    var drafts: [String: ChatDraft] = [:]
+    var editing: ChatMessage?
+    var editText = ""
     var draftProjectID: String?
     var isLoadingMessages = false
     private(set) var liveRuns: [String: LiveRun] = [:]
@@ -73,7 +74,14 @@ final class ConversationStore {
     @ObservationIgnored private var buffers: [String: RunBuffer] = [:]
     @ObservationIgnored private var uploads: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var reloading: Set<String> = []
-    @ObservationIgnored var visible = true
+    @ObservationIgnored var visible = true {
+        didSet {
+            if !visible {
+                saveDraftsNow()
+            }
+        }
+    }
+    @ObservationIgnored var draftSave: Task<Void, Never>?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var refreshSoon: Task<Void, Never>?
     @ObservationIgnored private var events: Task<Void, Never>?
@@ -89,6 +97,14 @@ final class ConversationStore {
 
     init() {
         conversations = ChatCache.loadConversations()
+        drafts = Self.loadDrafts()
+#if os(macOS)
+        _ = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.saveDraftsNow()
+            }
+        }
+#endif
 #if DEBUG
         if UserDefaults.standard.bool(forKey: "AkaiStream") {
             Task { @MainActor [weak self] in
@@ -317,8 +333,14 @@ final class ConversationStore {
         conversations = []
         messages = []
         selectedConversation = nil
-        draft = []
-        draftFolders = []
+        for id in uploads.keys {
+            cancelUpload(id)
+        }
+        draftSave?.cancel()
+        draftSave = nil
+        drafts = [:]
+        editing = nil
+        editText = ""
         draftProjectID = nil
         failure = nil
         forking = false
@@ -343,6 +365,7 @@ final class ConversationStore {
             withAnimation {
                 conversations = sorted
             }
+            pruneDrafts(sessions: Set(sorted.map(\.id)))
             if let selected = selectedConversation, let fresh = sorted.first(where: { $0.id == selected.id }) {
                 selectedConversation = fresh
             }
@@ -381,6 +404,7 @@ final class ConversationStore {
         if selectedConversation?.id == conversation.id, !messages.isEmpty {
             return
         }
+        cancelEdit()
         park()
         listKey = UUID()
         selectedConversation = conversation
@@ -438,9 +462,11 @@ final class ConversationStore {
             if case HubError.server(let status, _, _) = error, status == 404 {
                 conversations.removeAll { $0.id == sessionID }
                 if selectedConversation?.id == sessionID {
+                    cancelEdit()
                     selectedConversation = nil
                     messages = []
                 }
+                dropDrafts([sessionID])
                 return
             }
             account.handle(error)
@@ -783,6 +809,7 @@ final class ConversationStore {
     }
 
     func newConversation(project: String? = nil) {
+        cancelEdit()
         park()
         withAnimation(.easeOut(duration: 0.3)) {
             draftKey = Self.newDraftKey()
@@ -846,6 +873,7 @@ final class ConversationStore {
         if selectedConversation?.projectID == projectID || (selectedConversation == nil && draftProjectID == projectID) {
             newConversation()
         }
+        dropDrafts(gone.map(\.id) + [Self.projectDraftKey(projectID)])
     }
 
     func rename(_ conversation: Conversation, to title: String) {
@@ -873,6 +901,7 @@ final class ConversationStore {
         if selectedConversation?.id == conversation.id {
             newConversation()
         }
+        dropDrafts([conversation.id])
         ChatCache.removeMessages(conversation.id)
         ChatCache.saveConversations(conversations)
         guard let client else { return }
@@ -920,7 +949,7 @@ final class ConversationStore {
         let data = prepared.data
         let name = prepared.name
         let mime = prepared.mime
-        let item = PendingAttachment(id: UUID(), name: name, mime: mime, size: Int64(data.count), preview: mime.hasPrefix("image/") ? AttachmentLoader.jpeg(from: data) ?? data : nil)
+        let item = PendingAttachment(id: UUID(), name: name, mime: mime, size: Int64(data.count), preview: mime.hasPrefix("image/") ? AttachmentLoader.jpeg(from: data, maxPixel: AttachmentLoader.previewDimension) ?? data : nil)
         withAnimation {
             draft.append(item)
         }
@@ -932,9 +961,7 @@ final class ConversationStore {
             } catch {
                 state = .failed(error.localizedDescription)
             }
-            if let index = draft.firstIndex(where: { $0.id == item.id }) {
-                draft[index].state = state
-            }
+            settleAttachment(item.id, state)
             uploads[item.id] = nil
         }
     }
@@ -963,9 +990,13 @@ final class ConversationStore {
         }
     }
 
-    func removeAttachment(_ id: UUID) {
+    func cancelUpload(_ id: UUID) {
         uploads[id]?.cancel()
         uploads[id] = nil
+    }
+
+    func removeAttachment(_ id: UUID) {
+        cancelUpload(id)
         withAnimation {
             draft.removeAll { $0.id == id }
         }
@@ -1012,6 +1043,7 @@ final class ConversationStore {
         let previous = selectedConversation
         let project = previous == nil ? draftProjectID : previous?.projectID
         let choice = modelChoice
+        let origin = composerKey
         guard let client else { return }
         messages = before
         failure = nil
@@ -1044,6 +1076,7 @@ final class ConversationStore {
                     conversations.insert(conversation, at: 0)
                 }
                 selectedConversation = conversation
+                carryDraft(from: origin, to: conversation.id)
                 if let previous {
                     ChatCache.removeMessages(previous.id)
                     try? await client.updateSession(previous.id, fields: ["hidden": true])
@@ -1192,7 +1225,9 @@ final class ConversationStore {
             }
         }
         if wasCurrent {
+            let composing = composerKey
             selectedConversation = conversation
+            carryDraft(from: composing, to: session)
         }
     }
 

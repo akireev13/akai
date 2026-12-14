@@ -48,6 +48,21 @@ enum ChatCache {
         try? FileManager.default.removeItem(at: url)
     }
 
+    static func loadDrafts() -> [String: SavedDraft] {
+        guard let url = file("drafts"), let data = try? Data(contentsOf: url) else { return [:] }
+        return (try? JSONDecoder().decode([String: SavedDraft].self, from: data)) ?? [:]
+    }
+
+    static func saveDrafts(_ drafts: [String: SavedDraft]) {
+        guard let url = file("drafts") else { return }
+        if drafts.isEmpty {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        guard let data = try? JSONEncoder().encode(drafts) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
     static func clear() {
         guard let folder else { return }
         try? FileManager.default.removeItem(at: folder)

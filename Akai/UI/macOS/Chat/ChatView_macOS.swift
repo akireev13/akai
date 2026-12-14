@@ -19,15 +19,13 @@ struct ChatView: View {
     var onProjectTap: (_ project: HubProject) -> () = { _ in }
     var projectStore = ProjectStore.shared
 
-    @State private var editMessage: ChatMessage?
     @State private var detailWidth: CGFloat = 0
     @State private var chatAction: ChatMenuAction?
 
     private var composer: some View {
         InputFieldsView(
             conversationStore: conversationStore,
-            accountStore: accountStore,
-            editMessage: $editMessage
+            accountStore: accountStore
         )
         .frame(maxWidth: Metrics.column)
     }
@@ -77,7 +75,7 @@ struct ChatView: View {
                         conversationState: conversationStore.conversationState,
                         queued: conversationStore.queuedMessageIDs,
                         joining: conversationStore.joiningMessageIDs,
-                        editMessage: $editMessage,
+                        editMessage: conversationStore.editBinding,
                         onAnswer: conversationStore.answer,
                         onRegenerate: conversationStore.regenerate
                     )

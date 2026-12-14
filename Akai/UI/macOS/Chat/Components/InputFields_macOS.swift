@@ -11,10 +11,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct InputFieldsView: View {
-    @State private var message = ""
     var conversationStore: ConversationStore
     var accountStore: AccountStore
-    @Binding var editMessage: ChatMessage?
     @State var isRecording = false
     @StateObject private var speechRecognizer = SpeechRecognizer()
 
@@ -23,8 +21,7 @@ struct InputFieldsView: View {
     @FocusState private var isFocusedInput: Bool
 
     private var canSend: Bool {
-        !conversationStore.draftIsUploading &&
-        (!message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || conversationStore.draft.contains(where: { $0.file != nil }) || !conversationStore.draftFolders.isEmpty)
+        conversationStore.canSendDraft
     }
 
 #if os(macOS)
@@ -42,6 +39,11 @@ struct InputFieldsView: View {
             conversationStore.addFolder(folder)
         }
         isFocusedInput = true
+    }
+
+    @MainActor private func caretToEnd() {
+        guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.isFieldEditor else { return }
+        editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
     }
 
     @MainActor private func drop(_ providers: [NSItemProvider]) async {
@@ -62,14 +64,12 @@ struct InputFieldsView: View {
 #endif
 
     @MainActor private func sendMessage() {
-        guard canSend, conversationStore.send(text: message, editing: editMessage) else { return }
+        guard canSend, conversationStore.sendDraft() else { return }
         if speechRecognizer.isActive {
             speechRecognizer.cancel()
         }
         withAnimation {
             isRecording = false
-            editMessage = nil
-            message = ""
         }
         isFocusedInput = true
     }
@@ -88,6 +88,7 @@ struct InputFieldsView: View {
 #endif
 
     var body: some View {
+        let message = conversationStore.composerBinding()
         ComposerView(
             conversationStore: conversationStore,
             accountStore: accountStore,
@@ -97,17 +98,18 @@ struct InputFieldsView: View {
             showsMic: !isRecording,
             recording: isRecording,
             field: {
-                TextField("", text: $message, prompt: conversationStore.showsProject ? ComposerPrompt.project : ComposerPrompt.text, axis: .vertical)
+                TextField("", text: message, prompt: conversationStore.showsProject ? ComposerPrompt.project : ComposerPrompt.text, axis: .vertical)
                     .focused($isFocusedInput)
                     .accessibilityIdentifier(conversationStore.showsProject ? "project.newchat.field" : "")
-                    .lineLimit(message.isEmpty ? 1...1 : 1...12)
+                    .lineLimit(1...12)
                     .appFont(size: Metrics.composerSize)
                     .foregroundStyle(Palette.text.opacity(isFocusedInput ? 1 : 0.88))
                     .textFieldStyle(.plain)
+                    .clipped()
 #if os(macOS)
                     .onSubmit {
                         if NSApp.currentEvent?.modifierFlags.contains(.shift) == true {
-                            message += "\n"
+                            message.wrappedValue += "\n"
                         } else {
                             sendMessage()
                         }
@@ -150,7 +152,7 @@ struct InputFieldsView: View {
                 }
             },
             mic: {
-                RecordingView(speechRecognizer: speechRecognizer, text: $message)
+                RecordingView(speechRecognizer: speechRecognizer, text: message)
             }
         )
         .overlay {
@@ -174,11 +176,22 @@ struct InputFieldsView: View {
         .onTapGesture {
             isFocusedInput = true
         }
-        .onChange(of: editMessage) { _, newMessage in
-            if let newMessage {
-                message = newMessage.content
+        .onChange(of: conversationStore.editing?.id) { _, editing in
+            if editing != nil {
                 isFocusedInput = true
             }
+        }
+        .onChange(of: conversationStore.composerKey) { _, _ in
+            if speechRecognizer.isActive {
+                speechRecognizer.stop()
+            }
+#if os(macOS)
+            isFocusedInput = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(80))
+                caretToEnd()
+            }
+#endif
         }
     }
 }

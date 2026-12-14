@@ -47,6 +47,7 @@ struct AttachmentTrayView: View {
                             }
 
                         removeButton { onRemove(item.id) }
+                            .accessibilityIdentifier("composer.attachment")
                     }
                     .padding(.top, 6)
                     .padding(.trailing, 6)

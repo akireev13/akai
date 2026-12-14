@@ -18,6 +18,7 @@ enum AttachmentLoader {
     static let directImageTypes: Set<String> = ["image/png", "image/jpeg", "image/gif", "image/webp"]
     static let maxImageBytes = 4_500_000
     static let maxImageDimension: CGFloat = 2048
+    static let previewDimension: CGFloat = 320
 
     static func prepared(data: Data, name: String, mime: String) -> LoadedAttachment {
         guard mime.hasPrefix("image/") else {
@@ -33,12 +34,12 @@ enum AttachmentLoader {
         return LoadedAttachment(data: jpeg, name: (base.isEmpty ? "photo" : base) + ".jpg", mime: "image/jpeg")
     }
 
-    static func jpeg(from data: Data) -> Data? {
+    static func jpeg(from data: Data, maxPixel: CGFloat = maxImageDimension) -> Data? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxImageDimension,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixel,
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         let output = NSMutableData()

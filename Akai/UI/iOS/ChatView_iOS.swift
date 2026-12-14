@@ -19,8 +19,6 @@ struct ChatView: View {
     var onNewConversationTap: () -> ()
     var projectStore = ProjectStore.shared
 
-    @State private var editMessage: ChatMessage?
-
     @State private var showPhotoPicker = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var showCamera = false
@@ -108,7 +106,6 @@ struct ChatView: View {
         ChatComposer(
             conversationStore: conversationStore,
             accountStore: accountStore,
-            editMessage: $editMessage,
             onVoice: voiceAction,
             attachMenu: attachMenu
         )
@@ -127,7 +124,7 @@ struct ChatView: View {
                     conversationState: conversationState,
                     queued: conversationStore.queuedMessageIDs,
                     joining: conversationStore.joiningMessageIDs,
-                    editMessage: $editMessage,
+                    editMessage: conversationStore.editBinding,
                     onAnswer: conversationStore.answer,
                     onRegenerate: conversationStore.regenerate
                 )
@@ -238,34 +235,30 @@ struct ChatView: View {
 private struct ChatComposer<AttachMenu: View>: View {
     var conversationStore: ConversationStore
     var accountStore: AccountStore
-    @Binding var editMessage: ChatMessage?
     var onVoice: (() -> Void)?
     var attachMenu: AttachMenu
 
-    @State private var message = ""
     @State private var isRecording = false
     @FocusState private var isFocusedInput: Bool
     @StateObject private var speechRecognizer = SpeechRecognizer()
 
     private var canSend: Bool {
-        !conversationStore.draftIsUploading &&
-        (!message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || conversationStore.draft.contains(where: { $0.file != nil }))
+        conversationStore.canSendDraft
     }
 
     private func onMessageSubmit() {
         Haptics.shared.mediumTap()
-        guard conversationStore.send(text: message, editing: editMessage) else { return }
+        guard conversationStore.sendDraft() else { return }
         if speechRecognizer.isActive {
             speechRecognizer.cancel()
         }
         withAnimation {
             isFocusedInput = false
-            editMessage = nil
-            message = ""
         }
     }
 
     var body: some View {
+        let message = conversationStore.composerBinding()
         ComposerView(
             conversationStore: conversationStore,
             accountStore: accountStore,
@@ -275,10 +268,10 @@ private struct ChatComposer<AttachMenu: View>: View {
             showsMic: !isRecording,
             recording: isRecording,
             field: {
-                TextField("", text: $message, prompt: conversationStore.showsProject ? ComposerPrompt.project : ComposerPrompt.text, axis: .vertical)
+                TextField("", text: message, prompt: conversationStore.showsProject ? ComposerPrompt.project : ComposerPrompt.text, axis: .vertical)
                     .focused($isFocusedInput)
                     .accessibilityIdentifier(conversationStore.showsProject ? "project.newchat.field" : "")
-                    .lineLimit(message.isEmpty ? 1...1 : 1...8)
+                    .lineLimit(1...8)
                     .appFont(size: Metrics.composerSize)
                     .foregroundStyle(Palette.text.opacity(isFocusedInput ? 1 : 0.88))
                     .tint(Palette.accent)
@@ -289,17 +282,21 @@ private struct ChatComposer<AttachMenu: View>: View {
                 }
             },
             mic: {
-                RecordingView(speechRecognizer: speechRecognizer, text: $message)
+                RecordingView(speechRecognizer: speechRecognizer, text: message)
             }
         )
         .contentShape(Rectangle())
         .onTapGesture {
             isFocusedInput = true
         }
-        .onChange(of: editMessage, initial: false) { _, newMessage in
-            if let newMessage = newMessage {
-                message = newMessage.content
+        .onChange(of: conversationStore.editing?.id) { _, editing in
+            if editing != nil {
                 isFocusedInput = true
+            }
+        }
+        .onChange(of: conversationStore.composerKey) { _, _ in
+            if speechRecognizer.isActive {
+                speechRecognizer.stop()
             }
         }
     }
