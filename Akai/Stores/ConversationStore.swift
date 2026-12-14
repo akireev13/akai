@@ -1065,6 +1065,10 @@ final class ConversationStore {
                     id = try await client.createSession(title: previous?.title, projectID: project)
                 }
                 var conversation = Conversation(id: id, title: previous?.title ?? "", preview: text, updatedAt: .now, projectID: project)
+                if isFork, let previous, previous.groupID != nil {
+                    conversation.groupID = previous.groupID
+                    conversation.groupBy = previous.groupBy
+                }
                 if chatModels {
                     conversation.level = choice.level
                     conversation.effort = account.chosenEffort(choice)
