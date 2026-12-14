@@ -130,7 +130,21 @@ def main():
         if state == "VALID" and not group["attributes"].get("hasAccessToAllBuilds"):
             call("POST", f"/v1/betaGroups/{group['id']}/relationships/builds", {"data": [{"type": "builds", "id": build["id"]}]})
         beta = call("GET", f"/v1/builds/{build['id']}/buildBetaDetail")["data"]["attributes"]
-        print(f"{platform} build {attributes['version']}: {state}, internal testing: {beta.get('internalBuildState')}")
+        print(f"{platform} build {attributes['version']}: {state}, internal testing: {beta.get('internalBuildState')}, external testing: {beta.get('externalBuildState')}")
+    report_groups(app_id, latest)
+
+
+def report_groups(app_id, latest):
+    for group in call("GET", f"/v1/apps/{app_id}/betaGroups?limit=50")["data"]:
+        attributes = group["attributes"]
+        testers = call("GET", f"/v1/betaGroups/{group['id']}/betaTesters?limit=200&fields[betaTesters]=state")["data"]
+        if attributes.get("hasAccessToAllBuilds"):
+            builds = {build["id"] for build in latest.values()}
+        else:
+            builds = {item["id"] for item in call("GET", f"/v1/betaGroups/{group['id']}/builds?limit=200&fields[builds]=version")["data"]}
+        has = ", ".join(f"{platform} {build['attributes']['version']}: {'yes' if build['id'] in builds else 'no'}" for platform, build in latest.items())
+        kind = "internal" if attributes.get("isInternalGroup") else "external"
+        print(f"Group “{attributes.get('name')}” ({kind}, {len(testers)} testers, all builds: {bool(attributes.get('hasAccessToAllBuilds'))}): {has}")
 
 
 main()
