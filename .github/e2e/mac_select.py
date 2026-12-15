@@ -100,7 +100,7 @@ class Select:
                                  'process == "Akai" AND (eventMessage CONTAINS[c] "exception" OR eventMessage CONTAINS[c] "terminating" OR messageType == fault)'],
                                 capture_output=True, text=True, timeout=120)
         with open(os.path.join(self.out, f"log-{name}.txt"), "w") as handle:
-            handle.write(result.stdout[-20000:] + result.stderr[-2000:])
+            handle.write(result.stdout[:30000] + "\n…\n" + result.stdout[-8000:] + result.stderr[-2000:])
         reports = os.path.expanduser("~/Library/Logs/DiagnosticReports")
         try:
             for item in os.listdir(reports):
