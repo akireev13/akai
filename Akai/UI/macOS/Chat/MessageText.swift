@@ -150,7 +150,7 @@ final class MarkdownTextTable: NSTextTable {
     func fit(_ available: CGFloat) {
         guard !natural.isEmpty else { return }
         let padding = Self.padding
-        let room = max(CGFloat(natural.count) * (padding + 8), floor(available - indent))
+        let room = max(CGFloat(natural.count) * (padding + 8), floor(available - indent - width(for: .margin, edge: .minY) - 4))
         let full = natural.map { $0 + padding + 1 }
         let least = zip(minimum, full).map { min($0 + padding, $1) }
         var widths: [CGFloat]
