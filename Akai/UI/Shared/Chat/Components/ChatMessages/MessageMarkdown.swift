@@ -38,6 +38,7 @@ final class RenderedMarkdown {
     var quotes: [MarkdownQuoteBar] = []
     var tables: [MarkdownTextTable] = []
     private var fitted: CGFloat = 0
+    private(set) var revision = 0
 
     @discardableResult
     func fit(_ width: CGFloat) -> Bool {
@@ -46,7 +47,16 @@ final class RenderedMarkdown {
         for table in tables {
             table.fit(width)
         }
+        revision += 1
         return true
+    }
+
+    func correct(_ manager: NSLayoutManager) -> Bool {
+        let changed = tables.map { $0.correct(manager) }.contains(true)
+        if changed {
+            revision += 1
+        }
+        return changed
     }
 
     var fittedWidth: CGFloat {

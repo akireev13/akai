@@ -77,6 +77,12 @@ enum MessageLayout {
         container.size = CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)
         storage.setAttributedString(rendered.string)
         manager.ensureLayout(for: container)
+        var passes = 0
+        while passes < 2, rendered.correct(manager) {
+            manager.invalidateLayout(forCharacterRange: NSRange(location: 0, length: storage.length), actualCharacterRange: nil)
+            manager.ensureLayout(for: container)
+            passes += 1
+        }
         let used = manager.usedRect(for: container)
         let height = bottom(of: rendered, manager: manager, used: used)
         storage.setAttributedString(NSAttributedString())
@@ -137,9 +143,13 @@ final class MarkdownTextTable: NSTextTable {
     var natural: [CGFloat] = []
     var minimum: [CGFloat] = []
 
+    private var targets: [CGFloat] = []
+    private var adjust: [CGFloat] = []
+    private static let padding: CGFloat = 25
+
     func fit(_ available: CGFloat) {
         guard !natural.isEmpty else { return }
-        let padding: CGFloat = 25
+        let padding = Self.padding
         let room = max(CGFloat(natural.count) * (padding + 8), floor(available - indent))
         let full = natural.map { $0 + padding + 1 }
         let least = zip(minimum, full).map { min($0 + padding, $1) }
@@ -152,12 +162,45 @@ final class MarkdownTextTable: NSTextTable {
             let total = wants.reduce(0, +)
             widths = zip(least, wants).map { $0 + (total > 0 ? floor(spare * $1 / total) : 0) }
         } else {
-            let ratio = room / least.reduce(0, +)
-            widths = least.map { max(padding + 8, floor($0 * ratio)) }
+            var cap = room / CGFloat(least.count)
+            var used: CGFloat = 0
+            for (index, value) in least.sorted().enumerated() {
+                let share = (room - used) / CGFloat(least.count - index)
+                if value > share {
+                    cap = share
+                    break
+                }
+                used += value
+            }
+            widths = least.map { max(padding + 8, floor(min($0, cap))) }
         }
-        setContentWidth(widths.reduce(0, +), type: .absoluteValueType)
-        for cell in cells where cell.column < widths.count {
-            cell.block.setContentWidth(max(1, widths[cell.column] - padding), type: .absoluteValueType)
+        targets = widths
+        if adjust.count != widths.count {
+            adjust = Array(repeating: 0, count: widths.count)
+        }
+        apply()
+    }
+
+    func correct(_ manager: NSLayoutManager) -> Bool {
+        guard !targets.isEmpty else { return false }
+        var changed = false
+        for cell in cells where cell.row == 0 && cell.column < targets.count {
+            let actual = manager.box(of: cell.block, range: cell.range).width
+            let delta = targets[cell.column] - actual
+            guard actual > 0, abs(delta) > 0.5 else { continue }
+            adjust[cell.column] = min(80, max(-80, adjust[cell.column] + delta))
+            changed = true
+        }
+        if changed {
+            apply()
+        }
+        return changed
+    }
+
+    private func apply() {
+        setContentWidth(zip(targets, adjust).map { $0 + $1 }.reduce(0, +), type: .absoluteValueType)
+        for cell in cells where cell.column < targets.count {
+            cell.block.setContentWidth(max(1, targets[cell.column] + adjust[cell.column] - Self.padding), type: .absoluteValueType)
         }
     }
 
@@ -351,6 +394,7 @@ final class MessageLayoutManager: NSLayoutManager {
 
 final class MessageTextView: NSTextView {
     private(set) var rendered: RenderedMarkdown?
+    private var revision = -1
     fileprivate(set) var copied: MarkdownCodeBox?
     private var elements: [NSAccessibilityElement] = []
 
@@ -406,6 +450,7 @@ final class MessageTextView: NSTextView {
     func show(_ next: RenderedMarkdown) {
         guard next !== rendered else { return }
         rendered = next
+        revision = -1
         copied = nil
         linkTextAttributes = [
             .foregroundColor: next.link,
@@ -414,6 +459,7 @@ final class MessageTextView: NSTextView {
         ]
         fitContainer()
         textStorage?.setAttributedString(next.string)
+        refit()
         elements = next.paragraphs.map { MessageParagraphElement(view: self, paragraph: $0) }
             + next.codes.map { CodeCopyElement(view: self, block: $0) }
         needsDisplay = true
@@ -434,9 +480,21 @@ final class MessageTextView: NSTextView {
     }
 
     private func refit() {
-        guard let rendered, let container = textContainer, rendered.fit(container.size.width),
+        guard let rendered, !rendered.tables.isEmpty, let container = textContainer,
               let manager = layoutManager, let storage = textStorage, storage.length > 0 else { return }
-        manager.invalidateLayout(forCharacterRange: NSRange(location: 0, length: storage.length), actualCharacterRange: nil)
+        rendered.fit(container.size.width)
+        guard rendered.revision != revision else { return }
+        let whole = NSRange(location: 0, length: storage.length)
+        manager.invalidateLayout(forCharacterRange: whole, actualCharacterRange: nil)
+        manager.ensureLayout(for: container)
+        var passes = 0
+        while passes < 2, rendered.correct(manager) {
+            manager.invalidateLayout(forCharacterRange: whole, actualCharacterRange: nil)
+            manager.ensureLayout(for: container)
+            passes += 1
+        }
+        revision = rendered.revision
+        needsDisplay = true
     }
 
     override func draw(_ dirtyRect: NSRect) {
