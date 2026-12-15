@@ -72,11 +72,17 @@ enum MessageLayout {
             return size
         }
         let container = self.container
+        let previous = rendered.fittedWidth
+        rendered.fit(width)
         container.size = CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)
         storage.setAttributedString(rendered.string)
         manager.ensureLayout(for: container)
         let used = manager.usedRect(for: container)
         let height = bottom(of: rendered, manager: manager, used: used)
+        storage.setAttributedString(NSAttributedString())
+        if previous > 0 {
+            rendered.fit(previous)
+        }
         let size = CGSize(width: rendered.hasBlocks ? width : min(width, ceil(used.maxX) + 1), height: max(1, ceil(height)))
         rendered.sizes[width] = size
         return size
@@ -84,58 +90,34 @@ enum MessageLayout {
 
     static func bottom(of rendered: RenderedMarkdown, manager: NSLayoutManager, used: NSRect) -> CGFloat {
         var height = used.maxY - rendered.trailing * MessageMarkdown.keptSpacing.end
-        guard let storage = manager.textStorage, storage.length > 0,
-              let style = storage.attribute(.paragraphStyle, at: storage.length - 1, effectiveRange: nil) as? NSParagraphStyle,
-              let outer = style.textBlocks.first else { return height }
-        if let code = outer as? CodeTextBlock {
-            height = max(height, manager.box(of: code, range: code.range).maxY)
-        } else if let table = rendered.tables.first(where: { $0.cells.contains { $0.block === outer } }) {
+        for code in rendered.codes {
+            height = max(height, manager.box(of: code).maxY)
+        }
+        for table in rendered.tables {
             height = max(height, manager.frame(of: table).maxY)
-        } else if let quote = outer as? QuoteTextBlock {
-            height = max(height, manager.box(of: quote, range: quote.range).maxY - quote.trim)
         }
         return height
     }
 }
 
-final class CodeTextBlock: NSTextBlock {
+final class MarkdownCodeBox {
+    static let header: CGFloat = 46
+    static let bottom: CGFloat = 10
+
     var range = NSRange(location: 0, length: 0)
+    var indent: CGFloat = 0
     var code = ""
     var title = ""
     var background = NSColor.clear
     var border = NSColor.clear
     var label = NSColor.secondaryLabelColor
     var scale: CGFloat = 1
-
-    override func copy(with zone: NSZone? = nil) -> Any {
-        self
-    }
-
-    override func isEqual(_ object: Any?) -> Bool {
-        (object as AnyObject?) === self
-    }
-
-    override var hash: Int {
-        ObjectIdentifier(self).hashValue
-    }
 }
 
-final class QuoteTextBlock: NSTextBlock {
+final class MarkdownQuoteBar {
     var range = NSRange(location: 0, length: 0)
+    var indent: CGFloat = 0
     var color = NSColor.clear
-    var trim: CGFloat = 0
-
-    override func copy(with zone: NSZone? = nil) -> Any {
-        self
-    }
-
-    override func isEqual(_ object: Any?) -> Bool {
-        (object as AnyObject?) === self
-    }
-
-    override var hash: Int {
-        ObjectIdentifier(self).hashValue
-    }
 }
 
 struct MarkdownTableCell {
@@ -151,6 +133,33 @@ final class MarkdownTextTable: NSTextTable {
     var rule = NSColor.clear
     var rows = 0
     var cells: [MarkdownTableCell] = []
+    var indent: CGFloat = 0
+    var natural: [CGFloat] = []
+    var minimum: [CGFloat] = []
+
+    func fit(_ available: CGFloat) {
+        guard !natural.isEmpty else { return }
+        let padding: CGFloat = 25
+        let room = max(CGFloat(natural.count) * (padding + 8), floor(available - indent))
+        let full = natural.map { $0 + padding + 1 }
+        let least = zip(minimum, full).map { min($0 + padding, $1) }
+        var widths: [CGFloat]
+        if full.reduce(0, +) <= room {
+            widths = full
+        } else if least.reduce(0, +) <= room {
+            let spare = room - least.reduce(0, +)
+            let wants = zip(full, least).map { $0 - $1 }
+            let total = wants.reduce(0, +)
+            widths = zip(least, wants).map { $0 + (total > 0 ? floor(spare * $1 / total) : 0) }
+        } else {
+            let ratio = room / least.reduce(0, +)
+            widths = least.map { max(padding + 8, floor($0 * ratio)) }
+        }
+        setContentWidth(widths.reduce(0, +), type: .absoluteValueType)
+        for cell in cells where cell.column < widths.count {
+            cell.block.setContentWidth(max(1, widths[cell.column] - padding), type: .absoluteValueType)
+        }
+    }
 
     override func copy(with zone: NSZone? = nil) -> Any {
         self
@@ -191,6 +200,33 @@ extension NSLayoutManager {
         return NSRect(x: bounds.minX + left, y: bounds.minY + top, width: max(0, bounds.width - left - right), height: max(0, bounds.height - top - bottom))
     }
 
+    func lineBox(at character: Int) -> NSRect? {
+        guard let storage = textStorage, storage.length > 0 else { return nil }
+        let index = min(max(0, character), storage.length - 1)
+        let glyph = glyphIndexForCharacter(at: index)
+        guard glyph < numberOfGlyphs else { return nil }
+        let fragment = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        let baseline = fragment.minY + location(forGlyphAt: glyph).y
+        let font = storage.attribute(.font, at: index, effectiveRange: nil) as? NSFont ?? NSFont.systemFont(ofSize: 13)
+        return NSRect(x: fragment.minX, y: baseline - font.ascender, width: fragment.width, height: font.ascender - font.descender)
+    }
+
+    func box(of code: MarkdownCodeBox) -> NSRect {
+        guard let container = textContainers.first,
+              let first = lineBox(at: code.range.location),
+              let last = lineBox(at: max(code.range.location, NSMaxRange(code.range) - 1)) else { return .zero }
+        let top = first.minY - MarkdownCodeBox.header
+        let bottom = last.maxY + MarkdownCodeBox.bottom
+        return NSRect(x: code.indent, y: top, width: max(0, container.size.width - code.indent), height: max(0, bottom - top))
+    }
+
+    func bar(of quote: MarkdownQuoteBar) -> NSRect {
+        guard quote.range.length > 0,
+              let first = lineBox(at: quote.range.location),
+              let last = lineBox(at: NSMaxRange(quote.range) - 1) else { return .zero }
+        return NSRect(x: quote.indent, y: first.minY, width: 3, height: max(0, last.maxY - first.minY))
+    }
+
     func frame(of table: MarkdownTextTable) -> NSRect {
         let union = table.cells.reduce(NSRect.null) { $0.union(box(of: $1.block, range: $1.range)) }
         return union.isNull ? .zero : union
@@ -207,7 +243,7 @@ final class MessageLayoutManager: NSLayoutManager {
         super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
     }
 
-    private func decorate(_ rendered: RenderedMarkdown, glyphs: NSRange, origin: NSPoint, copied: CodeTextBlock?) {
+    private func decorate(_ rendered: RenderedMarkdown, glyphs: NSRange, origin: NSPoint, copied: MarkdownCodeBox?) {
         guard let storage = textStorage else { return }
         for quote in rendered.quotes {
             drawQuote(quote, origin: origin)
@@ -232,16 +268,15 @@ final class MessageLayoutManager: NSLayoutManager {
         }
     }
 
-    private func drawQuote(_ quote: QuoteTextBlock, origin: NSPoint) {
-        let box = box(of: quote, range: quote.range).offsetBy(dx: origin.x, dy: origin.y)
-        guard box.height > 0 else { return }
-        let bar = NSRect(x: box.minX, y: box.minY, width: 3, height: max(0, box.height - quote.trim))
+    private func drawQuote(_ quote: MarkdownQuoteBar, origin: NSPoint) {
+        let bar = bar(of: quote).offsetBy(dx: origin.x, dy: origin.y)
+        guard bar.height > 0 else { return }
         quote.color.setFill()
         NSBezierPath(roundedRect: bar, xRadius: 1.5, yRadius: 1.5).fill()
     }
 
-    private func drawCode(_ code: CodeTextBlock, origin: NSPoint, copied: Bool) {
-        let box = box(of: code, range: code.range).offsetBy(dx: origin.x, dy: origin.y)
+    private func drawCode(_ code: MarkdownCodeBox, origin: NSPoint, copied: Bool) {
+        let box = box(of: code).offsetBy(dx: origin.x, dy: origin.y)
         guard box.width > 0, box.height > 0 else { return }
         let shape = NSBezierPath(roundedRect: box, xRadius: 12, yRadius: 12)
         code.background.setFill()
@@ -316,7 +351,7 @@ final class MessageLayoutManager: NSLayoutManager {
 
 final class MessageTextView: NSTextView {
     private(set) var rendered: RenderedMarkdown?
-    fileprivate(set) var copied: CodeTextBlock?
+    fileprivate(set) var copied: MarkdownCodeBox?
     private var elements: [NSAccessibilityElement] = []
 
     static func make() -> MessageTextView {
@@ -353,7 +388,7 @@ final class MessageTextView: NSTextView {
         (size * scale * 2).rounded() / 2
     }
 
-    static func button(in box: NSRect, block: CodeTextBlock, copied: Bool) -> (frame: NSRect, content: CGFloat, text: NSAttributedString?, icon: NSImage?) {
+    static func button(in box: NSRect, block: MarkdownCodeBox, copied: Bool) -> (frame: NSRect, content: CGFloat, text: NSAttributedString?, icon: NSImage?) {
         let label = NSFont.systemFont(ofSize: appSize(Metrics.type(13), block.scale))
         let configuration = NSImage.SymbolConfiguration(pointSize: appSize(Metrics.type(14), block.scale), weight: .regular)
         let color = block.label
@@ -395,17 +430,29 @@ final class MessageTextView: NSTextView {
         if abs(container.size.width - width) > 0.01 {
             container.size = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
         }
+        refit()
     }
 
-    func buttonRect(for block: CodeTextBlock) -> NSRect? {
+    private func refit() {
+        guard let rendered, let container = textContainer, rendered.fit(container.size.width),
+              let manager = layoutManager, let storage = textStorage, storage.length > 0 else { return }
+        manager.invalidateLayout(forCharacterRange: NSRange(location: 0, length: storage.length), actualCharacterRange: nil)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        refit()
+        super.draw(dirtyRect)
+    }
+
+    func buttonRect(for block: MarkdownCodeBox) -> NSRect? {
         guard let manager = layoutManager else { return nil }
-        let box = manager.box(of: block, range: block.range)
+        let box = manager.box(of: block)
         guard box.width > 0 else { return nil }
         let origin = textContainerOrigin
         return Self.button(in: box, block: block, copied: block === copied).frame.offsetBy(dx: origin.x, dy: origin.y)
     }
 
-    func copyCode(_ block: CodeTextBlock) {
+    func copyCode(_ block: MarkdownCodeBox) {
         Clipboard.shared.setString(block.code)
         copied = block
         needsDisplay = true
@@ -513,9 +560,9 @@ private final class MessageParagraphElement: NSAccessibilityElement {
 
 private final class CodeCopyElement: NSAccessibilityElement {
     weak var view: MessageTextView?
-    let block: CodeTextBlock
+    let block: MarkdownCodeBox
 
-    init(view: MessageTextView, block: CodeTextBlock) {
+    init(view: MessageTextView, block: MarkdownCodeBox) {
         self.view = view
         self.block = block
         super.init()

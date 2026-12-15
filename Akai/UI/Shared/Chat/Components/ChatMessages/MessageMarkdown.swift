@@ -34,9 +34,24 @@ final class RenderedMarkdown {
     var minimumWidth: CGFloat = 40
     var sizes: [CGFloat: CGSize] = [:]
 #if os(macOS)
-    var codes: [CodeTextBlock] = []
-    var quotes: [QuoteTextBlock] = []
+    var codes: [MarkdownCodeBox] = []
+    var quotes: [MarkdownQuoteBar] = []
     var tables: [MarkdownTextTable] = []
+    private var fitted: CGFloat = 0
+
+    @discardableResult
+    func fit(_ width: CGFloat) -> Bool {
+        guard !tables.isEmpty, abs(fitted - width) > 0.5 else { return false }
+        fitted = width
+        for table in tables {
+            table.fit(width)
+        }
+        return true
+    }
+
+    var fittedWidth: CGFloat {
+        fitted
+    }
 #endif
 
     init(string: NSAttributedString, paragraphs: [MarkdownParagraph], link: MarkdownColor, hasBlocks: Bool, trailing: CGFloat) {
@@ -191,6 +206,7 @@ private final class MarkdownBuilder {
         let text: String
         let font: MarkdownFont
         let color: MarkdownColor
+        var center: CGFloat?
     }
 
     private static let inlineOptions = AttributedString.MarkdownParsingOptions(
@@ -211,8 +227,8 @@ private final class MarkdownBuilder {
     private var endsWithRule = false
     private var required: CGFloat = 40
 #if os(macOS)
-    private var codes: [CodeTextBlock] = []
-    private var quotes: [QuoteTextBlock] = []
+    private var codes: [MarkdownCodeBox] = []
+    private var quotes: [MarkdownQuoteBar] = []
     private var tables: [MarkdownTextTable] = []
 #endif
 
@@ -350,7 +366,8 @@ private final class MarkdownBuilder {
         if let marker {
             self.marker = nil
             let width = measure(marker.text, font: marker.font)
-            paragraph.firstLineHeadIndent = max(0, context.indent - MessageMarkdown.markerGap - width)
+            let lead = marker.center.map { max(MessageMarkdown.markerGap, ($0 - width / 2).rounded()) } ?? MessageMarkdown.markerGap
+            paragraph.firstLineHeadIndent = max(0, context.indent - lead - width)
             paragraph.tabStops = [NSTextTab(textAlignment: .left, location: context.indent, options: [:])]
             prefix = NSAttributedString(string: marker.text + "\t", attributes: [.font: marker.font, .foregroundColor: marker.color])
         }
@@ -394,7 +411,7 @@ private final class MarkdownBuilder {
             } else if list.ordered {
                 marker = Marker(text: "\(numbers[index]).", font: digits, color: context.color)
             } else {
-                marker = Marker(text: ["•", "◦", "▪"][min(level, 3) - 1], font: font(size: size), color: context.color)
+                marker = Marker(text: ["•", "◦", "▪"][min(level, 3) - 1], font: font(size: size), color: context.color, center: 0.88 * size)
             }
             if item.blocks.isEmpty {
                 leaf(NSMutableAttributedString(), font: font(size: size), context: inner, lineSpacing: lineSpacing, record: false)
@@ -408,28 +425,21 @@ private final class MarkdownBuilder {
     private func quote(_ children: [MarkdownBlock], _ context: Context) {
         var inner = context
         inner.color = style.secondary
+        inner.indent = context.indent + 17
 #if os(macOS)
         if !style.flat {
             flushMarker(context)
             required = max(required, context.indent + 17 + 40)
-            let block = QuoteTextBlock()
-            block.setWidth(17, type: .absoluteValueType, for: .padding, edge: .minX)
-            block.setWidth(context.indent, type: .absoluteValueType, for: .margin, edge: .minX)
-            block.setWidth(gap, type: .absoluteValueType, for: .margin, edge: .minY)
-            block.color = style.quoteBar
-            inner.blocks.append(block)
-            inner.indent = 0
-            pending = 0
-            trailing = 0
             let start = output.length
             sequence(children, inner)
-            block.range = NSRange(location: start, length: output.length - start)
-            block.trim = trailing * MessageMarkdown.keptSpacing.between
-            quotes.append(block)
+            let bar = MarkdownQuoteBar()
+            bar.range = NSRange(location: start, length: output.length - start)
+            bar.indent = context.indent
+            bar.color = style.quoteBar
+            quotes.append(bar)
             return
         }
 #endif
-        inner.indent = context.indent + 17
         sequence(children, inner)
     }
 
@@ -443,33 +453,45 @@ private final class MarkdownBuilder {
 #if os(macOS)
         if !style.flat {
             required = max(required, context.indent + 28 + 60)
-            let block = CodeTextBlock()
-            block.setWidth(gap, type: .absoluteValueType, for: .margin, edge: .minY)
-            block.setWidth(context.indent, type: .absoluteValueType, for: .margin, edge: .minX)
-            block.setWidth(46, type: .absoluteValueType, for: .padding, edge: .minY)
-            block.setWidth(12, type: .absoluteValueType, for: .padding, edge: .minX)
-            block.setWidth(16, type: .absoluteValueType, for: .padding, edge: .maxX)
-            block.setWidth(max(0, 10 - spacing * MessageMarkdown.keptSpacing.between), type: .absoluteValueType, for: .padding, edge: .maxY)
-            block.code = text
-            block.title = CodeLanguage.displayName(language)
-            block.background = style.codeBackground
-            block.border = style.border
-            block.label = style.secondary
-            block.scale = style.scale
-            var inner = context
-            inner.blocks.append(block)
-            let paragraph = paragraphStyle(inner, lineSpacing: spacing, font: codeFont)
-            paragraph.firstLineHeadIndent = 0
-            paragraph.headIndent = 0
+            let box = MarkdownCodeBox()
+            box.code = text
+            box.title = CodeLanguage.displayName(language)
+            box.background = style.codeBackground
+            box.border = style.border
+            box.label = style.secondary
+            box.scale = style.scale
+            box.indent = context.indent
+            if output.length == 0 {
+                let header = paragraphStyle(context, lineSpacing: 0)
+                header.minimumLineHeight = MarkdownCodeBox.header
+                header.maximumLineHeight = MarkdownCodeBox.header
+                output.append(NSAttributedString(string: "\n", attributes: [.font: codeFont, .foregroundColor: style.text, .paragraphStyle: header]))
+            }
+            let codeStart = output.length
+            let first = paragraphStyle(context, lineSpacing: spacing, font: codeFont)
+            first.firstLineHeadIndent = context.indent + 12
+            first.headIndent = context.indent + 12
+            first.tailIndent = -16
+            first.paragraphSpacingBefore = codeStart == start ? gap + MarkdownCodeBox.header : 0
+            let rest = first.mutableCopy() as! NSMutableParagraphStyle
+            rest.paragraphSpacingBefore = 0
             output.append(content)
             output.append(NSAttributedString(string: "\n", attributes: [.font: codeFont, .foregroundColor: style.text]))
-            output.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: start, length: output.length - start))
-            block.range = NSRange(location: start, length: output.length - start)
-            codes.append(block)
+            let whole = output.string as NSString
+            output.addAttribute(.paragraphStyle, value: rest, range: NSRange(location: codeStart, length: output.length - codeStart))
+            output.addAttribute(.paragraphStyle, value: first, range: whole.paragraphRange(for: NSRange(location: codeStart, length: 0)))
+            let lastLine = whole.paragraphRange(for: NSRange(location: output.length - 1, length: 0))
+            if let current = output.attribute(.paragraphStyle, at: lastLine.location, effectiveRange: nil) as? NSParagraphStyle,
+               let last = current.mutableCopy() as? NSMutableParagraphStyle {
+                last.paragraphSpacing = MarkdownCodeBox.bottom
+                output.addAttribute(.paragraphStyle, value: last, range: lastLine)
+            }
+            box.range = NSRange(location: codeStart, length: content.length)
+            codes.append(box)
             hasBlocks = true
-            paragraphs.append(MarkdownParagraph(range: NSRange(location: start, length: content.length), text: content.string))
+            paragraphs.append(MarkdownParagraph(range: NSRange(location: codeStart, length: content.length), text: content.string))
             pending = 0
-            trailing = 0
+            trailing = spacing
             endsWithRule = false
             return
         }
@@ -503,7 +525,10 @@ private final class MarkdownBuilder {
             required = max(required, context.indent + CGFloat(max(1, table.header.count)) * 50 + 2)
             let grid = MarkdownTextTable()
             grid.numberOfColumns = max(1, table.header.count)
-            grid.layoutAlgorithm = .automaticLayoutAlgorithm
+            grid.layoutAlgorithm = .fixedLayoutAlgorithm
+            grid.indent = context.indent
+            grid.natural = Array(repeating: 0, count: grid.numberOfColumns)
+            grid.minimum = Array(repeating: 0, count: grid.numberOfColumns)
             grid.collapsesBorders = true
             grid.hidesEmptyCells = false
             grid.setWidth(gap, type: .absoluteValueType, for: .margin, edge: .minY)
@@ -527,6 +552,10 @@ private final class MarkdownBuilder {
                     paragraph.headIndent = 0
                     paragraph.alignment = alignment(table.alignments[min(column, table.alignments.count - 1)])
                     let content = inline(cell, size: cellSize, weight: weight, color: context.color, codeBackground: false)
+                    if column < grid.numberOfColumns {
+                        grid.natural[column] = max(grid.natural[column], ceil(content.size().width))
+                        grid.minimum[column] = max(grid.minimum[column], longestWord(content.string, size: cellSize))
+                    }
                     let cellStart = output.length
                     output.append(content)
                     output.append(NSAttributedString(string: "\n", attributes: [.font: font(size: cellSize, weight: weight), .foregroundColor: context.color]))
@@ -715,6 +744,14 @@ private final class MarkdownBuilder {
 
     private func monospacedDigits(_ size: CGFloat) -> MarkdownFont {
         MarkdownFont.monospacedDigitSystemFont(ofSize: size, weight: .regular)
+    }
+
+    private func longestWord(_ text: String, size: CGFloat) -> CGFloat {
+        let fonts = [font(size: size, weight: .semibold), MarkdownFont.monospacedSystemFont(ofSize: size * 0.88, weight: .regular)]
+        let widest = text.split(whereSeparator: \.isWhitespace).map { word in
+            fonts.map { measure(String(word), font: $0) }.max() ?? 0
+        }.max() ?? 0
+        return min(widest + 1, 16 * self.size)
     }
 
     private func measure(_ text: String, font: MarkdownFont) -> CGFloat {
