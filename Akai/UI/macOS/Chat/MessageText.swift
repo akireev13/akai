@@ -66,7 +66,7 @@ enum MessageLayout {
     }()
 
     static func size(of rendered: RenderedMarkdown, width proposed: CGFloat?) -> CGSize {
-        let width = max(1, proposed.flatMap { $0.isFinite ? $0 : nil } ?? 100_000)
+        let width = max(40, proposed.flatMap { $0.isFinite ? $0 : nil } ?? 100_000)
         if let size = rendered.sizes[width] {
             return size
         }
@@ -451,7 +451,7 @@ final class MessageTextView: NSTextView {
         .group
     }
 
-    override func accessibilityValue() -> Any? {
+    override func accessibilityValue() -> String? {
         nil
     }
 
