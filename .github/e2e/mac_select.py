@@ -85,6 +85,24 @@ class Select:
                            capture_output=True, timeout=20)
         time.sleep(0.8)
         self.log(f"launched {screen} {style} native={native} window={self.wid}")
+        if self.wid is None:
+            self.diagnose(f"{screen}-{style.lower()}-{'new' if native else 'old'}")
+            self.record(False, f"The app shows its window ({screen}, {style}, {'new' if native else 'old'} view)")
+            return False
+        return True
+
+    def diagnose(self, name):
+        alive = self.process is not None and self.process.poll() is None
+        self.note(f"no window for {name}; process alive {alive}, exit {None if alive else self.process.returncode}")
+        if alive:
+            subprocess.run(["sample", str(self.process.pid), "3", "-file", os.path.join(self.out, f"sample-{name}.txt")], capture_output=True, timeout=60)
+        reports = os.path.expanduser("~/Library/Logs/DiagnosticReports")
+        try:
+            for item in os.listdir(reports):
+                if item.startswith("Akai"):
+                    subprocess.run(["cp", os.path.join(reports, item), self.out], capture_output=True, timeout=10)
+        except OSError:
+            pass
 
     def quit(self):
         if self.process and self.process.poll() is None:
@@ -126,6 +144,8 @@ class Select:
     def limits(snap):
         areas = [element for element in snap.elements if element.role == "AXScrollArea" and element.w > 300]
         area = max(areas, key=lambda element: element.w * element.h) if areas else snap.window
+        if area is None:
+            return None, 0, 0
         top, bottom = area.y + 4, area.y + area.h - 4
         fields = [element for element in snap.elements if element.role in ("AXTextField", "AXTextArea") and element.w > 400 and element.y > area.y + area.h * 0.5]
         if fields:
@@ -136,6 +156,8 @@ class Select:
         for _ in range(tries):
             snap = self.app.snapshot()
             area, top, bottom = self.limits(snap)
+            if area is None:
+                return snap, None, None
             a, b = self.find(snap, first), self.find(snap, last)
             if a and b and a.y >= top and b.y + b.h <= bottom:
                 return snap, a, b
@@ -161,6 +183,8 @@ class Select:
         for _ in range(tries):
             snap = self.app.snapshot()
             area, top, _ = self.limits(snap)
+            if area is None:
+                return None
             element = self.find(snap, prefix)
             if element is not None and element.y >= top:
                 return element
@@ -272,7 +296,8 @@ class Select:
         for style in ("Light", "Dark"):
             for native in (False, True):
                 tag = f"{'new' if native else 'old'}-{style.lower()}"
-                self.launch("markdown", style, native)
+                if not self.launch("markdown", style, native):
+                    continue
                 time.sleep(2)
                 self.shot(f"look-{tag}-bottom")
                 self.dump(f"look-{tag}-bottom")
@@ -283,7 +308,8 @@ class Select:
                 self.record(heading is not None, f"Rich answer scrolled to its heading ({tag})", counted=False)
         for native in (False, True):
             tag = "new" if native else "old"
-            self.launch("select", "Light", native)
+            if not self.launch("select", "Light", native):
+                continue
             time.sleep(2)
             self.to_top("Начало вопроса")
             time.sleep(1)
@@ -291,7 +317,8 @@ class Select:
             self.dump(f"look-select-{tag}-light")
 
     def selection(self):
-        self.launch("select", "Light", True)
+        if not self.launch("select", "Light", True):
+            return
         time.sleep(2)
         self.dump("select-start")
         self.drag_copy("Drag from the first paragraph of an answer to its last copies the list, code and table between",
@@ -345,7 +372,8 @@ class Select:
                        ["Начало вопроса", "С чего начать", "Конец вопроса"], "user", forbidden=("Первая мысль",))
         self.drag_copy("Drag across the thoughts copies both paragraphs", "Первая мысль", "Вторая мысль",
                        ["Первая мысль", "Вторая мысль"], "thoughts")
-        self.launch("select", "Light", False)
+        if not self.launch("select", "Light", False):
+            return
         time.sleep(2)
         self.drag_copy("Old view (MarkdownUI): the same drag across the answer", "Начало ответа", "Конец ответа",
                        ["Начало ответа", "NIF", "curl -s", "Конец ответа"], "old-answer", counted=False)
