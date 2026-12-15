@@ -58,21 +58,22 @@ enum MessageLayout {
     private static let storage = NSTextStorage()
     private static let manager = NSLayoutManager()
     private static let container: NSTextContainer = {
-        let container = NSTextContainer(size: .zero)
+        let container = NSTextContainer(size: CGSize(width: 600, height: CGFloat.greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
+        manager.backgroundLayoutEnabled = false
         manager.addTextContainer(container)
         storage.addLayoutManager(manager)
         return container
     }()
 
     static func size(of rendered: RenderedMarkdown, width proposed: CGFloat?) -> CGSize {
-        let width = max(40, proposed.flatMap { $0.isFinite ? $0 : nil } ?? 100_000)
+        let width = max(rendered.minimumWidth, proposed.flatMap { $0.isFinite ? $0 : nil } ?? 100_000)
         if let size = rendered.sizes[width] {
             return size
         }
         let container = self.container
-        storage.setAttributedString(rendered.string)
         container.size = CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+        storage.setAttributedString(rendered.string)
         manager.ensureLayout(for: container)
         let used = manager.usedRect(for: container)
         let height = bottom(of: rendered, manager: manager, used: used)
@@ -322,12 +323,13 @@ final class MessageTextView: NSTextView {
         let storage = NSTextStorage()
         let manager = MessageLayoutManager()
         storage.addLayoutManager(manager)
-        let container = NSTextContainer(size: NSSize(width: 100, height: CGFloat.greatestFiniteMagnitude))
-        container.widthTracksTextView = true
+        manager.backgroundLayoutEnabled = false
+        let container = NSTextContainer(size: NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude))
+        container.widthTracksTextView = false
         container.heightTracksTextView = false
         container.lineFragmentPadding = 0
         manager.addTextContainer(container)
-        let view = MessageTextView(frame: .zero, textContainer: container)
+        let view = MessageTextView(frame: NSRect(x: 0, y: 0, width: 600, height: 20), textContainer: container)
         manager.owner = view
         view.isEditable = false
         view.isSelectable = true
@@ -375,10 +377,24 @@ final class MessageTextView: NSTextView {
             .underlineStyle: NSUnderlineStyle.single.rawValue,
             .cursor: NSCursor.pointingHand,
         ]
+        fitContainer()
         textStorage?.setAttributedString(next.string)
         elements = next.paragraphs.map { MessageParagraphElement(view: self, paragraph: $0) }
             + next.codes.map { CodeCopyElement(view: self, block: $0) }
         needsDisplay = true
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        fitContainer()
+    }
+
+    private func fitContainer() {
+        guard let container = textContainer else { return }
+        let width = max(bounds.width, rendered?.minimumWidth ?? 40)
+        if abs(container.size.width - width) > 0.01 {
+            container.size = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+        }
     }
 
     func buttonRect(for block: CodeTextBlock) -> NSRect? {

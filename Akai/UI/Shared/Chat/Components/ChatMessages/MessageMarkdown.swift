@@ -31,6 +31,7 @@ final class RenderedMarkdown {
     let link: MarkdownColor
     let hasBlocks: Bool
     let trailing: CGFloat
+    var minimumWidth: CGFloat = 40
     var sizes: [CGFloat: CGSize] = [:]
 #if os(macOS)
     var codes: [CodeTextBlock] = []
@@ -208,6 +209,7 @@ private final class MarkdownBuilder {
     private var marker: Marker?
     private var hasBlocks = false
     private var endsWithRule = false
+    private var required: CGFloat = 40
 #if os(macOS)
     private var codes: [CodeTextBlock] = []
     private var quotes: [QuoteTextBlock] = []
@@ -245,6 +247,7 @@ private final class MarkdownBuilder {
             output.deleteCharacters(in: NSRange(location: output.length - 1, length: 1))
         }
         let rendered = RenderedMarkdown(string: output, paragraphs: paragraphs, link: style.link, hasBlocks: hasBlocks, trailing: trailing)
+        rendered.minimumWidth = ceil(required)
 #if os(macOS)
         rendered.codes = codes
         rendered.quotes = quotes
@@ -351,6 +354,7 @@ private final class MarkdownBuilder {
             paragraph.tabStops = [NSTextTab(textAlignment: .left, location: context.indent, options: [:])]
             prefix = NSAttributedString(string: marker.text + "\t", attributes: [.font: marker.font, .foregroundColor: marker.color])
         }
+        required = max(required, context.indent + 40)
         let start = output.length
         if let prefix {
             output.append(prefix)
@@ -407,6 +411,7 @@ private final class MarkdownBuilder {
 #if os(macOS)
         if !style.flat {
             flushMarker(context)
+            required = max(required, context.indent + 17 + 40)
             let block = QuoteTextBlock()
             block.setWidth(17, type: .absoluteValueType, for: .padding, edge: .minX)
             block.setWidth(context.indent, type: .absoluteValueType, for: .margin, edge: .minX)
@@ -437,6 +442,7 @@ private final class MarkdownBuilder {
         let start = output.length
 #if os(macOS)
         if !style.flat {
+            required = max(required, context.indent + 28 + 60)
             let block = CodeTextBlock()
             block.setWidth(gap, type: .absoluteValueType, for: .margin, edge: .minY)
             block.setWidth(context.indent, type: .absoluteValueType, for: .margin, edge: .minX)
@@ -494,6 +500,7 @@ private final class MarkdownBuilder {
         let rows = [table.header] + table.rows
 #if os(macOS)
         if !style.flat {
+            required = max(required, context.indent + CGFloat(max(1, table.header.count)) * 50 + 2)
             let grid = MarkdownTextTable()
             grid.numberOfColumns = max(1, table.header.count)
             grid.layoutAlgorithm = .automaticLayoutAlgorithm
