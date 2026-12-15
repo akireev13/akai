@@ -515,7 +515,7 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     private func measure(_ index: Int) -> Bool {
         let row = rows[index]
         guard measured[row.id] != row.state else { return false }
-        if row.state.message.done, heights[row.id] != nil, table.view(atColumn: 0, row: index, makeIfNecessary: false) != nil {
+        if row.state.message.done, heights[row.id] != nil, index < table.numberOfRows, table.view(atColumn: 0, row: index, makeIfNecessary: false) != nil {
             measured[row.id] = row.state
             return false
         }
