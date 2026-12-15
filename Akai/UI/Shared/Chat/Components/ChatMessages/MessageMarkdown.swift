@@ -336,10 +336,13 @@ private final class MarkdownBuilder {
     }
 
     private func leaf(_ content: NSMutableAttributedString, font base: MarkdownFont, context: Context, lineSpacing: CGFloat,
-                      alignment: NSTextAlignment = .natural, record: Bool = true) {
+                      alignment: NSTextAlignment = .natural, record: Bool = true, tabs: [NSTextTab]? = nil) {
         let paragraph = paragraphStyle(context, lineSpacing: lineSpacing, font: base)
         paragraph.paragraphSpacingBefore = gap
         paragraph.alignment = alignment
+        if let tabs {
+            paragraph.tabStops = tabs
+        }
         var prefix: NSAttributedString?
         if let marker {
             self.marker = nil
@@ -534,16 +537,36 @@ private final class MarkdownBuilder {
             return
         }
 #endif
-        for (row, cells) in rows.enumerated() {
+        let pieces = rows.enumerated().map { row, cells in
+            cells.map { inline($0, size: cellSize, weight: row == 0 ? .semibold : .regular, color: context.color, codeBackground: false) }
+        }
+        var widths: [CGFloat] = []
+        for cells in pieces {
+            for (column, piece) in cells.enumerated() {
+                let width = ceil(piece.size().width)
+                if column < widths.count {
+                    widths[column] = max(widths[column], width)
+                } else {
+                    widths.append(width)
+                }
+            }
+        }
+        var tabs: [NSTextTab] = []
+        var location = context.indent
+        for width in widths.dropLast() {
+            location += width + 24
+            tabs.append(NSTextTab(textAlignment: .left, location: location, options: [:]))
+        }
+        for (row, cells) in pieces.enumerated() {
             let content = NSMutableAttributedString()
             let weight: MarkdownWeight = row == 0 ? .semibold : .regular
-            for (column, cell) in cells.enumerated() {
+            for (column, piece) in cells.enumerated() {
                 if column > 0 {
                     content.append(NSAttributedString(string: "\t", attributes: [.font: font(size: cellSize)]))
                 }
-                content.append(inline(cell, size: cellSize, weight: weight, color: context.color, codeBackground: false))
+                content.append(piece)
             }
-            leaf(content, font: font(size: cellSize, weight: weight), context: context, lineSpacing: spacing)
+            leaf(content, font: font(size: cellSize, weight: weight), context: context, lineSpacing: spacing, tabs: tabs)
             if row < rows.count - 1 {
                 pending = itemGap
             }
