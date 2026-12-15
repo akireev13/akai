@@ -278,7 +278,7 @@ struct MessageListView: View, Equatable {
             }
 #if os(iOS) || os(visionOS)
             .sheet(item: $messageSelected) { message in
-                SelectTextSheet(text: text(of: message))
+                SelectTextSheet(text: text(of: message), isUser: message.isUser)
             }
 #endif
         }
