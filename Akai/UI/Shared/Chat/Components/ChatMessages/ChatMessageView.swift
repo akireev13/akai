@@ -77,9 +77,7 @@ struct ChatMessageView: View {
             if !content.isEmpty {
                 HStack(spacing: 0) {
                     Spacer(minLength: 48)
-                    Markdown(content)
-                        .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
-                        .markdownTheme(MarkdownColours.user(textScale))
+                    userText
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.userBubble).paperShadow())
@@ -120,11 +118,7 @@ struct ChatMessageView: View {
                 Group {
                     switch block.kind {
                     case .text(let text, let streaming):
-                        Markdown(text)
-                            .modifier(SelectableText(enabled: message.done))
-                            .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
-                            .markdownTheme(MarkdownColours.assistant(textScale))
-                            .streamingReveal(id: block.id, text: text, streaming: streaming)
+                        AssistantText(id: block.id, text: text, streaming: streaming, done: message.done, theme: codeHighlightColorScheme, scale: textScale)
                     case .prompts(let prompts):
                         VStack(alignment: .leading, spacing: 8) {
                             ForEach(prompts) { prompt in
@@ -193,11 +187,7 @@ struct ChatMessageView: View {
                     Rectangle()
                         .fill(Palette.divider.opacity(0.28))
                         .frame(width: 1)
-                    Markdown(message.reasoning)
-#if os(macOS)
-                        .textSelection(.enabled)
-#endif
-                        .markdownTheme(MarkdownColours.reasoning(textScale))
+                    reasoningText
                 }
                 .padding(.top, 4)
                 .padding(.leading, 8)
@@ -205,6 +195,40 @@ struct ChatMessageView: View {
                 .transition(.opacity)
             }
         }
+    }
+
+    @ViewBuilder
+    private var userText: some View {
+#if os(macOS)
+        if MessageText.handles(content) {
+            MessageText(markdown: content, role: .user)
+        } else {
+            Markdown(content)
+                .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
+                .markdownTheme(MarkdownColours.user(textScale))
+                .textSelection(.enabled)
+        }
+#else
+        Markdown(content)
+            .markdownCodeSyntaxHighlighter(.splash(theme: codeHighlightColorScheme))
+            .markdownTheme(MarkdownColours.user(textScale))
+#endif
+    }
+
+    @ViewBuilder
+    private var reasoningText: some View {
+#if os(macOS)
+        if message.done, MessageText.handles(message.reasoning) {
+            MessageText(markdown: message.reasoning, role: .reasoning)
+        } else {
+            Markdown(message.reasoning)
+                .textSelection(.enabled)
+                .markdownTheme(MarkdownColours.reasoning(textScale))
+        }
+#else
+        Markdown(message.reasoning)
+            .markdownTheme(MarkdownColours.reasoning(textScale))
+#endif
     }
 
     private var reasoningTitle: String {
@@ -277,6 +301,47 @@ struct ChatMessageView: View {
         .buttonStyle(.plain)
         .help(Text(help))
         .accessibilityLabel(Text(help))
+    }
+}
+
+private struct AssistantText: View {
+    let id: String
+    let text: String
+    let streaming: Bool
+    let done: Bool
+    let theme: Splash.Theme
+    let scale: CGFloat
+    @State private var settled = false
+
+    var body: some View {
+#if os(macOS)
+        if done, MessageText.handles(text), settled || StreamingRevealCenter.shared.pendingSettle(id: id) == nil {
+            MessageText(markdown: text, role: .assistant)
+                .transition(.identity)
+        } else {
+            markdown
+                .transition(.identity)
+                .task(id: done) {
+                    guard done, let settle = StreamingRevealCenter.shared.pendingSettle(id: id) else { return }
+                    let delay = settle - Date.now.timeIntervalSinceReferenceDate + 0.05
+                    if delay > 0 {
+                        try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                    }
+                    guard !Task.isCancelled else { return }
+                    settled = true
+                }
+        }
+#else
+        markdown
+#endif
+    }
+
+    private var markdown: some View {
+        Markdown(text)
+            .modifier(SelectableText(enabled: done))
+            .markdownCodeSyntaxHighlighter(.splash(theme: theme))
+            .markdownTheme(MarkdownColours.assistant(scale))
+            .streamingReveal(id: id, text: text, streaming: streaming)
     }
 }
 

@@ -63,6 +63,11 @@ final class StreamingRevealCenter {
         return entry.snapshot
     }
 
+    func pendingSettle(id: String) -> Double? {
+        guard let settle = entries[id]?.snapshot?.settleTime, settle > Date.now.timeIntervalSinceReferenceDate else { return nil }
+        return settle
+    }
+
     private static func plain(_ markdown: String) -> String {
         MarkdownContent(markdown).renderPlainText()
     }

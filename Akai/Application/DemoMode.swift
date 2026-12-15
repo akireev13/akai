@@ -94,6 +94,9 @@ enum DemoMode {
             chats.selectedConversation = chats.conversations[0]
             if screen.hasPrefix("markdown") {
                 chats.messages = markdownMessages(full: screen == "markdown")
+            } else if screen == "select" {
+                chats.messages = selectMessages
+                MessageDisclosures.shared.set("m2.think", open: true)
             } else if screen == "approval" {
                 chats.messages = messages + approvalMessages
             } else if screen == "approval-mac" {
@@ -344,6 +347,37 @@ enum DemoMode {
         return [
             ChatMessage(id: "m5", role: "user", content: "Собери Shop на моём маке и скажи, если будут ошибки.", attachments: [ChatAttachment.macFolder(id: "demo-shop", name: "Shop", path: "/Users/andrei/Projects/Shop", macName: "MacBook Air Андрея")]),
             ChatMessage(id: "m6", role: "assistant", content: "Запущу сборку в папке Shop на вашем Mac.", prompts: [card]),
+        ]
+    }
+
+    private static let selectQuestion = """
+    Начало вопроса: собираюсь переезжать в Лиссабон весной.
+    С чего начать и что сделать в первую очередь?
+
+    Конец вопроса: сколько времени займут документы?
+    """
+
+    private static let selectAnswer = """
+    Начало ответа: переезд проще разбить на три этапа и начать с документов.
+
+    - **NIF** — налоговый номер, оформляется за один день.
+    - Счёт в банке: Millennium или ActivoBank.
+
+    ```bash
+    curl -s https://example.org/slots | jq '.free'
+    ```
+
+    | Этап | Срок |
+    |---|---|
+    | NIF | день |
+
+    Конец ответа: если хотите, распишу бюджет на первый месяц.
+    """
+
+    private static var selectMessages: [ChatMessage] {
+        [
+            ChatMessage(id: "m1", role: "user", content: selectQuestion),
+            ChatMessage(id: "m2", role: "assistant", content: selectAnswer, reasoning: "Первая мысль: сначала документы.\n\nВторая мысль: потом жильё и банк.", reasoningSeconds: 4),
         ]
     }
 
