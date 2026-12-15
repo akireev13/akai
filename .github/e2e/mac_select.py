@@ -96,6 +96,11 @@ class Select:
         self.note(f"no window for {name}; process alive {alive}, exit {None if alive else self.process.returncode}")
         if alive:
             subprocess.run(["sample", str(self.process.pid), "3", "-file", os.path.join(self.out, f"sample-{name}.txt")], capture_output=True, timeout=60)
+        result = subprocess.run(["log", "show", "--last", "2m", "--style", "compact", "--predicate",
+                                 'process == "Akai" AND (eventMessage CONTAINS[c] "exception" OR eventMessage CONTAINS[c] "terminating" OR messageType == fault)'],
+                                capture_output=True, text=True, timeout=120)
+        with open(os.path.join(self.out, f"log-{name}.txt"), "w") as handle:
+            handle.write(result.stdout[-20000:] + result.stderr[-2000:])
         reports = os.path.expanduser("~/Library/Logs/DiagnosticReports")
         try:
             for item in os.listdir(reports):
