@@ -5,6 +5,7 @@ final class ScrollProbe: ProbeCase {
     private let chatB = "ses_scroll_b"
     private let lastA = "Абзац А16.3"
     private let lastB = "Абзац Б12.6"
+    private let chatC = "ses_scroll_c"
 
     private struct Paragraph {
         let label: String
@@ -135,6 +136,103 @@ final class ScrollProbe: ProbeCase {
         let done = waitFor(120) { !nodes { $0.label.hasPrefix("Абзац Д1.14") }.isEmpty }
         note("finished: \(done)")
         XCTAssertTrue(done, "The answer did not reach its last paragraph")
+    }
+
+    func testOpenFromSidebar() throws {
+        try resetFake()
+        _ = fake("POST", "/fake/delay", ["messages_seconds": 0.5, "files_seconds": 0.3])
+        launchHub(arguments: ["-AkaiOpenChat", chatA, "-AkaiScrollLog", "YES"])
+        try require(waitFor(30) { visible(lastA) }, "Chat A did not open at its last paragraph")
+        pause(1)
+        var rounds: [String] = []
+        var moves = 0
+        var newest = 12
+        for round in 1...4 {
+            if round > 1 {
+                newest = fake("POST", "/fake/photo")["number"] as? Int ?? newest
+                pause(0.5)
+            }
+            openChat(chatC)
+            pause(1.5)
+            let atEnd = visible("Вопрос В\(newest):")
+            shot("c-\(round)")
+            let moved = motion(after: chatC, in: scrollLog("open-\(round)"))
+            rounds.append("round \(round): newest В\(newest) at end \(atEnd), \(moved.text)")
+            moves += max(0, moved.jumps)
+            XCTAssertTrue(atEnd, "Chat C did not open at its newest answer В\(newest) in round \(round)")
+            openChat(chatA)
+        }
+        note(rounds.joined(separator: "; "))
+        XCTAssertEqual(moves, 0, "Chat C moved away from its end after reaching it: \(rounds)")
+    }
+
+    private func scrollLog(_ name: String) -> String {
+        host("scrolllog", "\(probeName)/\(name)")
+        guard let folder = ProcessInfo.processInfo.environment["PROBE_OUT"] else { return "" }
+        return (try? String(contentsOfFile: "\(folder)/\(probeName)/\(name).txt", encoding: .utf8)) ?? ""
+    }
+
+    private struct Motion {
+        var jumps = 0
+        var text = ""
+    }
+
+    private func motion(after chat: String, in log: String) -> Motion {
+        let lines = log.split(separator: "\n").map(String.init)
+        guard let start = lines.lastIndex(where: { $0.contains("position \(chat) ") }) else {
+            return Motion(jumps: -1, text: "no position line in the scroll log (\(lines.count) lines)")
+        }
+        func value(_ key: String, _ line: String) -> Double? {
+            guard let range = line.range(of: " \(key)=") else { return nil }
+            return Double(line[range.upperBound...].prefix { $0 != " " })
+        }
+        var top: Double?
+        var viewport: Double?
+        var bottom: Double?
+        var last: String?
+        var samples: [(time: Double, id: String, place: Double)] = []
+        for line in lines[start...] {
+            let words = line.split(separator: " ")
+            guard let time = Double(words.first ?? "") else { continue }
+            if line.contains(" geo ") {
+                top = value("t", line)
+                viewport = value("v", line)
+            } else if line.contains(" last "), words.count > 2 {
+                last = String(words[2])
+                bottom = value("max", line)
+            } else {
+                continue
+            }
+            guard let top, let viewport, let bottom, let last, viewport > 0 else { continue }
+            let place = bottom - top - viewport
+            if let previous = samples.last, previous.id == last, abs(previous.place - place) < 0.5 {
+                continue
+            }
+            samples.append((time, last, place))
+        }
+        guard let final = samples.last else {
+            return Motion(jumps: 1, text: "no samples")
+        }
+        var arrived: Int?
+        for (index, sample) in samples.enumerated() where sample.id == final.id && abs(sample.place - final.place) <= 4 {
+            if arrived == nil {
+                arrived = index
+            }
+        }
+        guard let first = arrived else {
+            return Motion(jumps: 1, text: "never at its final place")
+        }
+        var jumps = 0
+        var away: [String] = []
+        for index in first..<samples.count {
+            let sample = samples[index]
+            let lasts = index + 1 < samples.count ? samples[index + 1].time - sample.time : 1
+            guard abs(sample.place - final.place) > 40 || sample.id != final.id, lasts >= 0.016 else { continue }
+            jumps += 1
+            away.append(String(format: "+%.2fs %.0f pt for %.0f ms", sample.time - samples[first].time, sample.place - final.place, lasts * 1000))
+        }
+        let summary = "\(samples.count) samples over \(String(format: "%.2f", final.time - samples[0].time)) s, final place \(Int(final.place)), \(jumps) moves away after reaching it \(away.prefix(10))"
+        return Motion(jumps: jumps, text: summary)
     }
 
     private var jump: XCUIElement {
