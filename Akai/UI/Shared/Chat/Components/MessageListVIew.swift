@@ -314,7 +314,7 @@ extension MessageListView {
     @ViewBuilder
     private func bubble(_ message: ChatMessage) -> some View {
         let contextMenu = ContextMenu(menuItems: {
-            Button(action: { Clipboard.shared.setString(text(of: message)) }) {
+            Button(action: { message.isUser ? Clipboard.shared.setString(text(of: message)) : Clipboard.shared.setAnswer(text(of: message)) }) {
                 Label("Copy", systemImage: "doc.on.doc")
             }
 

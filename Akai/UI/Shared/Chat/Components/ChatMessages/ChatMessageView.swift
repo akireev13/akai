@@ -276,7 +276,7 @@ struct ChatMessageView: View {
 
     private var copyButton: some View {
         actionButton(copied ? "checkmark" : "square.on.square", size: 15.5, help: "Copy") {
-            Clipboard.shared.setString(content)
+            Clipboard.shared.setAnswer(content)
             Haptics.shared.mediumTap()
             withAnimation {
                 copied = true
