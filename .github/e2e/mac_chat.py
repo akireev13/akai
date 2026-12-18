@@ -105,7 +105,7 @@ class Chat:
         snap = demo.app.snapshot()
         windows = [element for element in snap.elements if element.role == "AXWindow" and element.w > 0]
         frame = (windows[0].x, windows[0].y, windows[0].w, windows[0].h) if windows else (0, 0, 1e9, 1e9)
-        candidates = [element for element in snap.elements if element.role == "AXButton" and element.w > 0 and element.h < 40
+        candidates = [element for element in snap.elements if element.role == "AXButton" and element.w > 0 and element.h <= 48
                       and any(isinstance(text, str) and text in ("Скопировать", "Copy") for text in (element.description, element.title, element.help))]
         visible = [element for element in candidates
                    if frame[0] <= element.center()[0] <= frame[0] + frame[2] and frame[1] <= element.center()[1] <= frame[1] + frame[3]]
