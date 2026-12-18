@@ -51,6 +51,7 @@ final class ChatScrollTracker {
     var settling = false
     var restoring = false
     var last: ChatScrollMark?
+    var pinning = 0
 
     func capture() {
         guard !restoring else { return }
@@ -234,13 +235,15 @@ struct MessageListView: View, Equatable {
                 let sent = messages.suffix(max(0, new - old)).contains { $0.isUser && $0.id.hasPrefix("local-") }
                 guard following || sent || new < old else { return }
                 following = true
+                tracker.pinning += 1
+                let turn = tracker.pinning
                 let target = messages.last?.id
                 withAnimation(nil) {
                     scrollViewProxy.scrollTo(target, anchor: .bottom)
                 }
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(400))
-                    guard following else { return }
+                    guard following, tracker.pinning == turn else { return }
                     pin(scrollViewProxy, target)
                 }
             }
@@ -292,6 +295,11 @@ extension MessageListView {
                 proxy.frame(in: .named(ChatScrollTracker.space))
             } action: { frame in
                 tracker.rows[message.id] = frame
+#if DEBUG
+                if ScrollLog.enabled, message.id == messages.last?.id {
+                    ScrollLog.note(String(format: "last %@ min=%.1f max=%.1f", message.id, frame.minY, frame.maxY))
+                }
+#endif
             }
             .onAppear {
                 tracker.appeared(message.id)
@@ -432,24 +440,28 @@ extension MessageListView {
 #endif
         Haptics.shared.selection()
         following = true
+        tracker.pinning += 1
+        let turn = tracker.pinning
         let target = messages.last?.id
         withAnimation(nil) {
             proxy.scrollTo(target, anchor: .bottom)
         }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(450))
-            guard following else { return }
+            guard following, tracker.pinning == turn else { return }
             pin(proxy, target)
         }
     }
 
     private func pin(_ proxy: ScrollViewProxy, _ target: String?) {
         guard let target else { return }
+        tracker.pinning += 1
+        let turn = tracker.pinning
         proxy.scrollTo(target, anchor: .bottom)
         Task { @MainActor in
             for _ in 0..<10 {
                 try? await Task.sleep(for: .milliseconds(100))
-                guard following else { return }
+                guard following, tracker.pinning == turn else { return }
                 if tracker.shows(target), let frame = tracker.rows[target], tracker.viewport > 0, frame.maxY <= tracker.top + tracker.viewport + 0.5 {
                     continue
                 }
@@ -554,6 +566,15 @@ private struct FollowTracker: ViewModifier {
         var viewport: CGFloat
     }
 
+#if DEBUG
+    private struct Raw: Equatable {
+        var offset: CGFloat = 0
+        var content: CGFloat = 0
+        var top: CGFloat = 0
+        var viewport: CGFloat = 0
+    }
+#endif
+
     private var showsJump: Bool {
         !following && !nearBottom
     }
@@ -634,6 +655,17 @@ private struct FollowTracker: ViewModifier {
                         settle()
                     }
                 }
+#if DEBUG
+                .onScrollGeometryChange(for: Raw.self) { geometry in
+                    guard ScrollLog.enabled else { return Raw() }
+                    let top = geometry.visibleRect.minY + geometry.contentInsets.top
+                    return Raw(offset: geometry.contentOffset.y, content: geometry.contentSize.height, top: top,
+                               viewport: geometry.visibleRect.maxY - geometry.contentInsets.bottom - top)
+                } action: { _, new in
+                    guard ScrollLog.enabled else { return }
+                    ScrollLog.note(String(format: "geo o=%.1f c=%.1f t=%.1f v=%.1f", new.offset, new.content, new.top, new.viewport))
+                }
+#endif
                 .onScrollGeometryChange(for: Size.self) { geometry in
                     Size(
                         content: geometry.contentSize.height.rounded(),
