@@ -65,6 +65,7 @@ probe_script="$root/.github/e2e/mac_probe.py"
 case "${GITHUB_REF_NAME:-}" in
   check/macprobe-groups-*) probe_script="$root/.github/e2e/mac_groups.py" ;;
   check/macprobe-select-*) probe_script="$root/.github/e2e/mac_select.py" ;;
+  check/macprobe-chat-*) probe_script="$root/.github/e2e/mac_chat.py" ;;
 esac
 
 status=0

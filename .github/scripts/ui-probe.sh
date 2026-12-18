@@ -122,6 +122,11 @@ serve() {
           mkdir -p "$(dirname "$out/$argument")"
           xcrun simctl io "$device" screenshot "$out/$argument.png" >/dev/null 2>&1 || true
           ;;
+        scrolllog)
+          mkdir -p "$(dirname "$out/$argument")"
+          app_data=$(xcrun simctl get_app_container "$device" dev.kireyeu.akai data 2>/dev/null || true)
+          cp "$app_data/Documents/probe-scroll.txt" "$out/$argument.txt" 2>/dev/null || : > "$out/$argument.txt"
+          ;;
         sample)
           mkdir -p "$(dirname "$out/$argument")"
           app_pid=$(pgrep -f '/Akai\.app/Akai( |$)' | head -1 || true)

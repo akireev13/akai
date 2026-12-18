@@ -214,8 +214,31 @@ def hold_answer(topic, text):
             "- **Что сделать:** перенести бэкап на 05:00 и поднять таймаут пула до 30 секунд.")
 
 
+STRUCTURED_ANSWER = (
+    "Вижу, что это осуществимо. Проверяю ещё одну деталь: как приложение для чатов подтверждает, что это вы.\n\n"
+    "Да, так можно, но только в этом приложении, где мы сейчас разговариваем. В обычном приложении другая программа сама открыть чат не может.\n\n"
+    "**Как это будет работать:**\n\n"
+    "1. В карточке задачи появится кнопка «Запустить».\n"
+    "2. Вы нажимаете, задачник проверяет: есть ли готовый промт, к какому проекту относится список, не запущена ли задача уже.\n"
+    "3. Он открывает новый чат в нужном проекте. Чат сам берёт задачу, работает по промту, отмечает шаги и записывает результат обратно в задачу.\n"
+    "4. В задаче появляется ссылка на этот чат, чтобы вы могли заглянуть, как идут дела.\n\n"
+    "Задачник подключается к вашему аккаунту так же, как подключаются iPhone и Mac: по одноразовому коду. Это штатная возможность приложения.\n\n"
+    "**Ограничения:**\n\n"
+    "- Если чату понадобится что-то сделать на Маке, он всё равно спросит вашего разрешения. Полностью без вас такие задачи не пройдут.\n"
+    "- Каждый запуск расходует ваш лимит. Поэтому сначала лучше запускать задачи по одной и только по кнопке.\n"
+    "- Позже можно сделать, чтобы зелёные задачи запускались сами, без кнопки.\n\n"
+    "### Как поступим?\n\n"
+    "1. Записать это задачей в задачник и пока не делать.\n"
+    "2. Сразу попробовать на одной тестовой задаче.\n"
+    "3. Сначала спросить, потом решать.\n\n"
+    "Конец структурного ответа."
+)
+
+
 def short_answer(text):
     low = (text or "").lower()
+    if "по пунктам" in low:
+        return STRUCTURED_ANSWER
     if "тут" in low or "здесь" in low:
         return "Да, я тут! Дописываю ответ на прошлое сообщение — сразу после него отвечу и на это."
     if "ссылк" in low or "link" in low:
@@ -1961,9 +1984,53 @@ def seed_scroll_chat(state, session_id, title, minutes_ago, topic, turns):
     return seed_chat(state, session_id, title, minutes_ago, turn_list)
 
 
+def photo_answer(number, paragraphs, closing=""):
+    lines = [scroll_answer("В", number, paragraphs)]
+    if closing:
+        lines.append(closing)
+    return "\n\n".join(lines)
+
+
+def seed_photo_chat(state):
+    session_id = "ses_scroll_c"
+    now = time.time()
+    created = now - 2 * 60 - 1800
+    row = state.add_session(session_id, "Сводная готовность витражей", created)
+    row["level"] = "opus"
+    at = created + 60
+    for number, paragraphs in enumerate([2, 5, 3, 6, 4], start=1):
+        seed_turn(state, session_id, at, f"Вопрос В-{number}: что с витражами на этаже {number}?", photo_answer(number, paragraphs),
+                  [("Bash", "считаю площади"), ("Read", "сводная.xlsx")] if number % 2 else ())
+        at += 120
+
+    def turn(question, attachments, tools, answer, files):
+        run_id = new_id("run")
+        state.add_message(new_id("msg"), session_id, "user", {"text": question, "attachments": attachments}, run_id=run_id, created=at)
+        parts = [{"type": "tool", "id": "toolu_" + uuid.uuid4().hex[:24], "name": name, "input": {}, "status": "completed",
+                  "label": LABELS["ru"].get(name, name), "preview": preview} for name, preview in tools]
+        parts.append({"type": "text", "text": answer})
+        state.add_message(new_id("msg"), session_id, "assistant", {"parts": parts, "files": files, "model": "Opus", "status": "completed", "usage": None},
+                          run_id=run_id, created=at + 25)
+
+    def report(suffix):
+        return [state.put_chat_file(f"out/Сводная готовность витражей {suffix}.pdf", b"%PDF-1.4\n" + b"0" * 4000, at=at + 20),
+                state.put_chat_file(f"out/Сводная готовность витражей {suffix}.xlsx", b"PK\x03\x04" + b"0" * 4000, at=at + 20)]
+
+    turn("давай файлы, буду отправлять", [], [("Bash", "смотрю, какие файлы лежат в чате"), ("Bash", "выкладываю сводную в чат")],
+         photo_answer(6, 3), report("1 этаж"))
+    at += 120
+    shot = state.put_chat_file("uploads/скриншот таблицы.png", png(390, 844, lambda x, y: (250, 250, 252) if (y // 40) % 2 else (236, 238, 242)), at=at)
+    closing = ("Вопрос: на картинке огнестойкие ВН-11 и ВН-12 в счёт не идут, а в сводной они посчитаны. Как сделать?\n\n"
+               "1. Оставить, как сейчас.\n2. Убрать их из расчёта, как на картинке.")
+    turn("Сделай проценты по этой картинке", [shot], [("Bash", f"шаг {index}") for index in range(1, 29)],
+         photo_answer(7, 6, closing), report("2 этаж"))
+    row["updated"] = now - 2 * 60
+
+
 def scenario_scroll(state):
     scenario_probe(state)
     seed_scroll_chat(state, "ses_scroll_b", "Ремонт кухни по шагам", 3, "Б", 12)
+    seed_photo_chat(state)
     seed_scroll_chat(state, "ses_scroll_a", "Переезд в Лиссабон по шагам", 1, "А", 16)
 
 
