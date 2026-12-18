@@ -810,6 +810,8 @@ class State:
         self.joined = {}
         self.hold_joins = False
         self.start_delay = 0.0
+        self.messages_delay = 0.0
+        self.files_delay = 0.0
         self.sessions = {}
         self.messages = {}
         self.runs = {}
@@ -1991,39 +1993,57 @@ def photo_answer(number, paragraphs, closing=""):
     return "\n\n".join(lines)
 
 
+PHOTO_CHAT = "ses_scroll_c"
+
+
+def photo_turn(state, at, question, attachments, tools, answer, files):
+    run_id = new_id("run")
+    state.add_message(new_id("msg"), PHOTO_CHAT, "user", {"text": question, "attachments": attachments}, run_id=run_id, created=at)
+    parts = [{"type": "tool", "id": "toolu_" + uuid.uuid4().hex[:24], "name": name, "input": {}, "status": "completed",
+              "label": LABELS["ru"].get(name, name), "preview": preview} for name, preview in tools]
+    parts.append({"type": "text", "text": answer})
+    state.add_message(new_id("msg"), PHOTO_CHAT, "assistant", {"parts": parts, "files": files, "model": "Opus", "status": "completed", "usage": None},
+                      run_id=run_id, created=at + 25)
+
+
+def photo_report(state, at, suffix):
+    return [state.put_chat_file(f"out/Сводная готовность витражей {suffix}.pdf", b"%PDF-1.4\n" + b"0" * 4000, at=at + 20),
+            state.put_chat_file(f"out/Сводная готовность витражей {suffix}.xlsx", b"PK\x03\x04" + b"0" * 4000, at=at + 20)]
+
+
+def photo_shot(state, at, number):
+    shade = 236 + number % 3 * 6
+    return state.put_chat_file(f"uploads/скриншот таблицы {number}.png", png(390, 844, lambda x, y: (250, 250, 252) if (y // 40) % 2 else (shade, 238, 242)), at=at)
+
+
+def add_photo_turn(state, number, at=None):
+    at = at or time.time() - 30
+    closing = (f"Вопрос В{number}: на картинке огнестойкие ВН-11 и ВН-12 в счёт не идут, а в сводной они посчитаны. Как сделать?\n\n"
+               "1. Оставить, как сейчас.\n2. Убрать их из расчёта, как на картинке.")
+    photo_turn(state, at, "Сделай проценты по этой картинке", [photo_shot(state, at, number)], [("Bash", f"шаг {index}") for index in range(1, 29)],
+               photo_answer(number, 6, closing), photo_report(state, at, f"{number} этаж"))
+    row = state.session(PHOTO_CHAT)
+    row["updated"] = at + 25
+    return number
+
+
 def seed_photo_chat(state):
-    session_id = "ses_scroll_c"
     now = time.time()
-    created = now - 2 * 60 - 1800
-    row = state.add_session(session_id, "Сводная готовность витражей", created)
+    created = now - 2 * 60 - 3600
+    row = state.add_session(PHOTO_CHAT, "Сводная готовность витражей", created)
     row["level"] = "opus"
     at = created + 60
-    for number, paragraphs in enumerate([2, 5, 3, 6, 4], start=1):
-        seed_turn(state, session_id, at, f"Вопрос В-{number}: что с витражами на этаже {number}?", photo_answer(number, paragraphs),
-                  [("Bash", "считаю площади"), ("Read", "сводная.xlsx")] if number % 2 else ())
+    for number in range(1, 11):
+        attachments = [photo_shot(state, at, number)] if number % 3 == 0 else []
+        files = photo_report(state, at, f"черновик {number}") if number % 4 == 0 else []
+        tools = [("Bash", "считаю площади"), ("Read", "сводная.xlsx")] if number % 2 else []
+        photo_turn(state, at, f"Вопрос В-{number}: что с витражами на этаже {number}?", attachments, tools,
+                   photo_answer(number, [2, 5, 3, 6, 4][number % 5]), files)
         at += 120
-
-    def turn(question, attachments, tools, answer, files):
-        run_id = new_id("run")
-        state.add_message(new_id("msg"), session_id, "user", {"text": question, "attachments": attachments}, run_id=run_id, created=at)
-        parts = [{"type": "tool", "id": "toolu_" + uuid.uuid4().hex[:24], "name": name, "input": {}, "status": "completed",
-                  "label": LABELS["ru"].get(name, name), "preview": preview} for name, preview in tools]
-        parts.append({"type": "text", "text": answer})
-        state.add_message(new_id("msg"), session_id, "assistant", {"parts": parts, "files": files, "model": "Opus", "status": "completed", "usage": None},
-                          run_id=run_id, created=at + 25)
-
-    def report(suffix):
-        return [state.put_chat_file(f"out/Сводная готовность витражей {suffix}.pdf", b"%PDF-1.4\n" + b"0" * 4000, at=at + 20),
-                state.put_chat_file(f"out/Сводная готовность витражей {suffix}.xlsx", b"PK\x03\x04" + b"0" * 4000, at=at + 20)]
-
-    turn("давай файлы, буду отправлять", [], [("Bash", "смотрю, какие файлы лежат в чате"), ("Bash", "выкладываю сводную в чат")],
-         photo_answer(6, 3), report("1 этаж"))
+    photo_turn(state, at, "давай файлы, буду отправлять", [], [("Bash", "смотрю, какие файлы лежат в чате"), ("Bash", "выкладываю сводную в чат")],
+               photo_answer(11, 3), photo_report(state, at, "1 этаж"))
     at += 120
-    shot = state.put_chat_file("uploads/скриншот таблицы.png", png(390, 844, lambda x, y: (250, 250, 252) if (y // 40) % 2 else (236, 238, 242)), at=at)
-    closing = ("Вопрос: на картинке огнестойкие ВН-11 и ВН-12 в счёт не идут, а в сводной они посчитаны. Как сделать?\n\n"
-               "1. Оставить, как сейчас.\n2. Убрать их из расчёта, как на картинке.")
-    turn("Сделай проценты по этой картинке", [shot], [("Bash", f"шаг {index}") for index in range(1, 29)],
-         photo_answer(7, 6, closing), report("2 этаж"))
+    add_photo_turn(state, 12, at)
     row["updated"] = now - 2 * 60
 
 
@@ -2411,6 +2431,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True})
 
     def signed_file(self, token, name):
+        if HUB.state.files_delay:
+            time.sleep(HUB.state.files_delay)
         with COND:
             found = HUB.state.blobs.get(token)
             project = HUB.state.project(found[0]) if found else None
@@ -2946,6 +2968,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(201, {"object": "hermes.session", "id": child["id"], "session": payload})
 
     def messages(self, session_id):
+        if HUB.state.messages_delay:
+            time.sleep(HUB.state.messages_delay)
         with COND:
             state = HUB.state
             row = state.session(session_id)
@@ -3246,7 +3270,21 @@ class Handler(BaseHTTPRequestHandler):
         with COND:
             value = self.data.get("new_chat_seconds")
             HUB.state.start_delay = max(0.0, min(float(value), 10.0)) if isinstance(value, (int, float)) else 0.0
+            for key, name in (("messages_seconds", "messages_delay"), ("files_seconds", "files_delay")):
+                value = self.data.get(key)
+                setattr(HUB.state, name, max(0.0, min(float(value), 10.0)) if isinstance(value, (int, float)) else 0.0)
         self.fake_state()
+
+    def fake_photo(self):
+        with COND:
+            state = HUB.state
+            if not state.session(PHOTO_CHAT):
+                return self.error(404, "not_found", "No photo chat in this scenario")
+            asked = sum(1 for row in state.messages.get(PHOTO_CHAT, []) if row["role"] == "user" and row["data"].get("text") == "Сделай проценты по этой картинке")
+            number = add_photo_turn(state, 11 + asked + 1)
+            state.session(PHOTO_CHAT)["unread"] = True
+            COND.notify_all()
+        self.send_json(200, {"number": number})
 
     def fake_background(self):
         session_id = self.data.get("session_id")
@@ -3384,6 +3422,7 @@ ROUTES = [
     route("POST", r"/fake/joins", Handler.fake_joins),
     route("POST", r"/fake/delay", Handler.fake_delay),
     route("POST", r"/fake/join", Handler.fake_join),
+    route("POST", r"/fake/photo", Handler.fake_photo),
     route("POST", r"/fake/background", Handler.fake_background),
     route("POST", r"/fake/background/finish", Handler.fake_background_finish),
     route("POST", r"/fake/display", Handler.fake_display),

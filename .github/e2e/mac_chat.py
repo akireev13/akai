@@ -217,6 +217,51 @@ class Chat:
                     f"{len(captured)} frames at {rate} fps, changes at {[(round(moment, 2), round(share, 4)) for moment, share in changes[:10]]}")
         probe.quit()
 
+    @staticmethod
+    def returns(captured):
+        gray = [(moment, image.convert("L").resize((max(1, image.width // 8), max(1, image.height // 8)))) for moment, image in captured]
+
+        def distance(a, b):
+            histogram = ImageChops.difference(a, b).histogram()
+            return sum(index * count for index, count in enumerate(histogram)) / (a.width * a.height)
+
+        found = []
+        for index in range(2, len(gray)):
+            moment, image = gray[index]
+            step = distance(image, gray[index - 1][1])
+            if step <= 6:
+                continue
+            for earlier in range(index - 2, -1, -1):
+                if moment - gray[earlier][0] > 0.35:
+                    break
+                if distance(image, gray[earlier][1]) < step * 0.3:
+                    found.append((round(moment, 2), round(step, 1)))
+                    break
+        return found
+
+    def switch(self, probe):
+        probe.launch("Light", "-switch")
+        view, ok = probe.wait_for(lambda item: item.area is not None and "ses_scroll_c" in item.rows, 40)
+        if not ok:
+            return self.record(False, "Chat A opens with chat C in the sidebar")
+        view, _ = probe.settle(6)
+        for attempt in range(1, 4):
+            view = probe.view()
+            row = view.rows.get("ses_scroll_c" if attempt % 2 else "ses_scroll_a")
+            target = "ses_scroll_c" if attempt % 2 else "ses_scroll_a"
+            if row is None:
+                return self.record(False, f"Sidebar row {target} is in the accessibility tree")
+            cg.click(*row.center())
+            captured = self.frames(probe, view, 2.5)
+            found = self.returns(captured)
+            name = f"switch-{attempt}-{target}"
+            if captured:
+                captured[-1][1].save(os.path.join(self.out, f"{name}-last.png"))
+            self.record(not found, f"Opening {target} from the sidebar is one clean change, no screen comes back ({attempt})",
+                        f"{len(captured)} frames, returns {found[:10]}")
+            time.sleep(1)
+        probe.quit()
+
     def run(self):
         demo = Demo(self.args)
         try:
@@ -228,6 +273,13 @@ class Chat:
             self.record(False, "Demo checks crashed", f"{type(error).__name__}: {error}")
         finally:
             demo.quit()
+        probe = Probe(self.args)
+        try:
+            self.switch(probe)
+        except Exception as error:
+            self.record(False, "Chat switch checks crashed", f"{type(error).__name__}: {error}")
+        finally:
+            probe.quit()
         probe = Probe(self.args)
         try:
             self.bottom(probe)
