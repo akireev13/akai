@@ -103,23 +103,40 @@ class Chat:
             return self.record(False, "The markdown demo opens")
         time.sleep(2)
         snap = demo.app.snapshot()
-        buttons = [element for element in snap.elements if element.role == "AXButton" and element.w > 0 and element.h < 40
-                   and any(isinstance(text, str) and text in ("Скопировать", "Copy") for text in (element.description, element.title, element.help))]
-        if not buttons:
+        windows = [element for element in snap.elements if element.role == "AXWindow" and element.w > 0]
+        frame = (windows[0].x, windows[0].y, windows[0].w, windows[0].h) if windows else (0, 0, 1e9, 1e9)
+        candidates = [element for element in snap.elements if element.role == "AXButton" and element.w > 0 and element.h < 40
+                      and any(isinstance(text, str) and text in ("Скопировать", "Copy") for text in (element.description, element.title, element.help))]
+        visible = [element for element in candidates
+                   if frame[0] <= element.center()[0] <= frame[0] + frame[2] and frame[1] <= element.center()[1] <= frame[1] + frame[3]]
+        found = ", ".join(f"{round(element.x)},{round(element.y)} {round(element.w)}x{round(element.h)}" for element in candidates)
+        self.log(f"copy buttons {found}; window {frame}")
+        if not visible:
             demo.dump("copy-missing")
-            return self.record(False, "The answer's copy button is in the accessibility tree")
-        button = max(buttons, key=lambda element: element.y)
+            return self.record(False, "The answer's copy button is in the accessibility tree", f"{len(candidates)} found, none inside the window")
+        button = max(visible, key=lambda element: element.y)
         demo.clipboard("sentinel")
+        cg.move_checked(*button.center())
+        time.sleep(0.3)
         cg.click(*button.center())
         time.sleep(0.6)
         demo.shot("copy-answer")
         text = demo.clipboard()
+        how = "click"
+        if text == "sentinel":
+            demo.dump("copy-click")
+            demo.app.press(button)
+            time.sleep(0.6)
+            text = demo.clipboard()
+            how = "AXPress after a click that changed nothing"
         info = subprocess.run(["osascript", "-e", "clipboard info"], capture_output=True, text=True, timeout=20).stdout
         expected = ["Переезд в Лиссабон", "Главное", "NIF", "Совет", "curl -s"]
         missing = [part for part in expected if part not in text]
         marks = [mark for mark in ("**", "# ", "```", "|---") if mark in text]
+        place = f"button at {round(button.x)},{round(button.y)} of {found}; window {tuple(round(value) for value in frame)}"
+        self.record(how == "click", "A click on the answer's copy button copies", f"{place}, {how}")
         self.record(not missing and not marks, "The answer's copy button copies the whole answer without Markdown marks",
-                    f"missing {missing}, marks {marks}, pasteboard «{demo.brief(text)}»")
+                    f"{how}, missing {missing}, marks {marks}, pasteboard «{demo.brief(text)}»")
         self.record("RTF" in info, "The copied answer has rich text too", f"clipboard info {info.strip()[:300]}")
 
     def frames(self, probe, view, seconds):
