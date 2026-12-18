@@ -104,6 +104,7 @@ struct ChatView: View {
                                 .frame(height: 24)
                         }
                         .padding(.bottom, -24)
+                        .ignoresSafeArea(edges: .top)
                         .allowsHitTesting(false)
                     }
                 }
