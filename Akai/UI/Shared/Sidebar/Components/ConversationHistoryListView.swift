@@ -342,12 +342,10 @@ struct ConversationHistoryList: View {
         let selected = selectedConversation?.id == conversation.id
         let unread = conversation.unread && !selected
         let state = activity(conversation)
-        let status: ChatStatus = state == .working ? .working : (state == .background ? .background : (unread ? .ready : .idle))
         return Button(action: { onTap(conversation) }) {
             HStack(spacing: 8) {
-                if status != .idle {
-                    ChatStatusMark(status: status)
-                        .transition(.opacity)
+                if unread {
+                    UnreadDot()
                 }
                 Text(conversation.name)
                     .lineLimit(1)
@@ -355,28 +353,16 @@ struct ConversationHistoryList: View {
                     .foregroundStyle(Palette.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                switch state {
-                case .waiting:
-                    Image(systemName: "hand.raised.fill")
-                        .appFont(size: Metrics.type(16))
-                        .foregroundStyle(Palette.warning)
-                        .scaledFrame(width: Metrics.type(16), height: Metrics.type(16))
-                        .help(Text("Waiting for your answer"))
-                        .transition(.opacity)
-                case .queued:
-                    Image(systemName: "clock")
-                        .appFont(size: Metrics.type(15))
-                        .foregroundStyle(Palette.secondaryText)
-                        .scaledFrame(width: Metrics.type(16), height: Metrics.type(16))
-                        .help(Text("Queued"))
-                        .transition(.opacity)
-                case .idle, .working, .background:
+                if state == .idle {
                     Text(verbatim: RecencyStamp.text(conversation.updatedAt))
                         .appFont(size: Metrics.type(15))
                         .monospacedDigit()
                         .foregroundStyle(Palette.secondaryText)
                         .lineLimit(1)
                         .fixedSize()
+                } else {
+                    ChatActivityMark(state: state)
+                        .transition(.opacity)
                 }
             }
             .animation(.easeOut(duration: 0.2), value: state)
@@ -553,40 +539,45 @@ private struct SidebarRowStyle: ButtonStyle {
     }
 }
 
-enum ChatStatus {
-    case idle
-    case working
-    case background
-    case ready
+struct UnreadDot: View {
+    var body: some View {
+        Circle()
+            .fill(Palette.text)
+            .frame(width: 8, height: 8)
+            .accessibilityHidden(true)
+    }
 }
 
-struct ChatStatusMark: View {
-    var status: ChatStatus
+struct ChatActivityMark: View {
+    var state: ConversationStore.Activity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        switch status {
+        symbol
+            .scaledFrame(width: Metrics.type(16), height: Metrics.type(16))
+            .contentShape(Rectangle())
+            .help(activityLabel(state))
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var symbol: some View {
+        switch state {
+        case .waiting:
+            Image(systemName: "hand.raised.fill")
+                .appFont(size: Metrics.type(16))
+                .foregroundStyle(Palette.warning)
         case .working:
             ProgressView()
                 .controlSize(.small)
-                .scaledFrame(width: Metrics.type(16), height: Metrics.type(16))
-                .help(Text("Claude is working"))
-                .accessibilityHidden(true)
         case .background:
-            Color.clear
-                .scaledFrame(width: Metrics.type(16), height: Metrics.type(16))
-                .overlay {
-                    PulsingMark(pulsing: !reduceMotion)
-                        .allowsHitTesting(false)
-                }
-                .contentShape(Rectangle())
-                .help(Text("Running in the background"))
-                .accessibilityHidden(true)
-        case .ready:
-            Circle()
-                .fill(Palette.text)
-                .frame(width: 8, height: 8)
-                .accessibilityHidden(true)
+            PulsingMark(pulsing: !reduceMotion)
+                .scaledFrame(width: Metrics.type(22), height: Metrics.type(22))
+                .allowsHitTesting(false)
+        case .queued:
+            Image(systemName: "clock")
+                .appFont(size: Metrics.type(15))
+                .foregroundStyle(Palette.secondaryText)
         case .idle:
             EmptyView()
         }

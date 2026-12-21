@@ -296,15 +296,11 @@ return "none"
         self.launch()
         row, snap = self.find("project.chat", "Сумма за стеклопакеты")
         spots = []
-        texts = [element for element in snap.elements if element.role == "AXStaticText" and (element.value or "").startswith("Сумма за стеклопакеты") and 0 < element.x < 330]
-        if texts:
-            spots.append(("sidebar", texts[0].x - 11, texts[0].y + texts[0].h / 2))
-        else:
-            side = [element for element in snap.elements if element.identifier == "chat-row-ses_glass" and element.w > 0]
-            if side:
-                spots.append(("sidebar", side[0].x + 18, side[0].y + side[0].h / 2))
+        side = [element for element in snap.elements if element.identifier == "chat-row-ses_glass" and element.w > 0]
+        if side:
+            spots.append(("sidebar", side[0].x + side[0].w - 23, side[0].y + side[0].h / 2))
         if row is not None:
-            spots.append(("project", row.x + 24, row.y + row.h / 2))
+            spots.append(("project", row.x + row.w - 23, row.y + row.h / 2))
         more = [element for element in snap.elements if element.x > 330 and element.w > 0 and element.text().strip() in ("Ещё", "More")]
         if more:
             spots.append(("project-more", more[0].x + more[0].w / 2, more[0].y + more[0].h / 2))

@@ -905,6 +905,7 @@ def sidebar():
     searching = "if searching {"
     settings = "Button(action: onSettingsTap) {"
     row_fn = "private func row(_ conversation: Conversation, group: String, guide last: Bool? = nil) -> some View {"
+    mark = "struct ChatActivityMark: View {"
     native_search = "if (nativeOnIOS26 && PlatformUiCapabilities.usesNativeIOS26) {"
     glass = "if #available(iOS 26, macOS 26, *) {"
     clear = 'Image(systemName: "xmark.circle.fill")'
@@ -968,20 +969,17 @@ def sidebar():
     row("Working chat", [C(CT, "} else if (isLoading || isGenerating) {"), C(CT, "child: AdaptiveProgressIndicator(", n=1, after="} else if (isLoading || isGenerating) {"),
                          C(CT, "width: IconSize.sm,", n=1, after="} else if (isLoading || isGenerating) {")],
         "a 16 spinner in place of the date while the server generates",
-        [S(CHL, "let status: ChatStatus = state == .working ? .working : (state == .background ? .background : (unread ? .ready : .idle))"), S(CHL, "ChatStatusMark(status: status)"),
-         S(CHL, "ProgressView()", n=1, after=("struct ChatStatusMark: View {", "case .working:")), S(CHL, ".controlSize(.small)", n=1, after=("struct ChatStatusMark: View {", "case .working:")),
-         S(CHL, ".scaledFrame(width: Metrics.type(16), height: Metrics.type(16))", n=1, after=("struct ChatStatusMark: View {", "case .working:")), S(CHL, "case .idle, .working, .background:", n=1, after=row_fn),
-         S(STORE, "func activity(for conversation: Conversation) -> Activity {")],
-        "a small `ProgressView` in a type(16) box before the title while the chat has a running run (the server's `runs` or the device's own); the date stays on the right",
-        DEVIATION + "The spinner stands where the unread dot does, so the date stays in view.")
+        [S(CHL, "ChatActivityMark(state: state)", n=1, after=row_fn), S(CHL, "ProgressView()", n=1, after=(mark, "case .working:")), S(CHL, ".controlSize(.small)", n=1, after=(mark, "case .working:")),
+         S(CHL, ".scaledFrame(width: Metrics.type(16), height: Metrics.type(16))", n=1, after=mark), S(STORE, "func activity(for conversation: Conversation) -> Activity {")],
+        "a small `ProgressView` in a type(16) box in place of the date while the chat has a running run (the server's `runs` or the device's own)")
     row("Chat waiting for an answer", [C(CT, "if (isAwaitingApproval && !isLoading) {"), C(CT, "Platform.isIOS", n=1, after="if (isAwaitingApproval && !isLoading) {"),
                                        C(CT, "color: theme.warning,", n=1, after="if (isAwaitingApproval && !isLoading) {"), C(CT, "size: IconSize.sm,", n=1, after="if (isAwaitingApproval && !isLoading) {")],
         "hand_raised_fill 16 in warning, in place of the spinner while a tool call waits for approval",
-        [S(CHL, "case .waiting:", n=1, after=row_fn), S(CHL, 'Image(systemName: "hand.raised.fill")'), S(CHL, ".foregroundStyle(Palette.warning)", n=1, after=(row_fn, "case .waiting:")), S(CHL, ".appFont(size: Metrics.type(16))", n=1, after=(row_fn, "case .waiting:"))],
+        [S(CHL, "case .waiting:", n=1, after=mark), S(CHL, 'Image(systemName: "hand.raised.fill")'), S(CHL, ".foregroundStyle(Palette.warning)", n=1, after=(mark, "case .waiting:")), S(CHL, ".appFont(size: Metrics.type(16))", n=1, after=(mark, "case .waiting:"))],
         "hand.raised.fill type(16) in `warning`, in place of the date while a run waits on an approval card or a question")
     row("Queued chat", None, "— (no chat-level queued state)",
-        [S(CHL, "case .queued:", n=1, after=row_fn), S(CHL, 'Image(systemName: "clock")', n=1, after=(row_fn, "case .queued:")), S(CHL, ".foregroundStyle(Palette.secondaryText)", n=1, after=(row_fn, "case .queued:")),
-         S(CHL, ".appFont(size: Metrics.type(15))", n=1, after=(row_fn, "case .queued:")), S(STORE, "return .queued", n=1, after="func activity(for conversation: Conversation) -> Activity {")],
+        [S(CHL, "case .queued:", n=1, after=mark), S(CHL, 'Image(systemName: "clock")', n=1, after=(mark, "case .queued:")), S(CHL, ".foregroundStyle(Palette.secondaryText)", n=1, after=(mark, "case .queued:")),
+         S(CHL, ".appFont(size: Metrics.type(15))", n=1, after=(mark, "case .queued:")), S(STORE, "return .queued", n=1, after="func activity(for conversation: Conversation) -> Activity {")],
         "clock type(15) in `secondaryText` in a type(16) box in place of the date while every run of the chat is queued",
         DEVIATION + "Andrei: a chat waiting for a free place among the person's four chats must show that it waits; it takes the clock of the queued caption instead of a spinner.")
     row("Working labels", [C(EN, '"chatWaitingForApproval": "Waiting for approval",'), C(RU, '"chatWaitingForApproval": "Ожидает подтверждения",')],
@@ -993,7 +991,7 @@ def sidebar():
                        C(CT, "if (unread) ...[unreadDot, const SizedBox(width: Spacing.sm)],")],
         "8, textPrimary, 8 before the title",
         [S(CHL, ".frame(width: 8, height: 8)"), S(CHL, ".fill(Palette.text)"), S(CHL, "HStack(spacing: 8) {", n=1, after=row_fn)],
-        "8, `text`, 8 before the title; the spinner or the mark of background work takes its place")
+        "8, `text`, 8 before the title, whatever the state on the right")
     row("Pin", [C(CT, "Platform.isIOS ? CupertinoIcons.pin_fill : Icons.push_pin_rounded,"), C(CT, "size: IconSize.sm - 2,"), C(CT, "color: theme.textSecondary,", n=1, after="if (pinned) {"),
                 C(CD, "showPinnedIndicator: false,")],
         "pin_fill 14, textSecondary; left out on the rows of Pinned, whose header says it",
@@ -1619,11 +1617,11 @@ def background_work():
         "tapping the title opens “Background work” / «Фоновая работа» (a sheet on the iPhone, a popover on the Mac): per command terminal, the description type(15) medium, “Command · 4:12” type(13) `secondaryText` with a live timer, and its own Stop; 12 apart, 14 above and below, a hairline under each; it closes when the last command stops",
         t3 + "`ThreadBackgroundWorkSheet.tsx`: title `Background work`, rows with a symbol, the label (text-sm medium) and the kind (text-xs muted), gap 12, py 14, border-b; empty `Nothing running in the background.`. **Deviation.** Each row has its own Stop (the server stops one command by `task_id`), the sheet closes instead of showing the empty text, and the timer comes from T3's web banner and Claude's desktop task chips.")
     row("Chat with background work", None, "— (no such state)",
-        [S(CHL, "let status: ChatStatus = state == .working ? .working : (state == .background ? .background : (unread ? .ready : .idle))"), S(CHL, "PulsingMark(pulsing: !reduceMotion)"),
-         S(CHL, ".scaledFrame(width: Metrics.type(16), height: Metrics.type(16))", n=1, after=("struct ChatStatusMark: View {", "case .background:")),
+        [S(CHL, "ChatActivityMark(state: state)", n=1, after=chat_row), S(CHL, "PulsingMark(pulsing: !reduceMotion)"),
+         S(CHL, ".scaledFrame(width: Metrics.type(16), height: Metrics.type(16))", n=1, after="struct ChatActivityMark: View {"), S(CHL, ".scaledFrame(width: Metrics.type(22), height: Metrics.type(22))"),
          S(CHL, 'NSImage(named: "akai-mark")'), S(CHL, 'UIImage(named: "akai-mark")'), S(CHL, "animation.toValue = 0.35"), S(CHL, "static let duration: CFTimeInterval = 0.6"),
-         S(CHL, "case .idle, .working, .background:", n=1, after=chat_row), S(STORE, "return conversation.background.isEmpty ? .idle : .background"), xc("Running in the background", "Работает в фоне")],
-        "the AK.AI mark in a type(16) box before the title, the date on the right, while the chat has background commands and no run; it pulses (opacity 1 → 0.35 and back, 0.6 s each way, run by Core Animation) and stands still under Reduce Motion; "
+         S(STORE, "return conversation.background.isEmpty ? .idle : .background"), xc("Running in the background", "Работает в фоне")],
+        "the AK.AI mark (its image has wide margins, so it is drawn at type(22)) in a type(16) box in place of the date while the chat has background commands and no run; it pulses (opacity 1 → 0.35 and back, 0.6 s each way, run by Core Animation) and stands still under Reduce Motion; "
         "the same on the project screen's chats and on a collapsed group's header; tooltip and the row's value “Running in the background” / «Работает в фоне»",
         t3 + "the sidebar shows a grey `Waiting` dot while background work holds a thread (apps/web/src/components/Sidebar.logic.ts:1023-1139). **Deviation.** AK.AI shows its own mark instead of a dot, so background work differs from the unread dot and from the spinner of an answer.")
     row("Unread chat, spoken", None, "—",

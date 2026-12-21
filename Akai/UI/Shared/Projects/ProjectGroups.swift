@@ -262,18 +262,15 @@ struct ProjectChatRow: View {
 
     var body: some View {
         let state = conversationStore.activity(for: chat)
-        let status: ChatStatus = state == .working ? .working : (state == .background ? .background : (state == .idle && chat.unread ? .ready : .idle))
         return Button(action: {
             Task {
                 await conversationStore.selectConversation(chat)
             }
         }) {
             ConnectionsRowFrame {
-                if status != .idle {
-                    ChatStatusMark(status: status)
-                        .scaledFrame(width: Metrics.type(16))
-                        .padding(.trailing, 10)
-                        .transition(.opacity)
+                if chat.unread {
+                    UnreadDot()
+                        .padding(.trailing, 8)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: chat.name)
@@ -291,27 +288,21 @@ struct ProjectChatRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 Group {
-                    switch state {
-                    case .waiting:
-                        Image(systemName: "hand.raised.fill")
-                            .foregroundStyle(Palette.warning)
-                            .help(Text("Waiting for your answer"))
-                    case .queued:
-                        Image(systemName: "clock")
-                            .foregroundStyle(Palette.secondaryText)
-                            .help(Text("Queued"))
-                    case .idle, .working, .background:
+                    if state == .idle {
                         Text(verbatim: RecencyStamp.text(chat.updatedAt))
+                            .appFont(size: ConnectionsLook.smallSize)
                             .monospacedDigit()
                             .foregroundStyle(Palette.secondaryText)
                             .lineLimit(1)
                             .fixedSize()
+                    } else {
+                        ChatActivityMark(state: state)
+                            .transition(.opacity)
                     }
                 }
-                .appFont(size: ConnectionsLook.smallSize)
                 .padding(.leading, ConnectionsLook.trailingGap)
             }
-            .animation(.easeOut(duration: 0.2), value: status)
+            .animation(.easeOut(duration: 0.2), value: state)
             .background(ProjectLook.card)
         }
         .buttonStyle(.plain)
@@ -391,21 +382,11 @@ struct ProjectGroupBadgeMark: View {
     var body: some View {
         switch badge {
         case .waiting:
-            Image(systemName: "hand.raised.fill")
-                .appFont(size: Metrics.type(14))
-                .foregroundStyle(Palette.warning)
-                .help(Text("Waiting for your answer"))
-                .accessibilityHidden(true)
-        case .busy(.queued):
-            Image(systemName: "clock")
-                .appFont(size: Metrics.type(14))
-                .foregroundStyle(Palette.secondaryText)
-                .help(Text("Queued"))
-                .accessibilityHidden(true)
+            ChatActivityMark(state: .waiting)
         case .busy(let state):
-            ChatStatusMark(status: state == .background ? .background : .working)
+            ChatActivityMark(state: state)
         case .unread:
-            ChatStatusMark(status: .ready)
+            UnreadDot()
         }
     }
 }
