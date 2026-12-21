@@ -396,6 +396,12 @@ struct ProjectGroupBadgeMark: View {
                 .foregroundStyle(Palette.warning)
                 .help(Text("Waiting for your answer"))
                 .accessibilityHidden(true)
+        case .busy(.queued):
+            Image(systemName: "clock")
+                .appFont(size: Metrics.type(14))
+                .foregroundStyle(Palette.secondaryText)
+                .help(Text("Queued"))
+                .accessibilityHidden(true)
         case .busy(let state):
             ChatStatusMark(status: state == .background ? .background : .working)
         case .unread:

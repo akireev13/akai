@@ -115,9 +115,6 @@ RU = "lib/l10n/app_ru.arb"
 
 APP = "Akai/Application/AkaiApp.swift"
 PAL = "Akai/UI/Shared/Theme/Palette.swift"
-GLOW = "Akai/UI/Shared/Theme/Glow.swift"
-ZON = "Akai/UI/Shared/Theme/Zones.swift"
-GRP = "Akai/UI/Shared/Theme/Grouped.swift"
 SCALE = "Akai/UI/Shared/Components/TextScale.swift"
 COMP = "Akai/UI/Shared/Chat/Components/ComposerView.swift"
 MSV = "Akai/UI/Shared/Chat/Components/ModelSelectorView.swift"
@@ -127,6 +124,7 @@ CBV = "Akai/UI/Shared/Chat/Components/ChatMessages/CodeBlockView.swift"
 CL = "Akai/UI/Shared/Chat/Components/ChatMessages/CodeLanguage.swift"
 ECV = "Akai/UI/Shared/Chat/Components/EmptyConversaitonView.swift"
 START = "Akai/UI/Shared/Chat/Components/StartScreen.swift"
+PJS = "Akai/UI/Shared/Projects/ProjectSheets.swift"
 MLV = "Akai/UI/Shared/Chat/Components/MessageListVIew.swift"
 OMV = "Akai/UI/Shared/Chat/Components/OptionsMenuView.swift"
 REC = "Akai/UI/Shared/Chat/Components/Recorder/RecordingView.swift"
@@ -192,9 +190,6 @@ def mac_rule():
     row("`Metrics.type(x)`", None, "—",
         S(PAL, "size / CGFloat(TextScale.platformDefault)"), "x / 1.15 on Mac, x on iOS",
         "Fonts and control sizes; the Mac renders x pt at the default scale. Paddings and radii are raw points on both.")
-    row("`Metrics.sidebar(x)`", None, "—",
-        S(PAL, "type(size) * (TextScale.isMac ? 14 / 17 : 1)"), "type(x) × 14/17 on Mac, type(x) on iOS",
-        DEVIATION + "Ilya: smaller sidebar text on the Mac: a 17 pt chat title is drawn at 14 pt. Sidebar fonts and glyph boxes use it; row heights and buttons keep `Metrics.control`.")
     row("Scaled frames", None, "—",
         S(SCALE, "content.frame(width: width.map { ($0 * scale).rounded() }, height: height.map { ($0 * scale).rounded() })"),
         "frame × text scale, rounded", "`scaledFrame(Metrics.type(x))` is x pt at the default scale.")
@@ -208,56 +203,46 @@ def palette():
     section("Palette")
     palette_pair("`background` ← `surfaceBackground`",
                  reg("background", "FFFFFFFF"), reg("background", "FF000000", True), "0xFFFFFFFF", "0xFF000000",
-                 "static let background = dynamic(0xF8FAFC, 0x0D1119)", "0xF8FAFC", "0x0D1119",
-                 DEVIATION + "Ilya: cool light and navy dark surfaces taken from the logo's ink; the chat area and the composer.",
-                 extra=(C(EXT, "Color get surfaceBackground => surfaces.background;"),))
+                 "static let background = dynamic(0xFFFFFF, 0x111111)", "0xFFFFFF", "0x111111",
+                 extra=(C(EXT, "Color get surfaceBackground => surfaces.background;"),),
+                 dark_note=DEVIATION + "Andrei: dark grey like Claude's and ChatGPT's chat areas (ChatGPT `--color-surface` #212121, "
+                 "Claude `--bg-100` hsl(60 6.5% 12.2%) ≈ #21211D), set halfway to black; sources in docs/claude-reference.md.")
     palette_pair("`container` ← `surfaceContainer`",
                  reg("card", "FFF4F4F4"), reg("card", "FF141414", True),
                  "lerp(background, card 0xFFF4F4F4, 0.5) = 0xFFFAFAFA", "lerp(background, card 0xFF141414, 0.5) = 0xFF0A0A0A",
-                 "static let container = dynamic(0xF1F5F9, 0x161E2C)", "0xF1F5F9", "0x161E2C",
-                 DEVIATION + "Ilya: cool light and navy dark palette, finished on every screen.",
+                 "static let container = dynamic(0xFAFAFA, 0x0A0A0A)", "0xFAFAFA", "0x0A0A0A",
                  extra=(C(EXT, "container: Color.lerp(variant.background, variant.card, 0.5)!,"),))
     palette_pair("`containerHighest` ← `surfaceContainerHighest`",
                  reg("card", "FFF4F4F4"), reg("card", "FF141414", True), "card 0xFFF4F4F4", "card 0xFF141414",
-                 "static let containerHighest = dynamic(0xE8EEF5, 0x202B3C)", "0xE8EEF5", "0x202B3C",
-                 DEVIATION + "Ilya: the raised surface: the user bubble, file cards and attachment badges.",
-                 extra=(C(EXT, "containerHighest: variant.card,"),))
+                 "static let containerHighest = dynamic(0xF4F4F4, 0x222222)", "0xF4F4F4", "0x222222",
+                 extra=(C(EXT, "containerHighest: variant.card,"),),
+                 dark_note=DEVIATION + GREY_CHAT + "0x141414 and ChatGPT's `--color-surface-secondary` #303030.")
     palette_pair("`sidebar` ← `surfaceBackground`",
                  reg("background", "FFFFFFFF"), reg("background", "FF000000", True), "0xFFFFFFFF", "0xFF000000",
-                 "static let sidebar = dynamic(0xEEF2F7, 0x141C29)", "0xEEF2F7", "0x141C29",
-                 DEVIATION + "Ilya: cool light and navy dark surfaces; the sidebar and the Mac file panel sit a shade off the chat.",
+                 "static let sidebar = dynamic(0xFFFFFF, 0x000000)", "0xFFFFFF", "0x000000",
+                 "Conduit's sidebar draws `surfaceBackground`, not the palette's `sidebarBackground` (0xFFF4F4F4 light). "
+                 "AK.AI's sidebar keeps these values while its dark chat surface is grey.",
                  extra=(C(SP, "final surface = theme.surfaceBackground;"),))
     palette_pair("`userBubble` ← `chatBubbleUser`",
                  gen("neutralTone20", "FFF4F4F4"), gen("neutralTone40", "FF1A1A1A", True),
                  "neutralTone20 0xFFF4F4F4", "neutralTone40 0xFF1A1A1A",
-                 "static let userBubble = containerHighest", "= `containerHighest` 0xE8EEF5", "= `containerHighest` 0x202B3C",
-                 DEVIATION + "Ilya: the bubble shares the raised surface.",
-                 extra=(C(EXT, "isDark ? tokens.neutralTone40 : tokens.neutralTone20;", n=1, after="Color get chatBubbleUser =>"),))
+                 "static let userBubble = dynamic(0xF4F4F4, 0x252525)", "0xF4F4F4", "0x252525",
+                 extra=(C(EXT, "isDark ? tokens.neutralTone40 : tokens.neutralTone20;", n=1, after="Color get chatBubbleUser =>"),),
+                 dark_note=DEVIATION + GREY_CHAT + "0x1A1A1A and ChatGPT's `--color-surface-secondary` #303030.")
     palette_pair("`control` ← palette `accent`",
                  reg("accent", "FFECECEC"), reg("accent", "FF232323", True), "0xFFECECEC", "0xFF232323",
-                 "static let control = dynamic(0xE2E8F0, 0x263246)", "0xE2E8F0", "0x263246", DEVIATION + "Ilya: cool light and navy dark palette, finished on every screen.")
+                 "static let control = dynamic(0xECECEC, 0x232323)", "0xECECEC", "0x232323")
     palette_pair("`border` ← `border` / `cardBorder`",
                  reg("border", "FFE5E5E5"), reg("border", "FF1E1E1E", True), "0xFFE5E5E5", "0xFF1E1E1E",
-                 "static let border = dynamic(0xD9E0EA, 0x2C3749)", "0xD9E0EA", "0x2C3749",
-                 DEVIATION + "Ilya: cool light and navy dark palette, finished on every screen.",
-                 extra=(C(EXT, "Color get cardBorder => surfaces.border;"),))
+                 "static let border = dynamic(0xE5E5E5, 0x303030)", "0xE5E5E5", "0x303030",
+                 extra=(C(EXT, "Color get cardBorder => surfaces.border;"),),
+                 dark_note=DEVIATION + GREY_CHAT + "0x1E1E1E and ChatGPT's `--color-border` (#FFFFFF26, #424242 over #212121).")
     palette_pair("`divider` ← `dividerColor`",
                  gen("neutralTone20", "FFF4F4F4"), gen("neutralTone40", "FF1A1A1A", True),
                  "neutralTone20 0xFFF4F4F4", "neutralTone40 0xFF1A1A1A",
-                 "static let divider = dynamic(0xE6EBF2, 0x1F2838)", "0xE6EBF2", "0x1F2838",
-                 DEVIATION + "Ilya: cool light and navy dark palette, finished on every screen.",
-                 extra=(C(EXT, "isDark ? tokens.neutralTone40 : tokens.neutralTone20;", n=1, after="Color get dividerColor =>"),))
-    grouped = C(EXT, "final (darker, lighter) = page.computeLuminance() <= card.computeLuminance()")
-    palette_pair("`groupedBackground` ← `groupedBackground`",
-                 reg("card", "FFF4F4F4"), reg("background", "FF000000", True), "the darker of page and card: card 0xFFF4F4F4", "background 0xFF000000",
-                 "static let groupedBackground = dynamic(0xEEF2F7, 0x111826)", "0xEEF2F7", "0x111826",
-                 DEVIATION + "Ilya's cool light and navy dark palette, carried into Settings and every sheet (`groupedSurface()`, `groupedSheet()`).",
-                 extra=(C(EXT, "Color get groupedBackground => _groupedColors.$1;"), grouped, S(GRP, ".background(Palette.groupedBackground.ignoresSafeArea())")))
-    palette_pair("`groupedRow` ← `groupedSurface`",
-                 reg("background", "FFFFFFFF"), reg("card", "FF141414", True), "the lighter: background 0xFFFFFFFF", "card 0xFF141414",
-                 "static let groupedRow = dynamic(0xFFFFFF, 0x1B2434)", "0xFFFFFF", "0x1B2434",
-                 DEVIATION + "Ilya's cool light and navy dark palette: rows and cards of Settings and sheets (`groupedRow()`).",
-                 extra=(C(EXT, "Color get groupedSurface => _groupedColors.$2;"), grouped, S(GRP, "listRowBackground(Palette.groupedRow)")))
+                 "static let divider = dynamic(0xF4F4F4, 0x252525)", "0xF4F4F4", "0x252525",
+                 extra=(C(EXT, "isDark ? tokens.neutralTone40 : tokens.neutralTone20;", n=1, after="Color get dividerColor =>"),),
+                 dark_note=DEVIATION + GREY_CHAT + "0x1A1A1A and ChatGPT's `--color-surface-secondary` #303030.")
     palette_pair("`text` ← `textPrimary`",
                  gen("neutralOnSurface", "FF000000"), gen("neutralOnSurface", "FFECECEC", True),
                  "neutralOnSurface 0xFF000000", "neutralOnSurface 0xFFECECEC",
@@ -359,11 +344,9 @@ def chrome():
                             C(CC, "border: Border.all(color: theme.cardBorder, width: BorderWidth.thin),", n=1, after="class FloatingAppBarPill extends StatelessWidget {"),
                             C(EXT, "static const double thin = 0.5;")],
         "cardBorder, 0.5", S(PAL, ".overlay(shape.stroke(Palette.border, lineWidth: 0.5))"), "`border`, 0.5")
-    row("Shadows: light mode, composer only", [C(MCI, shadow[0]), C(MCI, "if (!isLight || !_isRouteVisible) return child;")], "light only, on the composer shell",
-        [S(PAL, "if shadow && colorScheme == .light {"), S(PAL, "func chromeSurface(_ shape: some Shape, shadow: Bool = false) -> some View {"), S(COMP, ".paperSurface(ComposerShape())"),
-         S(ZON, "shadow(color: Palette.paperShadow, radius: Zones.shadowRadius, x: 0, y: Zones.shadowY)"), S(ZON, "static let paperShadow = dynamic(0x000000, 0x000000, lightAlpha: 0.12, darkAlpha: 0.5)")],
-        "`chromeSurface` keeps the light-only shadow pair below; the composer shell is a paper sheet with one paper shadow in both modes: black 12% / 50%, radius 8, y 3",
-        DEVIATION + "Ilya: the composer, the sidebar, the user bubble and the Mac file panel are paper sheets with the same soft shadow. "
+    row("Shadows: light mode only", [C(MCI, shadow[0]), C(MCI, "if (!isLight || !_isRouteVisible) return child;")], "light only, on the composer shell",
+        [S(PAL, "if shadow && colorScheme == .light {"), S(PAL, "func chromeSurface(_ shape: some Shape, shadow: Bool = false) -> some View {"), S(COMP, ".chromeSurface(ComposerShape(), shadow: true)"), S(MLV, ".chromeSurface(Circle(), shadow: true)")],
+        "light only, where `shadow: true`: the composer shell and the scroll-to-latest button",
         "Toolbar pills (`buildConduitAdaptiveToolbarPillSurface`, `FloatingAppBarPill`) have none in either app.")
     row("Shadow 1 colour", C(MCI, "color: Color(0x18000000),", n=1, after=shadow), "0x18000000 (24/255 black)",
         S(PAL, ".fill(Color(white: 0, opacity: 24.0 / 255))"), "black, 24/255")
@@ -390,7 +373,7 @@ def chrome():
     row("`ChromeFade` top alphas", top, "0.92, 0.72, 0.28, 0", alphas, "0.92, 0.72, 0.28, 0")
     row("`ChromeFade` bottom alphas", bottom, "0, 0.28, 0.72, 0.92", alphas, "0, 0.28, 0.72, 0.92")
     row("`ChromeFade` stops", C(FADE, "stops: const [0.0, 0.3, 0.65, 1.0],"), "0, 0.3, 0.65, 1",
-        S(PAL, "let steps = Array(zip(alphas, [0, 0.3, 0.65, 1]))"), "0, 0.3, 0.65, 1")
+        S(PAL, "stops: zip(alphas, [0, 0.3, 0.65, 1])"), "0, 0.3, 0.65, 1")
     row("`ChromeFade` ignores touches", C(FADE, "return IgnorePointer("), "IgnorePointer",
         S(PAL, ".allowsHitTesting(false)", n=1, after="struct ChromeFade: View {"), "no hit testing")
     row("Top fade height", C(FADE, "const double kConduitChromeFadeHeight = 30.0;"), "30 below the bar",
@@ -399,13 +382,6 @@ def chrome():
         [S(IOS, ".padding(.top, -16)"), S(MAC, ".padding(.top, -16)")], "16 above the composer stack")
     row("Spacer above the composer", C(CP, "const SizedBox(height: Spacing.xl),"), "Spacing.xl 32",
         [S(IOS, ".padding(.top, 32)"), S(MAC, ".padding(.top, 32)")], "32")
-    row("Answer glow", None, "— (no glow)",
-        [S(IOS, ".thinkingGlow(conversationState == .loading)"), S(MAC, ".thinkingGlow(conversationStore.conversationState == .loading)"),
-         S(GLOW, "let hex: UInt32 = dark ? 0xC4669C : 0x88355E"), S(GLOW, "let alpha: CGFloat = dark ? 0.65 : 0.5"), S(GLOW, "static let lap: CFTimeInterval = 3"),
-         S(GLOW, "static let reach: CGFloat = 30"), S(GLOW, "static let frameRate = CAFrameRateRange(minimum: 10, maximum: 20, preferred: 20)"), S(GLOW, "travel.preferredFrameRateRange = Glow.frameRate")],
-        "while an answer runs, a light in 0x88355E 50% / 0xC4669C 65% runs clockwise round the window edges every 3 s over everything, fading 30 in from the edge, with an 8% band "
-        "along every edge; one overlay of eight layers moved by Core Animation at up to 20 fps, so SwiftUI redraws nothing per frame; it fades in and out over 0.6 s and stands still at the top under Reduce Motion",
-        DEVIATION + "Ilya: the window glows while Claude answers, like Siri's edge light.")
 
 
 def composer():
@@ -415,8 +391,7 @@ def composer():
     mic = "Widget _buildInlineMicAction(bool voiceAvailable, {double? size}) {"
     composer_line = rx(r"^\s*composer$")
     row("Shell surface", C(MCI, "if (conduitSupportsNativeGlass() && _isRouteVisible) {"), "glass, or the fallback shell",
-        [S(COMP, ".paperSurface(ComposerShape())"), S(ZON, ".background(shape.fill(Palette.background).paperShadow())", n=1, after="struct PaperSurface: ViewModifier {")],
-        "`paperSurface(ComposerShape())`: `background` fill, `border` 0.5, paper shadow", DEVIATION + "Ilya: the composer is a sheet on the chat's own colour, not glass.")
+        S(COMP, ".chromeSurface(ComposerShape(), shadow: true)"), "`chromeSurface(ComposerShape(), shadow: true)`")
     row("Inner horizontal inset", C(MCI, "static const double _composerHorizontalInset = Spacing.sm;"), "Spacing.sm 8",
         S(COMP, ".padding(.horizontal, 8)", n=1), "8")
     row("Control size", C(MCI, "static const double _composerControlSize = TouchTarget.minimum;"), "44",
@@ -434,8 +409,8 @@ def composer():
     row("Placeholder colour", [C(MCI, "final Color placeholderColor = context.conduitTheme.textSecondary"), C(MCI, ".withValues(alpha: 0.5);")],
         "textSecondary 50%", S(COMP, ".foregroundStyle(Palette.secondaryText.opacity(0.5))", n=1), "`secondaryText` 50%")
     row("Layout", [C(MCI, "final isMultiline = lineCount > 1;"), C(MCI, "!_isMultiline &&")], "one compact row (plus, field, mic, send) until the text needs a second line, then the field above the controls",
-        [S(COMP, "VStack(alignment: .leading, spacing: 6) {"), S(COMP, "HStack(spacing: 0) {")],
-        "always two rows: the field on top, the controls row under it (plus; model picker, mic, send), also while empty",
+        [S(COMP, "VStack(alignment: .leading, spacing: 6) {"), S(COMP, "HStack(spacing: 0) {"), S(COMP, "LimitsGauge(accountStore: accountStore)")],
+        "always two rows: the field on top, the controls row under it (plus; on the Mac the limits ring, then model picker, mic, send), also while empty",
         DEVIATION + "Andrei: the field on top and a controls row under it at every length, like Claude's composer (docs/claude-reference.md).")
     row("Field position", [C(MCI, "padding: const EdgeInsets.fromLTRB(", n=1, after=expanded), C(MCI, "horizontal: Spacing.sm,", n=1, after=expanded),
                            C(MCI, "vertical: Spacing.xs,", n=1, after=expanded)],
@@ -596,10 +571,9 @@ def user_bubble():
     section("User bubble")
     surface = "key: const Key('user-message-bubble-surface'),"
     row("Corner radius", [C(UMB, "Radius.circular(AppBorderRadius.chatBubble),"), C(EXT, "static const double chatBubble = 20.0;")], "20",
-        S(CMV, ".background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.userBubble).paperShadow())"), "20 continuous")
+        S(CMV, ".background(Palette.userBubble, in: RoundedRectangle(cornerRadius: 20, style: .continuous))"), "20 continuous")
     row("Fill", C(UMB, "color: theme.chatBubbleUser,"), "chatBubbleUser",
-        S(CMV, ".background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.userBubble).paperShadow())"), "`userBubble` with the paper shadow",
-        DEVIATION + "Ilya: the bubble lies on the chat as a paper sheet.")
+        S(CMV, ".background(Palette.userBubble, in: RoundedRectangle(cornerRadius: 20, style: .continuous))"), "`userBubble`")
     row("Padding", [C(UMB, "horizontal: Spacing.md,", n=1, after=surface), C(UMB, "vertical: Spacing.sm + Spacing.xxs,")], "16 × 10",
         [S(CMV, ".padding(.horizontal, 16)"), S(CMV, ".padding(.vertical, 10)")], "16 × 10")
     row("Max width", [C(UMB, "MediaQuery.sizeOf(context).width * 0.78,"), C(UMB, "640.0,", n=1, after="final bubbleMaxWidth = math.min(")],
@@ -844,9 +818,7 @@ def code_block():
 def empty_state():
     section("Empty state")
     row("Greeting size", C(CP, "static const double _emptyStateGreetingFontSize = 28;"), "28",
-        [S(ECV, ".appFont(size: Metrics.type(28), weight: .bold)"), S(START, ".appFont(size: Metrics.type(28), weight: .bold)"), S(START, "let largest: CGFloat = wide ? 150 : 120"), S(START, "ProjectPlate(project: project, compact: !wide) {")],
-        "type(28); a new chat shows it under the AK.AI logo (150, 120 when narrower than 560, down to 64 when the height is short) with up to 4 recent project cards below (2 columns from 560, 1 compact column below); cards that do not fit above the composer are left out, all of them when even one row does not fit; the project screen shows the greeting alone",
-        DEVIATION + "Ilya: a new chat outside a project opens the start screen: the AK.AI logo and wordmark, this greeting and the recent projects as engraved cards.")
+        S(ECV, ".appFont(size: Metrics.type(28), weight: .bold)"), "type(28)")
     row("Greeting line height", C(CP, "static const double _emptyStateGreetingLineHeight = 34;"), "34",
         S(ECV, ".appFont(size: Metrics.type(28), weight: .bold)"), "system (≈ 33.4 for SF 28)", "One line in practice.")
     row("Greeting weight", C(CP, "fontWeight: FontWeight.w700,", n=1, after="letterSpacing: _emptyStateGreetingTracking,"), "w700",
@@ -865,6 +837,21 @@ def empty_state():
         "greetingTitle “Hello, {username}” / «Привет, {username}»",
         [S(ECV, 'return name.isEmpty ? String(localized: "Hello") : String(localized: "Hello, \\(name)")'), xc("Hello, %@", "Привет, %@")],
         "“Hello, {name}” / «Привет, {name}», with the name the person chose (`display` of `GET /x/me`), updated live")
+    row("Projects under the greeting", None, "— (no projects under the greeting)",
+        [S(IOS, "StartScreen(name: accountStore.displayName, conversationStore: conversationStore)"), S(MAC, "StartScreen(name: accountStore.displayName, conversationStore: conversationStore)"),
+         S(START, "private static let limit = 4"), S(START, "let sorted = projectStore.projects.sorted { ($0.lastActive ?? .distantPast) > ($1.lastActive ?? .distantPast) }"),
+         S(START, "ViewThatFits(in: .vertical) {"), S(START, "EmptyConversaitonView(name: name)"), S(START, "conversationStore.openProject(project.id)")],
+        "a new chat outside a project lists the latest active projects under the greeting, up to 4 and as many as fit above the composer; the greeting alone when not even one fits or there are none; a row opens the project",
+        DEVIATION + "AK.AI's own; a new chat inside a project shows the project screen instead.")
+    row("Projects card", None, "—",
+        [S(START, 'ConnectionsSection(title: Text("Projects"), card: ProjectLook.card) {'), S(PJS, "static let card = Palette.containerHighest"), S(CLK, "nativeIOS26 ? 26 : 12"),
+         S(START, "VStack(spacing: 28) {"), S(START, "private static let width: CGFloat = 480"), S(START, ".padding(16)"), S(START, "height * 0.08"),
+         S(START, "withAnimation(.easeOut(duration: 0.26)) {"), xc("Projects", "Проекты")],
+        "“Projects” / «Проекты» over a `containerHighest` card (radius 26 on iOS 26, 12 before and on the Mac), 28 under the greeting, 480 wide at most, 16 in from the edges; centred with the greeting's lift (8% of the height below) and its 260 ms fade")
+    row("Project row", None, "—",
+        [S(START, "ConnectionsRowFrame {"), S(START, 'ConnectionsGlyph(systemImage: "folder")'), S(START, "ConnectionsTexts(title: Text(verbatim: project.displayName), subtitle: Text(verbatim: meta))"),
+         S(START, ".lineLimit(1)"), S(START, "ProjectChevron()"), S(START, "ConnectionsSeparator()"), S(START, 'return count + " · " + RecencyStamp.text(date).lowercased(with: AppLanguage.locale)')],
+        "the Connections row: folder, the name on one line, under it “3 chats · yesterday” / «3 чата · вчера», a chevron at the end; its separator between rows")
 
 
 def message_list():
@@ -919,19 +906,18 @@ def sidebar():
     settings = "Button(action: onSettingsTap) {"
     row_fn = "private func row(_ conversation: Conversation, group: String, guide last: Bool? = nil) -> some View {"
     native_search = "if (nativeOnIOS26 && PlatformUiCapabilities.usesNativeIOS26) {"
-    home = "private var newChatButton: some View {"
+    glass = "if #available(iOS 26, macOS 26, *) {"
     clear = 'Image(systemName: "xmark.circle.fill")'
     section_header = "struct SidebarSectionHeader<Trailing: View>: View {"
     pinned_header = 'SidebarSectionHeader(title: String(localized: "Pinned"), first: !showsProjects, expanded: $showPinned)'
     recent_header = 'SidebarSectionHeader(title: String(localized: "Recent"), first: pinned.isEmpty && !showsProjects, expanded: $showRecent)'
     row("Background", [C(SP, "final surface = theme.surfaceBackground;"), C(SP, "final backgroundColor = context.conduitTheme.surfaceBackground;")],
-        "surfaceBackground", S(SBV, ".background(Palette.sidebar.ignoresSafeArea())"), "`sidebar`, a shade darker than `background`",
-        DEVIATION + "Ilya: the sidebar is a paper sheet beside the chat.")
+        "surfaceBackground", S(SBV, ".background(Palette.sidebar.ignoresSafeArea())"), "`sidebar` 0xFFFFFF / 0x000000", "The chat's dark `background` is 0x111111.")
     row("Header side insets", C(TB, "left: safePadding.left + Spacing.inputPadding,"), "16", S(SBV, ".padding(.horizontal, 16)", n=1, after=header), "16")
     row("Header vertical inset", [C(TB, "const double kConduitCupertinoToolbarHeight = 44;"), C(TB, "top: safePadding.top,")], "none: a 44 row from the safe-area top",
         [S(SBV, ".padding(.horizontal, 16)", n=1, after=header), S(SBV, "ScrollView {", n=1, after=header)], "none: the type(44) header row, then the list")
     row("Header gaps", [C(SP, "const SizedBox(width: Spacing.sm),", n=1), C(SIS, "spacing: 8,")], "8",
-        [S(SBV, "HStack(spacing: 8) {", n=1), S(SBV, ".frame(maxWidth: .infinity)", n=1, after=home)], "8; the New chat button fills the space between the profile and search buttons")
+        [S(SBV, "HStack(spacing: 8) {", n=1), S(SBV, "Spacer(minLength: 8)")], "8")
     row("Profile button", [C(SUP, "const double _sidebarProfileAvatarSize = 36;"), C(SUP, "dimension: TouchTarget.minimum,"), C(SUP, "style: CNButtonStyle.glass,")],
         "avatar 36 in a 44 glass circle",
         [S(SBV, ".scaledFrame(width: Metrics.type(36), height: Metrics.type(36))"), S(SBV, ".scaledFrame(width: Metrics.control, height: Metrics.control)", n=1, after=settings),
@@ -939,22 +925,18 @@ def sidebar():
     row("Monogram gradient", [C(SMA, "begin: Alignment.topCenter,"), C(SMA, "end: Alignment.bottomCenter,")], "top → bottom, monogramTop → monogramBottom",
         S(SBV, ".background(Circle().fill(LinearGradient(colors: [Palette.monogramTop, Palette.monogramBottom], startPoint: .top, endPoint: .bottom)))"), "top → bottom")
     row("Monogram text", [C(SMA, "fontSize: rect.height * 0.4,"), C(SMA, "fontWeight: FontWeight.w600,"), C(SMA, "foreground: Color(0xFFFFFFFF),", n=1)],
-        "0.4 × diameter, w600, white", [S(SBV, ".appFont(size: Metrics.type(36 * 0.4), weight: .semibold)"), S(SBV, ".foregroundStyle(.white)", n=1, after=settings)], "0.4 × 36, semibold, white")
+        "0.4 × diameter, w600, white", [S(SBV, ".appFont(size: Metrics.type(36 * 0.4), weight: .semibold)"), S(SBV, ".foregroundStyle(.white)")], "0.4 × 36, semibold, white")
     row("Search and new chat buttons", [C(SIS, "key: const ValueKey<String>('sidebar-toolbar-actions'),"), C(SIS, "? ConduitToolbarActionCluster(")],
         "one glass capsule holding both (iOS 26)",
-        [S(SBV, "searchButton", n=1, after=settings), S(SBV, ".chromeSurface(Circle())", n=2, after=settings), S(SBV, home),
-         S(SBV, 'Text("New chat")', n=1, after=home), S(SBV, 'Image(systemName: "square.and.pencil")'), S(SBV, ".scaledFrame(height: Metrics.control)", n=1, after=home),
-         S(SBV, ".background(Capsule().fill(LinearGradient(colors: [Palette.homeTop, Palette.homeBottom], startPoint: .top, endPoint: .bottom)))"),
-         S(PAL, "static let homeTop = dynamic(0x9A416C, 0xA54D7D)"), S(PAL, "static let homeBottom = dynamic(0x7A2A52, 0x86385F)"), xc("New chat", "Новый чат")],
-        "search in a glass circle at the trailing end; new chat is the wide capsule beside the profile button: square.and.pencil sidebar(17) "
-        "and “New chat” / «Новый чат» sidebar(16) semibold in white on a purple gradient 0x9A416C → 0x7A2A52 / 0xA54D7D → 0x86385F, type(44) tall",
-        DEVIATION + "Ilya: new chat is the sidebar's one wide brand button; Andrei: it is named for what it does, not «Главная».")
+        [S(SBV, glass), S(SBV, ".chromeSurface(Capsule())", n=1, after=glass),
+         S(SBV, ".chromeSurface(Circle())", n=1, after=(glass, "} else {")), S(SBV, ".chromeSurface(Circle())", n=2, after=(glass, "} else {"))],
+        "one glass capsule holding both on iOS/macOS 26; two circles before")
     row("Search field", [C(CC, "return AdaptiveNativeSearchBar("), C(CC, "height: TouchTarget.minimum,", n=1, after=native_search)],
-        "system search bar, 44 tall (iOS 26)", [S(SBV, ".scaledFrame(height: Metrics.control)", n=1, after=searching), S(SBV, ".chromeSurface(Capsule())", n=1, after=searching)], "type(44) glass capsule")
+        "system search bar, 44 tall (iOS 26)", [S(SBV, ".scaledFrame(height: Metrics.control)"), S(SBV, ".chromeSurface(Capsule())", n=1, after=searching)], "type(44) glass capsule")
     row("Search icon and text", [C(CC, "prefixIcon: Icon(CupertinoIcons.search, color: hintColor, size: 16),"), C(CC, "style: AppTypography.standard.copyWith(color: textColor),", n=1),
                                  apple("bodyMediumStyle", 16)],
-        "icon 16 in iconSecondary, text 16 (Flutter field)", [S(SBV, ".appFont(size: Metrics.sidebar(16))", n=1, after=searching), S(SBV, ".appFont(size: Metrics.sidebar(16))", n=2, after=searching)],
-        "icon sidebar(16) in `secondaryText`, text sidebar(16)")
+        "icon 16 in iconSecondary, text 16 (Flutter field)", [S(SBV, ".appFont(size: Metrics.type(16))", n=1, after=searching), S(SBV, ".appFont(size: Metrics.type(16))", n=2, after=searching)],
+        "icon type(16) in `secondaryText`, text type(16)")
     row("Search insets", [C(CC, "prefixInsets: const EdgeInsetsDirectional.fromSTEB(14, 0, 9, 0),"), C(CC, "suffixInsets: const EdgeInsetsDirectional.fromSTEB(0, 0, 10, 0),")],
         "14 before the icon, 9 to the text, 10 trailing",
         [S(SBV, ".padding(.leading, 14)", n=1, after=searching), S(SBV, ".padding(.trailing, 9)", n=1, after=searching), S(SBV, ".padding(.trailing, 10)", n=1, after=searching)],
@@ -967,51 +949,51 @@ def sidebar():
     row("Row margin", [C(CT, "const double kConversationTileHorizontalGutter = Spacing.sm;"), C(CT, "top: 1,")], "8 × 1",
         [S(CHL, ".padding(.horizontal, 8)", n=1, after=row_fn), S(CHL, ".padding(.vertical, 1)", n=1, after=row_fn)], "8 × 1")
     row("Row padding", [C(CT, "const double kSidebarRowHorizontalPadding = Spacing.md;"), C(CT, "vertical: Spacing.sm,", n=1, after="minHeight: kConversationTileMinHeight,")],
-        "16 × 8 (content at 24)", [S(CHL, ".padding(.horizontal, 16)", n=1, after=row_fn), S(CHL, ".padding(.vertical, TextScale.isMac ? 6 : 8)", n=1, after=row_fn)], "16 × 8; 16 × 6 on the Mac")
-    row("Row min height", C(CT, "const double kConversationTileMinHeight = TouchTarget.minimum;"), "44", S(CHL, ".scaledFrame(minHeight: TextScale.isMac ? 0 : Metrics.control)", n=1, after=row_fn), "type(44); none on the Mac", DEVIATION + "Ilya: on the Mac sidebar rows take the height of their text.")
+        "16 × 8 (content at 24)", [S(CHL, ".padding(.horizontal, 16)", n=1, after=row_fn), S(CHL, ".padding(.vertical, 8)", n=1, after=row_fn)], "16 × 8")
+    row("Row min height", C(CT, "const double kConversationTileMinHeight = TouchTarget.minimum;"), "44", S(CHL, ".scaledFrame(minHeight: Metrics.control)", n=1, after=row_fn), "type(44)")
     row("Row radius", [C(CT, "borderRadius: BorderRadius.circular(AppBorderRadius.md),"), C(EXT, "static const double md = 12.0;")], "12",
         [S(CHL, "RoundedRectangle(cornerRadius: 12, style: .continuous)", n=1, after=row_fn), S(CHL, "RoundedRectangle(cornerRadius: 12, style: .continuous)", n=2, after=row_fn)], "12 continuous")
-    row("Row selected", C(CT, ": (theme.isDark ? 0.13 : 0.08);"), "8% / 13%", S(CHL, ".fill(Palette.selection)", n=1, after=row_fn), "`selection` 8% / 13%, as Mail and ChatGPT fill the open row")
+    row("Row selected", C(CT, ": (theme.isDark ? 0.13 : 0.08);"), "8% / 13%", S(CHL, ".fill(Palette.selection)", n=1, after=row_fn), "`selection` 8% / 13%")
     row("Row pressed", C(CT, "? (theme.isDark ? 0.19 : 0.13)"), "13% / 19%", S(CHL, ".fill(Palette.pressed)"), "`pressed` 13% / 19%")
     row("Row title", [C(CT, "AppTypography.sidebarTitleStyle.copyWith(height: 1.4);"), C(EXT, "static TextStyle get sidebarTitleStyle => bodyLargeStyle;"),
                       C(CT, "fontWeight: unread ? FontWeight.w600 : FontWeight.w400,"), C(CT, "color: theme.textPrimary,", n=1, after="final textStyle = sidebarRowTitleLineStyle().copyWith(")],
         "17 w400, w600 unread, textPrimary, line 1.4",
-        [S(CHL, ".appFont(size: Metrics.sidebar(17), weight: unread ? .semibold : .regular)"), S(CHL, ".foregroundStyle(Palette.text)", n=1, after="Text(conversation.name)")],
-        "sidebar(17) regular, semibold unread, `text`")
+        [S(CHL, ".appFont(size: Metrics.type(17), weight: unread ? .semibold : .regular)"), S(CHL, ".foregroundStyle(Palette.text)", n=1, after="Text(conversation.name)")],
+        "type(17) regular, semibold unread, `text`")
     row("Row date", [C(CT, "style: AppTypography.titleMediumStyle.copyWith(", n=1, after="semanticsLabel: stamp.spoken,"), apple("titleMediumStyle", 15),
                      C(CT, "color: context.conduitTheme.textSecondary,"), C(CT, "fontFeatures: const [FontFeature.tabularFigures()],")],
         "15 textSecondary, tabular figures",
-        [S(CHL, ".appFont(size: Metrics.sidebar(15))", n=1, after="Text(verbatim: RecencyStamp.text(conversation.updatedAt))"), S(CHL, ".monospacedDigit()", n=1, after="Text(verbatim: RecencyStamp.text(conversation.updatedAt))")],
-        "sidebar(15) `secondaryText`, monospaced digits")
+        [S(CHL, ".appFont(size: Metrics.type(15))", n=1, after="Text(verbatim: RecencyStamp.text(conversation.updatedAt))"), S(CHL, ".monospacedDigit()", n=1, after="Text(verbatim: RecencyStamp.text(conversation.updatedAt))")],
+        "type(15) `secondaryText`, monospaced digits")
     row("Working chat", [C(CT, "} else if (isLoading || isGenerating) {"), C(CT, "child: AdaptiveProgressIndicator(", n=1, after="} else if (isLoading || isGenerating) {"),
                          C(CT, "width: IconSize.sm,", n=1, after="} else if (isLoading || isGenerating) {")],
         "a 16 spinner in place of the date while the server generates",
-        [S(CHL, "let status: ChatStatus = state == .working ? .working : (state == .background ? .background : (unread ? .ready : .idle))"), S(CHL, ".scaledFrame(width: Metrics.sidebar(14), height: Metrics.sidebar(14))"),
-         S(CHL, "PulsingMark(pulsing: !reduceMotion)"), S(CHL, "animation.toValue = 0.35"), S(CHL, "static let duration: CFTimeInterval = 0.6"), S(STORE, "func activity(for conversation: Conversation) -> Activity {")],
-        "the AK.AI mark sidebar(14) before the title, pulsing (opacity 1 → 0.35 and back, 0.6 s each way, run by Core Animation; still under Reduce Motion), "
-        "while the chat has a running run (the server's `runs` or the device's own); the date stays",
-        DEVIATION + "Ilya: a working chat shows the app's mark instead of a spinner; nothing in the row is redrawn per frame.")
+        [S(CHL, "let status: ChatStatus = state == .working ? .working : (state == .background ? .background : (unread ? .ready : .idle))"), S(CHL, "ChatStatusMark(status: status)"),
+         S(CHL, "ProgressView()", n=1, after=("struct ChatStatusMark: View {", "case .working:")), S(CHL, ".controlSize(.small)", n=1, after=("struct ChatStatusMark: View {", "case .working:")),
+         S(CHL, ".scaledFrame(width: Metrics.type(16), height: Metrics.type(16))", n=1, after=("struct ChatStatusMark: View {", "case .working:")), S(CHL, "case .idle, .working, .background:", n=1, after=row_fn),
+         S(STORE, "func activity(for conversation: Conversation) -> Activity {")],
+        "a small `ProgressView` in a type(16) box before the title while the chat has a running run (the server's `runs` or the device's own); the date stays on the right",
+        DEVIATION + "The spinner stands where the unread dot does, so the date stays in view.")
     row("Chat waiting for an answer", [C(CT, "if (isAwaitingApproval && !isLoading) {"), C(CT, "Platform.isIOS", n=1, after="if (isAwaitingApproval && !isLoading) {"),
                                        C(CT, "color: theme.warning,", n=1, after="if (isAwaitingApproval && !isLoading) {"), C(CT, "size: IconSize.sm,", n=1, after="if (isAwaitingApproval && !isLoading) {")],
         "hand_raised_fill 16 in warning, in place of the spinner while a tool call waits for approval",
-        [S(CHL, "case .waiting:", n=1, after=row_fn), S(CHL, 'Image(systemName: "hand.raised.fill")'), S(CHL, ".foregroundStyle(Palette.warning)", n=1, after=(row_fn, "case .waiting:")), S(CHL, ".appFont(size: Metrics.sidebar(16))", n=1, after=(row_fn, "case .waiting:"))],
-        "hand.raised.fill sidebar(16) in `warning`, in place of the spinner while a run waits on an approval card or a question")
+        [S(CHL, "case .waiting:", n=1, after=row_fn), S(CHL, 'Image(systemName: "hand.raised.fill")'), S(CHL, ".foregroundStyle(Palette.warning)", n=1, after=(row_fn, "case .waiting:")), S(CHL, ".appFont(size: Metrics.type(16))", n=1, after=(row_fn, "case .waiting:"))],
+        "hand.raised.fill type(16) in `warning`, in place of the date while a run waits on an approval card or a question")
     row("Queued chat", None, "— (no chat-level queued state)",
         [S(CHL, "case .queued:", n=1, after=row_fn), S(CHL, 'Image(systemName: "clock")', n=1, after=(row_fn, "case .queued:")), S(CHL, ".foregroundStyle(Palette.secondaryText)", n=1, after=(row_fn, "case .queued:")),
-         S(CHL, ".appFont(size: Metrics.sidebar(15))", n=1, after=(row_fn, "case .queued:")), S(STORE, "return .queued", n=1, after="func activity(for conversation: Conversation) -> Activity {")],
-        "clock sidebar(15) in `secondaryText` in a sidebar(16) box in place of the date while every run of the chat is queued",
+         S(CHL, ".appFont(size: Metrics.type(15))", n=1, after=(row_fn, "case .queued:")), S(STORE, "return .queued", n=1, after="func activity(for conversation: Conversation) -> Activity {")],
+        "clock type(15) in `secondaryText` in a type(16) box in place of the date while every run of the chat is queued",
         DEVIATION + "Andrei: a chat waiting for a free place among the person's four chats must show that it waits; it takes the clock of the queued caption instead of a spinner.")
     row("Working labels", [C(EN, '"chatWaitingForApproval": "Waiting for approval",'), C(RU, '"chatWaitingForApproval": "Ожидает подтверждения",')],
         "spoken and tooltip: “Waiting for approval” / «Ожидает подтверждения»",
         [S(CHL, '.accessibilityValue(state == .idle && unread ? Text("Unread") : activityLabel(state))'), xc("Claude is working", "Claude работает"), xc("Waiting for your answer", "Ждёт вашего ответа"), xc("Queued", "В очереди")],
-        "the row's value (and the tooltips of the waiting and queued glyphs): “Claude is working” / «Claude работает», “Waiting for your answer” / «Ждёт вашего ответа», “Queued” / «В очереди»",
+        "the row's value and tooltip: “Claude is working” / «Claude работает», “Waiting for your answer” / «Ждёт вашего ответа», “Queued” / «В очереди»",
         DEVIATION + "Claude's questions wait on the same mark, so the label names an answer, not an approval; the spinner gets a spoken label too.")
     row("Unread dot", [C(CT, "const double kSidebarUnreadDotDiameter = 8;"), C(CT, "color: theme.textPrimary,", n=1, after="key: const ValueKey<String>('conversation-unread-indicator'),"),
                        C(CT, "if (unread) ...[unreadDot, const SizedBox(width: Spacing.sm)],")],
-        "8, textPrimary, 8 before the title", [S(CHL, ".fill(Palette.success)"), S(CHL, ".scaledFrame(width: Metrics.sidebar(8), height: Metrics.sidebar(8))"),
-                                              S(CHL, "HStack(spacing: 8) {", n=1, after=row_fn)],
-        "sidebar(8) in `success` green, 8 before the title; only unread and working rows carry a mark, so other titles keep their place",
-        DEVIATION + "Ilya: a finished chat not yet read is marked green.")
+        "8, textPrimary, 8 before the title",
+        [S(CHL, ".frame(width: 8, height: 8)"), S(CHL, ".fill(Palette.text)"), S(CHL, "HStack(spacing: 8) {", n=1, after=row_fn)],
+        "8, `text`, 8 before the title; the spinner or the mark of background work takes its place")
     row("Pin", [C(CT, "Platform.isIOS ? CupertinoIcons.pin_fill : Icons.push_pin_rounded,"), C(CT, "size: IconSize.sm - 2,"), C(CT, "color: theme.textSecondary,", n=1, after="if (pinned) {"),
                 C(CD, "showPinnedIndicator: false,")],
         "pin_fill 14, textSecondary; left out on the rows of Pinned, whose header says it",
@@ -1019,7 +1001,7 @@ def sidebar():
     row("Title to trailing items", C(CT, "const SizedBox(width: Spacing.sm),", n=1, after="if (pinned) {"), "8",
         [S(CHL, ".frame(maxWidth: .infinity, alignment: .leading)", n=1, after=row_fn), S(CHL, "HStack(spacing: 8) {", n=1, after=row_fn)], "8: the title fills the row, HStack spacing 8")
     row("Section header", [C(SSH, "AppTypography.titleMediumStyle.copyWith("), apple("titleMediumStyle", 15), C(SSH, "fontWeight: FontWeight.w600,")],
-        "15 w600", S(CHL, ".appFont(size: Metrics.sidebar(15), weight: .semibold)", n=1, after="Text(verbatim: title)"), "sidebar(15) semibold")
+        "15 w600", S(CHL, ".appFont(size: Metrics.type(15), weight: .semibold)", n=1, after="Text(verbatim: title)"), "type(15) semibold")
     row("Section header colour", [C(SSH, "if (!theme.isDark) return theme.textSecondary;"), C(SSH, "Color.lerp(theme.textSecondary, page, _kDarkSectionHeaderQuieting)!,")],
         "0xFF6E6E73 / 0xFF818187, title and chevron", S(CHL, ".foregroundStyle(Palette.sectionHeader)"), "`sectionHeader` 0x6E6E73 / 0x818187, title and chevron")
     row("Section header spacing", [C(SSH, "const double kSidebarFirstSectionTopSpacing = Spacing.md;"), C(SSH, "const double kSidebarSectionTopSpacing = 20;"),
@@ -1028,8 +1010,8 @@ def sidebar():
     row("Section header inset", [C(SSH, "const double kSidebarSectionHeaderInset = Spacing.md;"), C(SSH, "MediaQuery.textScalerOf(context).scale(IconSize.listItem),"),
                                  C(SSH, "const SizedBox(width: Spacing.xxs),")],
         "16 on both sides, then a 20 chevron column (empty when the section can't collapse) and 2: title at 38",
-        [S(CHL, ".padding(.horizontal, 16)", n=1, after=section_header), S(CHL, ".scaledFrame(width: Metrics.sidebar(20))"), S(CHL, "HStack(spacing: 2) {")],
-        "16 on both sides, then a sidebar(20) chevron column and 2: title at 38")
+        [S(CHL, ".padding(.horizontal, 16)", n=1, after=section_header), S(CHL, ".scaledFrame(width: Metrics.type(20))"), S(CHL, "HStack(spacing: 2) {")],
+        "16 on both sides, then a type(20) chevron column and 2: title at 38")
     row("Chat list grouping", [C(CD, "title: AppLocalizations.of(context)!.pinned,"), C(CD, "title: AppLocalizations.of(context)!.recent,"), C(CD, "if (pinned.isEmpty) return const <Widget>[];")],
         "Pinned, Folders, Recent; each only when it has chats",
         [S(CHL, "if showsProjects {"), S(CHL, pinned_header), S(CHL, recent_header), S(CHL, "if !pinned.isEmpty {"), S(CHL, "if !recent.isEmpty {"),
@@ -1049,8 +1031,8 @@ def sidebar():
     row("Section chevron", [C(SSH, "const double _kSectionChevronWidthPerPoint = 0.917;"), C(SSH, "strokeWidth: fontSize * _kSectionChevronStrokePerPoint,"),
                             C(SSH, "color: style.color ?? theme.iconSecondary,")],
         "SF chevron.down as drawn at the header's 15 pt semibold (13.75 wide), painted in the header tone",
-        [S(CHL, 'Image(systemName: "chevron.down")'), S(CHL, ".appFont(size: Metrics.sidebar(15), weight: .semibold)", n=1, after=section_header)],
-        "chevron.down sidebar(15) semibold in `sectionHeader`", "Conduit paints the symbol's outline; AK.AI draws the symbol.")
+        [S(CHL, 'Image(systemName: "chevron.down")'), S(CHL, ".appFont(size: Metrics.type(15), weight: .semibold)", n=1, after=section_header)],
+        "chevron.down type(15) semibold in `sectionHeader`", "Conduit paints the symbol's outline; AK.AI draws the symbol.")
     row("Chevron turn", [C(SSH, "turns: expanded ? 0 : closedTurns,"), C(SSH, ": -0.25;"), C(SSH, "duration: context.motionDuration(AnimationDuration.fast),"),
                          C(SSH, "curve: Curves.easeOutCubic,"), C(EXT, "static const Duration fast = Duration(milliseconds: 200);")],
         "down when open, −90° (toward the trailing edge) when closed, 200 ms easeOutCubic",
@@ -1080,7 +1062,7 @@ def sidebar_projects():
         "folder_badge_plus in iconSecondary, a compact icon button",
         [S(CHL, plus), S(CHL, ".foregroundStyle(Palette.secondaryText)", n=1, after=plus), S(CHL, ".scaledFrame(width: Metrics.control, height: Metrics.control)", n=1, after=plus),
          xc("New project", "Новый проект")],
-        "plus sidebar(17) medium in `secondaryText`, a type(44) square; tooltip and label “New project” / «Новый проект»",
+        "plus type(17) medium in `secondaryText`, a type(44) square; tooltip and label “New project” / «Новый проект»",
         DEVIATION + "Andrei asked for a «+».")
     row("Header trailing control", [C(SSH, "end: kSidebarRowContentInset,"), C(SSH, "width: TouchTarget.minimum,", n=1, after="end: kSidebarRowContentInset,"),
                                     C(SSH, "(topSpacing - kSidebarSectionHeaderBottomSpacing) / 2,"), C(SSH, "TouchTarget.minimum +")],
@@ -1091,28 +1073,28 @@ def sidebar_projects():
     row("Project row", [C(CD, "constraints: const BoxConstraints(minHeight: TouchTarget.listItem),", n=1, after=folder_fn), C(EXT, "static const double listItem = 48.0;"),
                         C(CD, "horizontal: kSidebarRowHorizontalPadding,", n=1, after=folder_fn), C(CD, "vertical: Spacing.xxs,", n=1, after=folder_fn)],
         "min height 48, padding 16 × 2, on the chat row's tile",
-        [S(CHL, ".scaledFrame(minHeight: TextScale.isMac ? 0 : Metrics.type(48))"), S(CHL, ".padding(.horizontal, 16)", n=1, after=project_fn), S(CHL, ".padding(.vertical, TextScale.isMac ? 6 : 2)", n=1, after=project_fn),
+        [S(CHL, ".scaledFrame(minHeight: Metrics.type(48))"), S(CHL, ".padding(.horizontal, 16)", n=1, after=project_fn), S(CHL, ".padding(.vertical, 2)", n=1, after=project_fn),
          S(CHL, ".padding(.horizontal, 8)", n=1, after=project_fn), S(CHL, ".padding(.vertical, 1)", n=1, after=project_fn), S(CHL, ".buttonStyle(SidebarRowStyle())", n=1, after=project_fn)],
-        "min height type(48), padding 16 × 2; on the Mac no min height, padding 16 × 6; in the chat row's 8 × 1 margin, with its selected and pressed fills", DEVIATION + "Ilya: on the Mac sidebar rows take the height of their text.")
+        "min height type(48), padding 16 × 2, in the chat row's 8 × 1 margin, with its selected and pressed fills")
     row("Project icon", [C(FIC, "? (Platform.isIOS ? CupertinoIcons.folder_open : Icons.folder_open)"), C(CD, "size: IconSize.listItem,", n=1, after=folder_fn),
                          C(CD, "? theme.iconPrimary", n=1, after=folder_fn), C(CD, ": theme.iconSecondary,", n=1, after=folder_fn), C(CD, "const SizedBox(width: Spacing.sm),", n=1, after=folder_fn)],
         "folder 20 (open folder while expanded), iconPrimary while its page is open, iconSecondary otherwise; 8 to the name",
-        [S(CHL, 'Image(systemName: "folder")', n=1, after=project_fn), S(CHL, ".appFont(size: Metrics.sidebar(20))", n=1, after=project_fn),
+        [S(CHL, 'Image(systemName: "folder")', n=1, after=project_fn), S(CHL, ".appFont(size: Metrics.type(20))", n=1, after=project_fn),
          S(CHL, ".foregroundStyle(selected ? Palette.text : Palette.secondaryText)", n=1, after=project_fn), S(CHL, "HStack(spacing: 8) {", n=1, after=project_fn)],
-        "folder sidebar(20) in a sidebar(22) column, `text` while its screen is open, `secondaryText` otherwise; 8 to the name",
+        "folder type(20) in a type(22) column, `text` while its screen is open, `secondaryText` otherwise; 8 to the name",
         DEVIATION + "SF Symbols has no open folder, so the icon stays closed; the chevron shows the state.")
     row("Project name", [C(CD, "style: AppTypography.sidebarTitleStyle.copyWith(", n=1, after=folder_fn), C(CD, ": theme.textSecondary,", n=1, after=folder_fn),
                          C(CD, "? FontWeight.w600", n=1, after=folder_fn)],
         "17, textPrimary w600 while its page is open, textSecondary w400 otherwise",
-        [S(CHL, ".appFont(size: Metrics.sidebar(17), weight: selected ? .semibold : .regular)"), S(CHL, ".foregroundStyle(selected ? Palette.text : Palette.secondaryText)", n=2, after=project_fn)],
-        "sidebar(17), `text` semibold while its screen is open, `secondaryText` regular otherwise")
+        [S(CHL, ".appFont(size: Metrics.type(17), weight: selected ? .semibold : .regular)"), S(CHL, ".foregroundStyle(selected ? Palette.text : Palette.secondaryText)", n=2, after=project_fn)],
+        "type(17), `text` semibold while its screen is open, `secondaryText` regular otherwise")
     row("Disclosure", [C(CD, disclosure), C(CD, "? CupertinoIcons.chevron_down", n=1), C(CD, "iconColor: theme.iconSecondary,", n=1, after=disclosure),
                        C(CD, "ConduitHaptics.selectionClick();", n=1, after=disclosure)],
         "chevron_right, chevron_down when open, in iconSecondary, its own compact button at the row's end; selection click",
         [S(CHL, 'Image(systemName: "chevron.right")'), S(CHL, ".rotationEffect(.degrees(open ? 90 : 0))"), S(CHL, ".foregroundStyle(Palette.secondaryText)", n=1, after='Image(systemName: "chevron.right")'),
          S(CHL, ".scaledFrame(width: Metrics.control, height: Metrics.control)", n=1, after='Image(systemName: "chevron.right")'), S(CHL, "Haptics.shared.selection()", n=1, after=project_fn),
          xc("Show chats", "Показать чаты"), xc("Hide chats", "Скрыть чаты")],
-        "chevron.right sidebar(15) semibold in `secondaryText`, turned 90° when open, a type(44) button at the row's end; selection click; hint “Show chats” / «Показать чаты», “Hide chats” / «Скрыть чаты»",
+        "chevron.right type(15) semibold in `secondaryText`, turned 90° when open, a type(44) button at the row's end; selection click; hint “Show chats” / «Показать чаты», “Hide chats” / «Скрыть чаты»",
         DEVIATION + "Shown only while the project has chats: its instructions, skills, folders and files live on its screen, not in the tree.")
     row("Tree guides", [C(FTC, "const double folderTreeSegmentWidth = 15;"), C(FTC, "const double folderTreeGuideStrokeWidth = 1.25;"), C(FTG, "sidebarTheme.foreground.withValues(alpha: 0.30),", n=1),
                         C(FTG, "..strokeCap = StrokeCap.square", n=1), C(FTC, "final branchX = (ancestorHasMoreSiblings.length * seg) + (seg / 2);"),
@@ -1283,7 +1265,8 @@ def message_files():
     fill = S(FC, ".background(Palette.containerHighest, in: RoundedRectangle(cornerRadius: 12, style: .continuous))")
     row("Card padding", C(EA, "padding: const EdgeInsets.all(Spacing.md),", n=1, after=card), "Spacing.md 16", S(FC, ".padding(16)"), "16")
     row("Card fill", [C(EA, "color: context.conduitTheme.cardBackground,"), C(EXT, "Color get cardBackground => surfaces.card;")],
-        "cardBackground = card 0xFFF4F4F4 / 0xFF141414", fill, "`containerHighest` 0xE8EEF5 / 0x202B3C")
+        "cardBackground = card 0xFFF4F4F4 / 0xFF141414", fill, "`containerHighest` 0xF4F4F4 / 0x222222",
+        DEVIATION + "Dark follows the raised `containerHighest` (see Palette).")
     row("Card radius", [C(EA, "borderRadius: BorderRadius.circular(AppBorderRadius.md),", n=1, after=card), C(EXT, "static const double md = 12.0;")], "12",
         fill, "12 continuous")
     row("Card border", [C(EA, "color: context.conduitTheme.textPrimary.withValues(alpha: 0.12),"), C(EA, "width: BorderWidth.regular,", n=1, after=card),
@@ -1443,10 +1426,8 @@ def file_viewer():
         "AK.AI's own viewer, in Conduit's code and body sizes.")
     row("Mac side panel", None, "— (phone and tablet sheets only)",
         [S(FVH, "static let minPanel: CGFloat = 320"), S(FVH, "static let minChat: CGFloat = 360"), S(FVH, "static let defaultPanel: Double = 440"),
-         S(FVH, ".fill(Palette.background)"), S(FVH, ".frame(width: 9)"), S(FVH, ".sidePanel()"),
-         S(ZON, "let shape = RoundedRectangle(cornerRadius: Zones.panelRadius, style: .continuous)", n=1, after="func sidePanel() -> some View {")],
-        "a resizable panel beside the chat: 320 minimum, the chat keeps 360, 440 by default and remembered; a rounded paper sheet (radius 12, `sidebar` fill, paper shadow, 8 gap) "
-        "with a 9 pt drag area over a 1 pt divider in `background`",
+         S(FVH, ".fill(Palette.border)"), S(FVH, ".frame(width: 9)")],
+        "a resizable panel beside the chat: 320 minimum, the chat keeps 360, 440 by default and remembered; a 1 pt `border` divider with a 9 pt drag area",
         DEVIATION + "AK.AI's Mac layout.")
 
 
@@ -1489,16 +1470,16 @@ def connections():
     toolbar_button = "class ConduitAdaptiveAppBarTextButton extends StatelessWidget {"
     cupertino_padding = ("var basePadding =", "? const EdgeInsets.fromLTRB(")
     grouped = C(EXT, "final (darker, lighter) = page.computeLuminance() <= card.computeLuminance()")
-    page = [S(PAL, "static let groupedBackground = dynamic(0xEEF2F7, 0x111826)"), S(GRP, ".background(Palette.groupedBackground.ignoresSafeArea())")]
-    card = [S(CLK, "static let card = Palette.groupedRow"), S(PAL, "static let groupedRow = dynamic(0xFFFFFF, 0x1B2434)")]
+    page = S(CLK, "static let page = Palette.dynamic(0xF4F4F4, 0x000000)")
+    card = S(CLK, "static let card = Palette.dynamic(0xFFFFFF, 0x141414)")
     row("Page background · light", [reg("card", "FFF4F4F4"), C(EXT, "Color get groupedBackground => _groupedColors.$1;"), grouped],
-        "groupedBackground: the darker of page and card, card 0xFFF4F4F4", page, "`groupedBackground` 0xEEF2F7", DEVIATION + "Ilya: cool light and navy dark palette, finished on every screen.")
+        "groupedBackground: the darker of page and card, card 0xFFF4F4F4", page, "0xF4F4F4")
     row("Page background · dark", [reg("background", "FF000000", True), C(EXT, "Color get groupedBackground => _groupedColors.$1;"), grouped],
-        "groupedBackground: background 0xFF000000", page, "`groupedBackground` 0x111826", DEVIATION + "Ilya: cool light and navy dark palette, finished on every screen.")
+        "groupedBackground: background 0xFF000000", page, "0x000000")
     row("Card fill · light", [reg("background", "FFFFFFFF"), C(EXT, "Color get groupedSurface => _groupedColors.$2;"), grouped],
-        "groupedSurface: the lighter, background 0xFFFFFFFF", card, "`groupedRow` 0xFFFFFF")
+        "groupedSurface: the lighter, background 0xFFFFFFFF", card, "0xFFFFFF")
     row("Card fill · dark", [reg("card", "FF141414", True), C(EXT, "Color get groupedSurface => _groupedColors.$2;"), grouped],
-        "groupedSurface: card 0xFF141414", card, "`groupedRow` 0x1B2434", DEVIATION + "Ilya: cool light and navy dark palette, finished on every screen.")
+        "groupedSurface: card 0xFF141414", card, "0x141414")
     row("Section radius", [C(GS, "const double kIOS26InsetGroupedRadius = 26;"), C(GS, "const double kLegacyInsetGroupedRadius = AppBorderRadius.md;"),
                            C(GS, "RoundedSuperellipseBorder insetGroupedShape() => RoundedSuperellipseBorder(")],
         "26 continuous on iOS 26, 12 before", [S(CLK, "nativeIOS26 ? 26 : 12"), S(CLK, "RoundedRectangle(cornerRadius: radius, style: .continuous)")],
@@ -1541,10 +1522,9 @@ def connections():
     row("Separator", [C(GS, "? (isDark ? const Color(0x80545458) : const Color(0x1F3C3C43))"), C(GS, ": (isDark ? const Color(0x99545458) : const Color(0x4A3C3C43));"),
                       C(GS, "final thickness = modern ? 1.0 : 1 / MediaQuery.devicePixelRatioOf(context);"), C(GS, "end: endIndent ?? (modern ? Spacing.md : 0),")],
         "iOS 26: 1 pt, 0x3C3C43 12% / 0x545458 50%, 16 in at both ends; before: a hairline at 29% / 60%, 16 in at the start",
-        [S(CLK, "static let separator = Palette.border"),
+        [S(CLK, "? Palette.dynamic(0x3C3C43, 0x545458, lightAlpha: 0.12, darkAlpha: 0.5)"), S(CLK, ": Palette.dynamic(0x3C3C43, 0x545458, lightAlpha: 0.29, darkAlpha: 0.6)"),
          S(CLK, ".frame(height: ConnectionsLook.nativeIOS26 ? 1 : 1 / max(displayScale, 1))"), S(CLK, ".padding(.trailing, ConnectionsLook.nativeIOS26 ? ConnectionsLook.rowInset : 0)")],
-        "`border` 0xD9E0EA / 0x2C3749, 1 pt on iOS 26, a hairline before and on the Mac, inset as in Conduit",
-        DEVIATION + "Ilya's cool light and navy dark palette: separators take `border` instead of system grey. 0x1F = 12%, 0x80 = 50%, 0x4A = 29%, 0x99 = 60%.")
+        "the same; the Mac takes the hairline", "0x1F = 12%, 0x80 = 50%, 0x4A = 29%, 0x99 = 60%.")
     row("Row menu", [C(SR, "icon: Icons.more_vert,"), C(SFS, "Icons.more_vert: 'ellipsis',"), C(SR, "iconColor: context.conduitTheme.iconSecondary,"),
                      C(SR, "size: 40,", n=1, after="Widget? _actionsMenu(BuildContext context) {")],
         "more_vert (SF ellipsis on iOS) in a 40 button, iconSecondary",
@@ -1639,12 +1619,13 @@ def background_work():
         "tapping the title opens “Background work” / «Фоновая работа» (a sheet on the iPhone, a popover on the Mac): per command terminal, the description type(15) medium, “Command · 4:12” type(13) `secondaryText` with a live timer, and its own Stop; 12 apart, 14 above and below, a hairline under each; it closes when the last command stops",
         t3 + "`ThreadBackgroundWorkSheet.tsx`: title `Background work`, rows with a symbol, the label (text-sm medium) and the kind (text-xs muted), gap 12, py 14, border-b; empty `Nothing running in the background.`. **Deviation.** Each row has its own Stop (the server stops one command by `task_id`), the sheet closes instead of showing the empty text, and the timer comes from T3's web banner and Claude's desktop task chips.")
     row("Chat with background work", None, "— (no such state)",
-        [S(CHL, "let status: ChatStatus = state == .working ? .working : (state == .background ? .background : (unread ? .ready : .idle))"),
-         S(CHL, "case .working, .background:", n=1, after="struct ChatStatusMark: View {"),
-         S(CHL, '.help(status == .background ? Text("Running in the background") : Text("Claude is working"))'),
+        [S(CHL, "let status: ChatStatus = state == .working ? .working : (state == .background ? .background : (unread ? .ready : .idle))"), S(CHL, "PulsingMark(pulsing: !reduceMotion)"),
+         S(CHL, ".scaledFrame(width: Metrics.type(16), height: Metrics.type(16))", n=1, after=("struct ChatStatusMark: View {", "case .background:")),
+         S(CHL, 'NSImage(named: "akai-mark")'), S(CHL, 'UIImage(named: "akai-mark")'), S(CHL, "animation.toValue = 0.35"), S(CHL, "static let duration: CFTimeInterval = 0.6"),
          S(CHL, "case .idle, .working, .background:", n=1, after=chat_row), S(STORE, "return conversation.background.isEmpty ? .idle : .background"), xc("Running in the background", "Работает в фоне")],
-        "the pulsing AK.AI mark left of the name, as while Claude answers, with the time on the right, while the chat has background commands and no run; on the project screen and on a collapsed group's header too; tooltip and the row's value “Running in the background” / «Работает в фоне»",
-        t3 + "the sidebar shows a grey `Waiting` dot while background work holds a thread (apps/web/src/components/Sidebar.logic.ts:1023-1139). **Deviation.** Ilya's spec (Task 2): background work is shown with the same pulsing mark as an answer in progress, so one look means «Claude is busy»; the tooltip and VoiceOver still tell them apart.")
+        "the AK.AI mark in a type(16) box before the title, the date on the right, while the chat has background commands and no run; it pulses (opacity 1 → 0.35 and back, 0.6 s each way, run by Core Animation) and stands still under Reduce Motion; "
+        "the same on the project screen's chats and on a collapsed group's header; tooltip and the row's value “Running in the background” / «Работает в фоне»",
+        t3 + "the sidebar shows a grey `Waiting` dot while background work holds a thread (apps/web/src/components/Sidebar.logic.ts:1023-1139). **Deviation.** AK.AI shows its own mark instead of a dot, so background work differs from the unread dot and from the spinner of an answer.")
     row("Unread chat, spoken", None, "—",
         [S(CHL, '.accessibilityValue(state == .idle && unread ? Text("Unread") : activityLabel(state))'), xc("Unread", "Не прочитано")],
         "the row's value “Unread” / «Не прочитано» while it shows the unread dot", "AK.AI's own: VoiceOver and the probes read the dot.")
