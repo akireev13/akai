@@ -840,12 +840,12 @@ def empty_state():
     row("Projects under the greeting", None, "— (no projects under the greeting)",
         [S(IOS, "StartScreen(name: accountStore.displayName, conversationStore: conversationStore)"), S(MAC, "StartScreen(name: accountStore.displayName, conversationStore: conversationStore)"),
          S(START, "private static let limit = 4"), S(START, "let sorted = projectStore.projects.sorted { ($0.lastActive ?? .distantPast) > ($1.lastActive ?? .distantPast) }"),
-         S(START, "ViewThatFits(in: .vertical) {"), S(START, "EmptyConversaitonView(name: name)"), S(START, "conversationStore.openProject(project.id)")],
+         S(START, "ViewThatFits(in: .vertical) {"), S(START, "StartGreeting(name: name)"), S(START, "conversationStore.openProject(project.id)")],
         "a new chat outside a project lists the latest active projects under the greeting, up to 4 and as many as fit above the composer; the greeting alone when not even one fits or there are none; a row opens the project",
         DEVIATION + "AK.AI's own; a new chat inside a project shows the project screen instead.")
     row("Projects card", None, "—",
         [S(START, 'ConnectionsSection(title: Text("Projects"), card: ProjectLook.card) {'), S(PJS, "static let card = Palette.containerHighest"), S(CLK, "nativeIOS26 ? 26 : 12"),
-         S(START, "VStack(spacing: 28) {"), S(START, "private static let width: CGFloat = 480"), S(START, ".padding(16)"), S(START, "height * 0.08"),
+         S(START, ".padding(.top, 28)"), S(START, "private static let width: CGFloat = 480"), S(START, ".padding(16)"), S(START, "height * 0.08"),
          S(START, "withAnimation(.easeOut(duration: 0.26)) {"), xc("Projects", "Проекты")],
         "“Projects” / «Проекты» over a `containerHighest` card (radius 26 on iOS 26, 12 before and on the Mac), 28 under the greeting, 480 wide at most, 16 in from the edges; centred with the greeting's lift (8% of the height below) and its 260 ms fade")
     row("Project row", None, "—",

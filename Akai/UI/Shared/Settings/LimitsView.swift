@@ -71,6 +71,7 @@ struct LimitsView: View {
                     .appFont(size: 16)
                     .foregroundStyle(Color(.label))
                 }
+                .buttonStyle(.plain)
 
                 Spacer()
             }

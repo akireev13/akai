@@ -19,14 +19,24 @@ struct StartScreen: View {
         let list = projects
         GeometryReader { proxy in
             let height = max(proxy.size.height, 0)
-            ViewThatFits(in: .vertical) {
-                ForEach(Array(list.indices.reversed()), id: \.self) { last in
-                    content(Array(list.prefix(last + 1)))
-                        .padding(.bottom, height * 0.08)
+            VStack(spacing: 0) {
+                StartGreeting(name: name)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 8)
+                ViewThatFits(in: .vertical) {
+                    ForEach(Array(list.indices.reversed()), id: \.self) { last in
+                        section(Array(list.prefix(last + 1)))
+                            .padding(.top, 28)
+                    }
+                    Color.clear
+                        .frame(height: 0)
                 }
-                EmptyConversaitonView(name: name)
             }
+            .frame(maxWidth: Self.width)
+            .padding(16)
+            .padding(.bottom, height * 0.08)
             .frame(width: proxy.size.width, height: height)
+            .opacity(appeared ? 1 : 0)
         }
         .onAppear {
             withAnimation(.easeOut(duration: 0.26)) {
@@ -35,26 +45,17 @@ struct StartScreen: View {
         }
     }
 
-    private func content(_ projects: [HubProject]) -> some View {
-        VStack(spacing: 28) {
-            StartGreeting(name: name)
-                .fixedSize(horizontal: false, vertical: true)
-
-            ConnectionsSection(title: Text("Projects"), card: ProjectLook.card) {
-                ForEach(Array(projects.enumerated()), id: \.element.id) { index, project in
-                    if index > 0 {
-                        ConnectionsSeparator()
-                    }
-                    StartProjectRow(project: project) {
-                        conversationStore.openProject(project.id)
-                    }
+    private func section(_ projects: [HubProject]) -> some View {
+        ConnectionsSection(title: Text("Projects"), card: ProjectLook.card) {
+            ForEach(Array(projects.enumerated()), id: \.element.id) { index, project in
+                if index > 0 {
+                    ConnectionsSeparator()
+                }
+                StartProjectRow(project: project) {
+                    conversationStore.openProject(project.id)
                 }
             }
         }
-        .frame(maxWidth: Self.width)
-        .padding(16)
-        .frame(maxWidth: .infinity)
-        .opacity(appeared ? 1 : 0)
     }
 }
 

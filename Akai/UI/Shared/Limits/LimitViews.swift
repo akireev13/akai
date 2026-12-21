@@ -181,12 +181,12 @@ struct LimitNoticeCard: View {
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 13)
-        .background(Color.gray5Custom, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Color.gray5Custom, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .stroke(Color.gray4Custom.opacity(0.35), lineWidth: 1)
         }
         .frame(maxWidth: 520, alignment: .leading)
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }

@@ -137,6 +137,7 @@ struct ChatMessageView: View {
 
             if let limit = message.limit {
                 LimitNoticeCard(notice: limit)
+                    .padding(.top, textBlocks.isEmpty ? 0 : MarkdownColours.blockSpacing(textScale) - 12)
                     .transition(.opacity)
             }
 
