@@ -6,16 +6,14 @@ import AppKit
 #endif
 
 enum Palette {
-    static let background = dynamic(0xF8FAFC, 0x0D1119)
-    static let container = dynamic(0xF1F5F9, 0x161E2C)
-    static let containerHighest = dynamic(0xE8EEF5, 0x202B3C)
-    static let sidebar = dynamic(0xEEF2F7, 0x141C29)
-    static let userBubble = containerHighest
-    static let control = dynamic(0xE2E8F0, 0x263246)
-    static let border = dynamic(0xD9E0EA, 0x2C3749)
-    static let divider = dynamic(0xE6EBF2, 0x1F2838)
-    static let groupedBackground = dynamic(0xEEF2F7, 0x111826)
-    static let groupedRow = dynamic(0xFFFFFF, 0x1B2434)
+    static let background = dynamic(0xFFFFFF, 0x111111)
+    static let container = dynamic(0xFAFAFA, 0x0A0A0A)
+    static let containerHighest = dynamic(0xF4F4F4, 0x222222)
+    static let sidebar = dynamic(0xFFFFFF, 0x000000)
+    static let userBubble = dynamic(0xF4F4F4, 0x252525)
+    static let control = dynamic(0xECECEC, 0x232323)
+    static let border = dynamic(0xE5E5E5, 0x303030)
+    static let divider = dynamic(0xF4F4F4, 0x252525)
     static let text = dynamic(0x000000, 0xECECEC)
     static let secondaryText = dynamic(0x6E6E73, 0x98989F)
     static let tertiaryText = dynamic(0x929295, 0x636367)
@@ -30,15 +28,12 @@ enum Palette {
     static let dangerContainer = dynamic(0xE21313, 0xEF4444, lightAlpha: 0.12, darkAlpha: 0.24)
     static let orange = dynamic(0xFF9800, 0xFF9800)
     static let selection = ink(0.08, 0.13)
-    static let brand = dynamic(0x88355E, 0xC4669C)
     static let pressed = ink(0.13, 0.19)
     static let treeGuide = ink(0.3, 0.3)
     static let inlineCode = ink(0.07, 0.14)
     static let codeBackground = ink(0.04, 0.09)
     static let monogramTop = dynamic(0x737378, 0x6A6A6F)
     static let monogramBottom = dynamic(0x5A5A5F, 0x4E4E53)
-    static let homeTop = dynamic(0x9A416C, 0xA54D7D)
-    static let homeBottom = dynamic(0x7A2A52, 0x86385F)
 
     static func ink(_ light: CGFloat, _ dark: CGFloat) -> Color {
         dynamic(0x000000, 0xECECEC, lightAlpha: light, darkAlpha: dark)
@@ -74,10 +69,6 @@ private extension NSColor {
 enum Metrics {
     static func type(_ size: CGFloat) -> CGFloat {
         size / CGFloat(TextScale.platformDefault)
-    }
-
-    static func sidebar(_ size: CGFloat) -> CGFloat {
-        type(size) * (TextScale.isMac ? 14 / 17 : 1)
     }
 
     static let messageSize = type(17)
@@ -138,9 +129,8 @@ struct ChromeFade: View {
 
     var body: some View {
         let alphas: [Double] = edge == .top ? [0.92, 0.72, 0.28, 0] : [0, 0.28, 0.72, 0.92]
-        let steps = Array(zip(alphas, [0, 0.3, 0.65, 1]))
         LinearGradient(
-            stops: steps.map { Gradient.Stop(color: Palette.background.opacity($0), location: $1) },
+            stops: zip(alphas, [0, 0.3, 0.65, 1]).map { Gradient.Stop(color: Palette.background.opacity($0), location: $1) },
             startPoint: .top,
             endPoint: .bottom
         )

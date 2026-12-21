@@ -229,7 +229,7 @@ struct NewProjectView: View {
                 }
             }
         }
-        .groupedSheet()
+        .background(ConnectionsLook.page.ignoresSafeArea())
         .onAppear {
             focus = .name
         }
@@ -350,7 +350,7 @@ struct ProjectTextSheet: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .groupedSheet()
+        .background(ConnectionsLook.page.ignoresSafeArea())
         .onAppear {
             text = initial
             focused = true
@@ -498,7 +498,7 @@ struct MoveToProjectView: View {
                 }
             }
         }
-        .groupedSheet()
+        .background(ConnectionsLook.page.ignoresSafeArea())
 #if os(iOS)
         .presentationDetents([.medium, .large])
 #endif

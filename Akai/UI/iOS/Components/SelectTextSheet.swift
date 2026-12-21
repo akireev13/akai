@@ -42,7 +42,6 @@ struct SelectTextSheet: View {
                 .frame(width: 600, height: 600)
             #endif
         }
-        .groupedSheet()
     }
 }
 

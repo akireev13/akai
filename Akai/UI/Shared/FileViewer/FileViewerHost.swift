@@ -124,7 +124,6 @@ struct FileViewerHost: ViewModifier {
                     .id(file.id)
                     .frame(width: panelWidth)
                     .frame(maxHeight: .infinity)
-                    .sidePanel()
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
@@ -154,7 +153,7 @@ struct FileViewerDivider: View {
 
     var body: some View {
         Rectangle()
-            .fill(Palette.background)
+            .fill(Palette.border)
             .frame(width: 1)
             .frame(maxHeight: .infinity)
             .overlay {
@@ -217,7 +216,7 @@ struct FileViewerDrawer: View {
             )
             .background {
                 UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)
-                    .fill(Palette.sidebar)
+                    .fill(Palette.background)
                     .ignoresSafeArea()
             }
             .offset(y: offset)

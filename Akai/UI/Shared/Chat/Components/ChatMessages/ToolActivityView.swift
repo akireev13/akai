@@ -68,10 +68,10 @@ struct ToolActivityView: View {
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 10)
-        .background(Palette.container, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Color.gray5Custom, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Palette.border, lineWidth: 1)
+                .stroke(Color.gray4Custom.opacity(0.35), lineWidth: 1)
         }
         .frame(maxWidth: 520, alignment: .leading)
     }

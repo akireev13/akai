@@ -108,11 +108,11 @@ struct SidebarView: View {
             if searching {
                 HStack(spacing: 0) {
                     Image(systemName: "magnifyingglass")
-                        .appFont(size: Metrics.sidebar(16))
+                        .appFont(size: Metrics.type(16))
                         .foregroundStyle(Palette.secondaryText)
                         .padding(.trailing, 9)
                     TextField("", text: $searchText, prompt: Text("Search").foregroundStyle(Palette.secondaryText.opacity(0.5)))
-                        .appFont(size: Metrics.sidebar(16))
+                        .appFont(size: Metrics.type(16))
                         .foregroundStyle(Palette.text)
                         .textFieldStyle(.plain)
                         .autocorrectionDisabled()
@@ -155,10 +155,20 @@ struct SidebarView: View {
                 .chromeSurface(Circle())
                 .accessibilityLabel(Text("Settings"))
 
-                newChatButton
+                Spacer(minLength: 8)
 
-                searchButton
-                    .chromeSurface(Circle())
+                if #available(iOS 26, macOS 26, *) {
+                    HStack(spacing: 0) {
+                        searchButton
+                        newChatButton
+                    }
+                    .chromeSurface(Capsule())
+                } else {
+                    searchButton
+                        .chromeSurface(Circle())
+                    newChatButton
+                        .chromeSurface(Circle())
+                }
             }
         }
     }
@@ -178,36 +188,10 @@ struct SidebarView: View {
 
     private var newChatButton: some View {
         Button(action: onNewConversationTap) {
-            HStack(spacing: 8) {
-                Image(systemName: "square.and.pencil")
-                    .appFont(size: Metrics.sidebar(17), weight: .medium)
-                    .scaledFrame(width: Metrics.sidebar(22), height: Metrics.sidebar(22))
-                Text("New chat")
-                    .appFont(size: Metrics.sidebar(16), weight: .semibold)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(.white)
-            .padding(.leading, 14)
-            .padding(.trailing, 16)
-            .frame(maxWidth: .infinity)
-            .scaledFrame(height: Metrics.control)
-            .background(Capsule().fill(LinearGradient(colors: [Palette.homeTop, Palette.homeBottom], startPoint: .top, endPoint: .bottom)))
-            .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
-            .contentShape(Capsule())
+            ToolbarGlyph(systemImage: "square.and.pencil")
         }
-        .buttonStyle(NewChatButtonStyle())
+        .buttonStyle(.plain)
         .accessibilityLabel(Text("New chat"))
         .accessibilityIdentifier("sidebar.new-chat")
-    }
-}
-
-private struct NewChatButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .brightness(configuration.isPressed ? -0.08 : 0)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

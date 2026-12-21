@@ -41,7 +41,6 @@ struct DevicesView: View {
                 } footer: {
                     Text("Every device signed in to your account. Remove the ones you no longer use.")
                 }
-                .groupedRow()
 
                 Section {
                     Button(action: openAddDevice) {
@@ -50,7 +49,6 @@ struct DevicesView: View {
                 } footer: {
                     Text("Shows a QR code and a one-time code for signing in on a new device.")
                 }
-                .groupedRow()
             }
             .formStyle(.grouped)
 #if os(iOS)
@@ -59,7 +57,6 @@ struct DevicesView: View {
             }
 #endif
         }
-        .groupedSurface()
         .navigationTitle("Devices")
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -367,7 +364,6 @@ struct AddDeviceView: View {
         .task(id: pairing?.code) {
             await watchExpiry()
         }
-        .groupedSheet()
 #if os(macOS)
         .frame(minWidth: 440, idealWidth: 480, minHeight: 600, idealHeight: 660)
 #endif
@@ -431,17 +427,17 @@ struct AddDeviceView: View {
                     .foregroundStyle(Color.labelCustom)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .background(Palette.control, in: Capsule())
+                    .background(Color.gray4Custom.opacity(0.5), in: Capsule())
                 }
                 .buttonStyle(GrowingButton())
                 .disabled(expired)
             }
             .padding(15)
             .frame(maxWidth: .infinity)
-            .background(Palette.groupedRow, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(Color.gray5Custom, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Palette.border, lineWidth: 1)
+                    .stroke(Color.gray4Custom.opacity(0.35), lineWidth: 1)
             }
 
             if expired {

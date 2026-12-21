@@ -80,7 +80,7 @@ struct ChatMessageView: View {
                     userText
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
-                        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.userBubble).paperShadow())
+                        .background(Palette.userBubble, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                         .frame(maxWidth: bubbleWidth, alignment: .trailing)
                 }
             }

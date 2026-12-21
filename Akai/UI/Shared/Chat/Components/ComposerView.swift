@@ -61,7 +61,7 @@ struct ComposerView<Field: View, Attach: View, Mic: View>: View {
             }
             .padding(.horizontal, 8)
             .padding(.bottom, 4)
-            .paperSurface(ComposerShape())
+            .chromeSurface(ComposerShape(), shadow: true)
         }
     }
 

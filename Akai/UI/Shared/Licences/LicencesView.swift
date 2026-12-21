@@ -92,10 +92,8 @@ struct LicencesView: View {
                 Text("AK.AI is built with these open-source components.")
                     .appFont(size: 14)
             }
-            .groupedRow()
         }
         .formStyle(.grouped)
-        .groupedSurface()
         .navigationTitle("Licences")
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -130,7 +128,6 @@ private struct LicenceTextView: View {
             .padding()
             .textSelection(.enabled)
         }
-        .groupedSurface()
         .navigationTitle(Text(verbatim: component.name))
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

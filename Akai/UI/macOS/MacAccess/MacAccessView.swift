@@ -21,19 +21,16 @@ struct MacAccessView: View {
 
             ScrollViewReader { proxy in
                 Form {
-                    Group {
-                        accessSection
+                    accessSection
 
-                        if access.enabled {
-                            foldersSection
-                            commandsSection
-                                .id(Self.commands)
-                            activitySection
-                            generalSection
-                                .id(Self.bottom)
-                        }
+                    if access.enabled {
+                        foldersSection
+                        commandsSection
+                            .id(Self.commands)
+                        activitySection
+                        generalSection
+                            .id(Self.bottom)
                     }
-                    .groupedRow()
                 }
                 .formStyle(.grouped)
 #if DEBUG
@@ -54,7 +51,6 @@ struct MacAccessView: View {
 #endif
             }
         }
-        .groupedSurface()
         .navigationTitle("Access to this Mac")
         .navigationBarBackButtonHidden(true)
         .toolbar(standalone ? .automatic : .hidden, for: .windowToolbar)

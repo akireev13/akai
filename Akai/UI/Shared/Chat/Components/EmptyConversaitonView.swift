@@ -8,9 +8,8 @@
 
 import SwiftUI
 
-struct EmptyConversaitonView: View {
-    var name: String = ""
-    @State private var appeared = false
+struct StartGreeting: View {
+    var name: String
 
     private var greeting: String {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -18,14 +17,23 @@ struct EmptyConversaitonView: View {
     }
 
     var body: some View {
+        Text(verbatim: greeting)
+            .appFont(size: Metrics.type(28), weight: .bold)
+            .tracking(0.38)
+            .foregroundStyle(Palette.text)
+            .multilineTextAlignment(.center)
+    }
+}
+
+struct EmptyConversaitonView: View {
+    var name: String = ""
+    @State private var appeared = false
+
+    var body: some View {
         GeometryReader { proxy in
             let lift = max(proxy.size.height, 0) * 0.04
             ScrollView {
-                Text(verbatim: greeting)
-                    .appFont(size: Metrics.type(28), weight: .bold)
-                    .tracking(0.38)
-                    .foregroundStyle(Palette.text)
-                    .multilineTextAlignment(.center)
+                StartGreeting(name: name)
                     .padding(.horizontal, 24)
                     .frame(maxWidth: .infinity, minHeight: max(proxy.size.height - lift * 2, 0))
                     .padding(.bottom, lift * 2)

@@ -31,7 +31,6 @@ struct LimitsView: View {
                             .padding(.vertical, 6)
                     }
                 }
-                .groupedRow()
             }
             .formStyle(.grouped)
 #if os(iOS)
@@ -40,7 +39,6 @@ struct LimitsView: View {
             }
 #endif
         }
-        .groupedSurface()
         .navigationTitle("Limits")
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

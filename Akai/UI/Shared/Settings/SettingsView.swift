@@ -45,21 +45,17 @@ struct SettingsView: View {
             header
 
             Form {
-                Group {
-                    accountSection
-                    claudeSection
-                    answersSection
-                    dictationSection
-                    VoiceChoiceSection(voiceIdentifier: $voiceIdentifier, voices: voices)
-                    appSection
-                    linksSection
-                    signOutSection
-                }
-                .groupedRow()
+                accountSection
+                claudeSection
+                answersSection
+                dictationSection
+                VoiceChoiceSection(voiceIdentifier: $voiceIdentifier, voices: voices)
+                appSection
+                linksSection
+                signOutSection
             }
             .formStyle(.grouped)
         }
-        .groupedSurface()
         .navigationTitle("Settings")
 #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)

@@ -219,7 +219,6 @@ struct BrowserView: View {
             .padding(.leading, 14)
             .padding(.trailing, 4)
             Divider()
-                .overlay(Palette.border)
             BrowserPopupHost(webView: webView)
         }
         .background(Palette.background)
@@ -251,10 +250,9 @@ struct BrowserView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(Palette.container)
+        .background(.bar)
         .overlay(alignment: .bottom) {
             Divider()
-                .overlay(Palette.border)
         }
     }
 
@@ -272,10 +270,9 @@ struct BrowserView: View {
         .padding(.horizontal, 24)
         .frame(height: 48)
         .frame(maxWidth: .infinity)
-        .background(Palette.container)
+        .background(.bar)
         .overlay(alignment: .top) {
             Divider()
-                .overlay(Palette.border)
         }
     }
 #endif

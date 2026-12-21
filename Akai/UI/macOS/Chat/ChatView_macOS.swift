@@ -167,11 +167,10 @@ struct ChatView: View {
                     }
                 }
             }
-            .toolbarBackground(.hidden, for: .windowToolbar)
+            .toolbarBackground(Palette.background, for: .windowToolbar)
             .fileViewerHost(resetOn: conversationStore.selectedConversation?.id)
             .chatMenuDialogs(conversationStore, action: $chatAction)
         }
-        .thinkingGlow(conversationStore.conversationState == .loading)
         .navigationTitle("")
     }
 }

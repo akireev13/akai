@@ -57,7 +57,7 @@ struct ProjectFolderPicker: View {
                 }
             }
         }
-        .groupedSheet()
+        .background(ConnectionsLook.page.ignoresSafeArea())
         .task {
             await load()
         }
