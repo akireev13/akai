@@ -337,6 +337,44 @@ final class GroupsProbe: ProbeCase {
         darkShot("sidebar-background-dark")
     }
 
+    func testStartScreenListsProjects() throws {
+        let empty = fake("POST", "/fake/reset", ["scenario": "probe"])
+        try require(empty["scenario"] as? String == "probe", "Fake hub did not reset to probe: \(empty)")
+        launchHub()
+        pause(3)
+        XCTAssertTrue(all("start.project").isEmpty, "The start screen lists projects the person does not have: \(all("start.project").map(\.label))")
+
+        app.terminate()
+        try resetFake()
+        launchHub()
+        let listed = waitFor(15) { all("start.project").count == 4 }
+        note("start screen: \(all("start.project").map { "\($0.label)=\(value(of: $0))" })")
+        XCTAssertTrue(listed, "The start screen shows \(all("start.project").count) projects, expected 4")
+        let greeting = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Привет")).firstMatch
+        XCTAssertTrue(greeting.exists, "The greeting is gone from the start screen")
+        shot("start-projects")
+        darkShot("start-projects-dark")
+
+        let field = app.textFields.firstMatch
+        try require(field.exists, "No message field on the start screen")
+        field.tap()
+        pause(1.5)
+        let left = all("start.project")
+        note("with the keyboard: \(left.map(\.label)), field at \(field.frame.minY), rows end at \(left.map(\.frame.maxY).max() ?? 0), greeting \(greeting.frame)")
+        XCTAssertFalse(left.contains { $0.frame.maxY > field.frame.minY }, "A project row is under the composer while the keyboard is up")
+        XCTAssertTrue(greeting.exists, "The greeting is gone while the keyboard is up")
+        shot("start-keyboard")
+
+        app.terminate()
+        pause(1)
+        launchHub()
+        let target = byID("start.project", label: "Магазин")
+        try require(target.waitForExistence(timeout: 15), "No «Магазин» on the start screen")
+        target.tap()
+        XCTAssertTrue(byID("project.screen").waitForExistence(timeout: 10), "Tapping a project on the start screen did not open it")
+        shot("start-opened")
+    }
+
     private func header(_ name: String) -> XCUIElement {
         byID("project.group", label: name)
     }
