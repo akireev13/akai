@@ -47,30 +47,34 @@ struct TextOutputFormat: OutputFormat {
 extension TextOutputFormat {
   struct Builder: OutputBuilder {
       private let theme: Splash.Theme
-    private var accumulatedText: [Text]
+    private var accumulatedText: AttributedString
 
       fileprivate init(theme: Splash.Theme) {
       self.theme = theme
-      self.accumulatedText = []
+      self.accumulatedText = AttributedString()
     }
 
     mutating func addToken(_ token: String, ofType type: TokenType) {
       let color = self.theme.tokenColors[type] ?? self.theme.plainTextColor
-        self.accumulatedText.append(Text(token).foregroundColor(.init(color)))
+      self.append(token, color: .init(color))
     }
 
     mutating func addPlainText(_ text: String) {
-      self.accumulatedText.append(
-        Text(text).foregroundColor(.init(self.theme.plainTextColor))
-      )
+      self.append(text, color: .init(self.theme.plainTextColor))
     }
 
     mutating func addWhitespace(_ whitespace: String) {
-      self.accumulatedText.append(Text(whitespace))
+      self.accumulatedText.append(AttributedString(whitespace))
     }
 
     func build() -> Text {
-      self.accumulatedText.reduce(Text(""), +)
+      Text(self.accumulatedText)
+    }
+
+    private mutating func append(_ text: String, color: SwiftUI.Color) {
+      var piece = AttributedString(text)
+      piece.swiftUI.foregroundColor = color
+      self.accumulatedText.append(piece)
     }
   }
 }
