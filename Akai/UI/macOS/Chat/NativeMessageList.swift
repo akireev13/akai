@@ -2,75 +2,7 @@
 import AppKit
 import SwiftUI
 
-struct NativeRowState: Equatable {
-    let message: ChatMessage
-    let queued: Bool
-    let joining: Bool
-    let canRegenerate: Bool
-    let editing: Bool
-    let width: CGFloat
-}
-
-struct NativeListRow {
-    let id: String
-    let state: NativeRowState
-    let view: AnyView
-}
-
-@Observable
-final class NativeListModel {
-    var following = true
-    var near = true
-    @ObservationIgnored weak var coordinator: NativeListCoordinator?
-    @ObservationIgnored var mark: ChatScrollMark?
-}
-
-struct NativeMessageList: View {
-    static let enabled = UserDefaults.standard.object(forKey: "AkaiNativeList") == nil || UserDefaults.standard.bool(forKey: "AkaiNativeList")
-
-    let chatKey: String
-    let savedMark: ChatScrollMark?
-    let onLeave: (ChatScrollMark?, String) -> Void
-    let rows: [NativeListRow]
-    @State private var model = NativeListModel()
-    @State private var insets = EdgeInsets()
-
-    private var showsJump: Bool {
-        !model.following && !model.near
-    }
-
-    var body: some View {
-        ZStack {
-            NativeMessageTable(rows: rows, savedMark: savedMark, insets: insets, model: model)
-                .ignoresSafeArea(edges: .vertical)
-                .onGeometryChange(for: EdgeInsets.self) { proxy in
-                    proxy.safeAreaInsets
-                } action: { value in
-                    insets = value
-                }
-        }
-        .overlay(alignment: .bottom) {
-            ZStack {
-                if showsJump {
-                    ScrollToLatestButton {
-                        model.coordinator?.jump()
-                    }
-                    .transition(.opacity.combined(with: .offset(y: 10)))
-                }
-            }
-            .offset(y: 20)
-            .animation(.interpolatingSpring(mass: 1, stiffness: 380, damping: 39), value: showsJump)
-        }
-        .onDisappear {
-#if DEBUG
-            ScrollLog.note("native leave \(chatKey) following \(model.following) mark \(model.mark.map { "\($0)" } ?? "none")")
-#endif
-            onLeave(model.following ? nil : model.mark, chatKey)
-        }
-    }
-}
-
-private struct NativeMessageTable: NSViewRepresentable {
+struct NativeMessageTable: NSViewRepresentable {
     let rows: [NativeListRow]
     let savedMark: ChatScrollMark?
     let insets: EdgeInsets
@@ -102,6 +34,7 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     private var rows: [NativeListRow] = []
     private var heights: [String: CGFloat] = [:]
     private var measured: [String: NativeRowState] = [:]
+    private var widths: [String: CGFloat] = [:]
     private var pending: [String: CGFloat] = [:]
     private var flushing = false
     private var environment = EnvironmentValues()
@@ -115,6 +48,7 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     private var attached = false
     private var userMoved = false
     private var generation = 0
+    private var held: [String: NativeHostedCell] = [:]
 
     private var clip: NSClipView {
         scroll.contentView
@@ -172,6 +106,10 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
         let inset = NSEdgeInsets(top: edges.top + 16, left: 0, bottom: edges.bottom, right: 0)
         let old = rows
         rows = new
+        if !held.isEmpty {
+            let unfinished = Set(rows.filter(\.state.unfinished).map(\.id))
+            held = held.filter { unfinished.contains($0.key) }
+        }
         quietly {
             if inset.top != insets.top || inset.bottom != insets.bottom {
                 insets = inset
@@ -474,8 +412,15 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     private func refreshCells() {
         table.enumerateAvailableRowViews { rowView, index in
             guard index < rows.count, let cell = rowView.view(atColumn: 0) as? NativeHostedCell else { return }
+            hold(cell, for: rows[index])
             cell.show(rows[index], generation: generation, host(rows[index]))
         }
+    }
+
+    private func hold(_ cell: NativeHostedCell, for row: NativeListRow) {
+        guard row.state.unfinished, held[row.id] == nil else { return }
+        cell.identifier = nil
+        held[row.id] = cell
     }
 
     private func measureAround() -> IndexSet {
@@ -515,7 +460,7 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     private func measure(_ index: Int) -> Bool {
         let row = rows[index]
         guard measured[row.id] != row.state else { return false }
-        if row.state.message.done, heights[row.id] != nil, index < table.numberOfRows, table.view(atColumn: 0, row: index, makeIfNecessary: false) != nil {
+        if row.state.message.done, heights[row.id] != nil, widths[row.id] == width || scroll.inLiveResize, index < table.numberOfRows, table.view(atColumn: 0, row: index, makeIfNecessary: false) != nil {
             measured[row.id] = row.state
             return false
         }
@@ -524,6 +469,7 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
         let fitted = sizer.sizeThatFits(in: CGSize(width: width, height: 100_000)).height
         let value = max(1, ceil(fitted))
         measured[row.id] = row.state
+        widths[row.id] = width
         heights[row.id] = value
 #if DEBUG
         if index == rows.count - 1 {
@@ -543,17 +489,7 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
 
     private func height(_ index: Int) -> CGFloat {
         let row = rows[index]
-        return heights[row.id] ?? estimate(row)
-    }
-
-    private func estimate(_ row: NativeListRow) -> CGFloat {
-        let message = row.state.message
-        let text = message.isUser ? message.content : message.visibleContent
-        let perLine = max(30, min(max(width, 320), 740) / 8.2)
-        let breaks = CGFloat(text.reduce(0) { $1 == "\n" ? $0 + 1 : $0 })
-        let lines = ceil(CGFloat(text.count) / perLine) + breaks * 0.5
-        let media = CGFloat((message.isUser ? message.attachments : message.allAttachments).count) * 240
-        return (message.isUser ? 72 : 80) + lines * 24 + media
+        return heights[row.id] ?? row.estimate(width: width)
     }
 
     private func content(_ row: NativeListRow) -> AnyView {
@@ -594,8 +530,9 @@ final class NativeListCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard row < rows.count else { return nil }
-        let cell = tableView.makeView(withIdentifier: Self.cellID, owner: nil) as? NativeHostedCell ?? NativeHostedCell(identifier: Self.cellID)
         let item = rows[row]
+        let cell = held[item.id] ?? tableView.makeView(withIdentifier: Self.cellID, owner: nil) as? NativeHostedCell ?? NativeHostedCell(identifier: Self.cellID)
+        hold(cell, for: item)
         if !cell.shows(item, generation: generation) {
             cell.show(item, generation: generation, host(item))
         }
