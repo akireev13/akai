@@ -235,8 +235,33 @@ STRUCTURED_ANSWER = (
 )
 
 
+BLOCK_LINES = [
+    "Сдаётся светлая квартира рядом с парком, 54 м², этаж 7",
+    "Кухня 12 метров, техника новая, посуда и текстиль есть",
+    "До метро пешком восемь минут, во дворе детская площадка",
+    "Договор на год, оплата раз в месяц, залог 50 %",
+    "Можно с кошкой, курить нельзя, соседи тихие и вежливые",
+]
+
+
+def block_answer(lines):
+    rows = [f"{number}. {BLOCK_LINES[number % len(BLOCK_LINES)]}" for number in range(1, lines + 1)]
+    return "Готово, скопируйте целиком:\n\n```\n" + "\n".join(rows) + "\nПоследняя строка блока\n```\n\nЕсли длинно, сокращу."
+
+
+CODE_ANSWER = (
+    "Скрипт:\n\n"
+    "```swift\nimport Foundation\n\nstruct Payment: Codable {\n    let id: Int\n    var amount = 12.5 // евро\n    let note: String?\n}\n\n"
+    "func total(_ items: [Payment]) -> Double {\n    print(\"Всего \\(items.count)\")\n    return items.reduce(0) { $0 + $1.amount }\n}\n```\n\n"
+    "Запуск:\n\n```bash\npython3 check.py --month 2026-11 | tee report.txt\n```\n\n"
+    "Текст письма:\n\n```\nДобрый день!\nСверку за ноябрь отправил, 3 расхождения.\n    Итого: 1 250 €\n```"
+)
+
+
 def short_answer(text):
     low = (text or "").lower()
+    if "одним блоком" in low:
+        return block_answer(32)
     if "по пунктам" in low:
         return STRUCTURED_ANSWER
     if "тут" in low or "здесь" in low:
@@ -2054,7 +2079,13 @@ def scenario_scroll(state):
     seed_scroll_chat(state, "ses_scroll_a", "Переезд в Лиссабон по шагам", 1, "А", 16)
 
 
-SCENARIOS = {"scroll": scenario_scroll, "probe": scenario_probe, "shots": scenario_shots, "background": scenario_background, "projects": scenario_projects, "projects-shots": scenario_projects_shots, "perf": scenario_perf}
+def scenario_code(state):
+    scenario_probe(state)
+    seed_chat(state, "ses_code", "Сверка платежей скриптом", 5, [("Пришли скрипт, запуск и письмо.", CODE_ANSWER)])
+    seed_chat(state, "ses_block", "Текст объявления", 2, [("Собери объявление в один блок для копирования.", block_answer(32))])
+
+
+SCENARIOS = {"code": scenario_code, "scroll": scenario_scroll, "probe": scenario_probe, "shots": scenario_shots, "background": scenario_background, "projects": scenario_projects, "projects-shots": scenario_projects_shots, "perf": scenario_perf}
 
 
 class Hub:

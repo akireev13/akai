@@ -51,7 +51,7 @@ echo "Selection: ${selection} -> ${only[*]+${only[*]}}"
 command -v xcodegen >/dev/null || brew install xcodegen
 (cd "$probe" && xcodegen generate --quiet)
 
-flags=(-project Akai.xcodeproj -scheme Akai -configuration Debug -clonedSourcePackagesDirPath .spm -derivedDataPath .build COMPILER_INDEX_STORE_ENABLE=NO)
+flags=(-project Akai.xcodeproj -scheme Akai -configuration Debug -clonedSourcePackagesDirPath .spm -derivedDataPath .build COMPILER_INDEX_STORE_ENABLE=NO ENABLE_DEBUG_DYLIB=NO "OTHER_LDFLAGS=\$(inherited) -Wl,-stack_size,0x100000")
 xcodebuild build "${flags[@]}" -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
 
 device=$(xcrun simctl list devices available --json | python3 -c '
@@ -198,6 +198,9 @@ if [ -n "$container" ] && [ -e "$container/Documents/probe-scroll.txt" ]; then
   mkdir -p "$out/ScrollProbe"
   cp "$container/Documents/probe-scroll.txt" "$out/ScrollProbe/" || true
 fi
+
+mkdir -p "$out/crashes"
+find "$HOME/Library/Logs/DiagnosticReports" -name 'Akai*.ips' -exec cp {} "$out/crashes/" \; 2>/dev/null || true
 
 if [ -d "$results" ]; then
   xcrun xcresulttool get test-results tests --path "$results" > "$out/tests.json" 2>/dev/null || true
